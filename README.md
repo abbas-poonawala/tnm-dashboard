@@ -28,8 +28,8 @@ npm test
 ## Vercel deployment
 
 Import this repository into Vercel. The included [vercel.json](./vercel.json)
-builds `dist` and routes `/api/*` to Node.js 20 functions while sending other
-paths to the SPA. Configure every variable in `.env.example` as a Vercel
+builds `dist` and routes `/api/*` to Vercel's detected Node.js functions while
+sending other paths to the SPA. Configure every variable in `.env.example` as a Vercel
 server environment variable. Never add service-account credentials or
 `TNM_API_TOKEN` as `VITE_*` variables.
 
