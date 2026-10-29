@@ -1,0 +1,122 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Build TNM dashboard",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"build"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			]
+		},
+		{
+			"label": "Install dashboard dependencies",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"install"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run dashboard build",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"build"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			]
+		},
+		{
+			"label": "Run dashboard tests",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify dashboard build",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"build"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			]
+		},
+		{
+			"label": "Final dashboard verification",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"build"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			]
+		},
+		{
+			"label": "Final dashboard tests",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check dashboard git status",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"status",
+				"--short"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Clean generated TypeScript artifacts",
+			"type": "shell",
+			"command": "Remove-Item",
+			"args": [
+				"-LiteralPath",
+				"C:\\Users\\Abbas Poona\\tnm-dashboard\\tsconfig.app.tsbuildinfo",
+				"C:\\Users\\Abbas Poona\\tnm-dashboard\\tsconfig.node.tsbuildinfo",
+				"C:\\Users\\Abbas Poona\\tnm-dashboard\\vite.config.d.ts",
+				"C:\\Users\\Abbas Poona\\tnm-dashboard\\vite.config.js",
+				"C:\\Users\\Abbas Poona\\tnm-dashboard\\tnm_dashboard\\__pycache__",
+				"-Recurse",
+				"-Force"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Finish generated artifact cleanup",
+			"type": "shell",
+			"command": "Remove-Item -LiteralPath 'C:\\Users\\Abbas Poona\\tnm-dashboard\\tsconfig.app.tsbuildinfo' -Force; Remove-Item -LiteralPath 'C:\\Users\\Abbas Poona\\tnm-dashboard\\tsconfig.node.tsbuildinfo' -Force; Remove-Item -LiteralPath 'C:\\Users\\Abbas Poona\\tnm-dashboard\\vite.config.d.ts' -Force; Remove-Item -LiteralPath 'C:\\Users\\Abbas Poona\\tnm-dashboard\\vite.config.js' -Force; Remove-Item -LiteralPath 'C:\\Users\\Abbas Poona\\tnm-dashboard\\tnm_dashboard\\__pycache__' -Recurse -Force",
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

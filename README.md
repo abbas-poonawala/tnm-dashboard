@@ -1,61 +1,46 @@
 # TNM Stock Dashboard
 
-Read-only inventory dashboard and safe workflow foundation for TNM. The
-application keeps Google Sheets access behind a configurable data-access layer.
-It never writes to a spreadsheet unless an approved schema is explicitly
-configured, and demo data is never mixed with live data.
+React + TypeScript + Vite dashboard deployed as a Vercel SPA. Browser code
+talks only to `/api/*`; the Vercel functions own Google Sheets access and
+server-only configuration. The current release is read-only and clearly
+separates synthetic demo data from live inventory.
 
-## Local setup
-
-1. Create a virtual environment and install dependencies:
-
-   ```text
-   python -m venv .venv
-   .venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
-
-2. Copy `.env.example` to `.env` and set `TNM_AUTH_PASSWORD_HASH` using a
-   `werkzeug.security.generate_password_hash` value. Keep the service-account
-   JSON in an environment variable or deployment secret; do not commit it.
-3. Start the application:
-
-   ```text
-   streamlit run app.py
-   ```
-
-With `TNM_DEMO_MODE=true` (the default), the app uses clearly labelled
-synthetic fixtures. Set it to `false` only after granting the service account
-read access to the configured source spreadsheets.
-
-## Configuration
-
-The source spreadsheet IDs and tab names are configurable in `.env`. Header
-aliases are comma-separated values, for example
-`article,article name,product`. The dashboard validates headers and reports
-missing tabs or invalid quantities instead of presenting a partial read as a
-complete snapshot.
-
-`TNM_CONTROL_WRITES_ENABLED` is deliberately false by default. The control
-sheet schema must be explicitly mapped and validated before any write path is
-implemented. No production spreadsheet data is cleared, overwritten, or
-restructured by this application.
-
-## Testing
+## Local development
 
 ```text
-pytest
+npm install
+npm run dev
 ```
 
-Tests use synthetic fixtures only. Storage-capacity and minimum-Godown-transfer
-policies are intentionally not implemented.
+Copy `.env.example` to `.env.local`. `TNM_API_TOKEN` is exchanged by
+`/api/session` for an HTTP-only cookie; it is never prefixed with `VITE_` or
+included in the client bundle. Set `TNM_DEMO_MODE=true` for local synthetic
+data. Live mode requires the service-account JSON, actual worksheet tab names,
+and read access to each source spreadsheet.
 
-## Deployment
+## Checks
 
-The app can be deployed to Streamlit Community Cloud or another Python hosting
-platform. Configure the same environment variables in the platform secret
-manager, including the service-account JSON and authentication password hash.
-Use a read-only service account for inventory spreadsheets. Grant write access
-to a control spreadsheet only after its schema and persistence/reconciliation
-process have been approved. A transactional database is still required before
-enabling operational writes; this repository keeps those operations disabled.
+```text
+npm run build
+npm test
+```
+
+## Vercel deployment
+
+Import this repository into Vercel. The included [vercel.json](./vercel.json)
+builds `dist` and routes `/api/*` to Node.js 20 functions while sending other
+paths to the SPA. Configure every variable in `.env.example` as a Vercel
+server environment variable. Never add service-account credentials or
+`TNM_API_TOKEN` as `VITE_*` variables.
+
+`GET /api/health` reports only boolean configuration status and never returns
+credentials. `GET /api/inventory` requires the HTTP-only session cookie. Google
+Sheets access uses read-only OAuth scope and reports partial source failures
+instead of claiming a complete snapshot.
+
+Operational requirements, transfers, supplier sourcing, order tracking,
+spreadsheet writes, and audit persistence remain disabled until a transactional
+database, idempotency strategy, approved control-sheet schema, and
+reconciliation process are configured. Loose-ball shortages are never eligible
+for sourcing. Supplier availability is not treated as owned stock, and orders
+are not treated as received inventory.
