@@ -7,7 +7,7 @@ export default async function handler(request: { method?: string; headers: Recor
   if (request.method !== 'GET') return response.status(405).json({ error: 'Method not allowed' })
   if (!isAuthorized(request, config)) return response.status(401).json({ error: 'Unauthorized' })
   if (config.demoMode) {
-    return response.status(200).json({ mode: 'demo', rows: demoRows, sources: ['Store', 'Loft', 'Godown'], errors: [], fetchedAt: new Date().toISOString() })
+    return response.status(200).json({ mode: 'demo', rows: demoRows, sources: ['Store'], errors: [], fetchedAt: new Date().toISOString() })
   }
   try {
     const result = await readInventory(config)

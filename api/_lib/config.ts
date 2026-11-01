@@ -5,7 +5,7 @@ export interface ServerConfig {
   supplierSpreadsheetId: string
   restockSpreadsheetId: string
   restockTab: string
-  sources: { name: 'Store' | 'Loft' | 'Godown'; spreadsheetId: string; registryTab: string }[]
+  sources: { name: 'Store'; spreadsheetId: string; registryTab: string }[]
   aliases: Record<string, string[]>
 }
 
@@ -25,9 +25,7 @@ export function getConfig(): ServerConfig {
     restockSpreadsheetId: process.env.TNM_RESTOCK || '',
     restockTab: process.env.TNM_RESTOCK_TAB || 'restock requests',
     sources: [
-      { name: 'Store', spreadsheetId: process.env.TNM_HOOKS || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
-      { name: 'Loft', spreadsheetId: process.env.TNM_LOFT || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
-      { name: 'Godown', spreadsheetId: process.env.TNM_GODOWN || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
+      { name: 'Store', spreadsheetId: process.env.TNM_HOOKS || '', registryTab: 'Registry' },
     ],
     aliases: {
       article: csv('TNM_ARTICLE_HEADERS', 'article,article name,product'),

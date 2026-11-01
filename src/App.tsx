@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { AlertTriangle, Box, Boxes, ChevronDown, CircleHelp, Clock3, LayoutDashboard, Menu, PackageCheck, Search, Settings2, X } from 'lucide-react'
 import { createRestockRequest, createSession, fetchInventory, fetchSuppliers } from './api'
+import { Metric, NavItem, type Page } from './components/DashboardPrimitives'
 import type { InventoryResponse, InventoryRow, RestockRequest } from './domain/inventory'
-
-type Page = 'Overview' | 'Inventory explorer' | 'Requirements' | 'Diagnostics'
 
 export function App() {
   const [page, setPage] = useState<Page>('Overview')
@@ -47,10 +46,6 @@ export function App() {
   )
 }
 
-function NavItem({ icon, label, page, onClick }: { icon: ReactNode; label: Page; page: Page; onClick: (page: Page) => void }) {
-  return <button className={page === label ? 'nav-item active' : 'nav-item'} onClick={() => onClick(label)}>{icon}<span>{label}</span></button>
-}
-
 function Overview({ rows, totalUnits, sources, onCreateRequest }: { rows: InventoryRow[]; totalUnits: number; sources: string[]; onCreateRequest: () => void }) {
   const products = new Set(rows.map((row) => `${row.article}-${row.shade}-${row.variant}-${row.packSize}`)).size
   return <section className="content">
@@ -61,10 +56,6 @@ function Overview({ rows, totalUnits, sources, onCreateRequest }: { rows: Invent
   </section>
 }
 
-function Metric({ icon, label, value, detail, tone }: { icon: ReactNode; label: string; value: number; detail: string; tone: string }) {
-  return <div className="metric"><div className={`metric-icon ${tone}`}>{icon}</div><div><span>{label}</span><strong>{value.toLocaleString()}</strong><small>{detail}</small></div></div>
-}
-
 function Explorer({ rows }: { rows: InventoryRow[] }) {
   const [query, setQuery] = useState('')
   const [source, setSource] = useState('All sources')
@@ -73,7 +64,7 @@ function Explorer({ rows }: { rows: InventoryRow[] }) {
 }
 
 function InventoryTable({ rows }: { rows: InventoryRow[] }) {
-  return <div className="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>Shade / variant</th><th>Source</th><th>Pack</th><th className="number">Quantity</th></tr></thead><tbody>{rows.map((row, index) => <tr key={`${row.source}-${row.article}-${index}`}><td><strong>{row.article}</strong><span>{row.subcategory}</span></td><td>{row.category}</td><td><strong>{row.shade}</strong><span>{row.variant}</span></td><td><span className={`pill ${row.source.toLowerCase()}`}>{row.source}</span></td><td>{row.packSize} {row.unit}</td><td className="number quantity">{row.quantity}</td></tr>)}</tbody></table></div>
+  return <div className="table-wrap"><table><thead><tr><th>Product</th><th>Barcode</th><th>Shade / variant</th><th>Pack size</th><th className="number">Hook stock</th><th className="number">UpIND</th><th className="number">UpPACK</th><th className="number">Bhiwandi</th></tr></thead><tbody>{rows.map((row, index) => <tr key={`${row.source}-${row.article}-${index}`}><td><strong>{row.article}</strong><span>{row.subcategory}</span></td><td>{row.barcodeId}</td><td><strong>{row.shade}</strong><span>{row.variant}</span></td><td>{row.packSize}</td><td className="number quantity">{row.hookStock}</td><td className="number">{row.loftIndividualStock}</td><td className="number">{row.loftPackStock}</td><td className="number">{row.godownStock}</td></tr>)}</tbody></table></div>
 }
 
 function Requirements() { return <section className="content"><div className="section-heading"><div><p className="eyebrow">Operational workflows</p><h2>Restock request</h2></div></div><RestockForm /></section>

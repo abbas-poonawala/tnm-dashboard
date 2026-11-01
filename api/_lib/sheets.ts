@@ -45,16 +45,7 @@ export async function appendRestockRequest(config: ServerConfig, request: Restoc
   })
   const exists = metadata.data.sheets?.some((sheet) => sheet.properties?.title === config.restockTab)
   if (!exists) {
-    await sheets.spreadsheets.batchUpdate({
-      spreadsheetId: config.restockSpreadsheetId,
-      requestBody: { requests: [{ addSheet: { properties: { title: config.restockTab } } }] },
-    })
-    await sheets.spreadsheets.values.update({
-      spreadsheetId: config.restockSpreadsheetId,
-      range: `${quoteRangeTab(config.restockTab)}!A1:K1`,
-      valueInputOption: 'RAW',
-      requestBody: { values: [['REQUEST ID', 'CREATED AT', 'REQUESTED BY', 'CATEGORY', 'SUBCATEGORY', 'ARTICLE', 'SHADE/VARIANTS', 'QUANTITY', 'SUPPLIER', 'STATUS', 'NOTES']] },
-    })
+    throw new Error(`Restock tab "${config.restockTab}" does not exist in the configured workbook.`)
   }
   const requestId = `RR-${Date.now()}`
   await sheets.spreadsheets.values.append({
@@ -70,32 +61,83 @@ export async function appendRestockRequest(config: ServerConfig, request: Restoc
 }
 
 export function registryTabs(values: unknown[][]): string[] {
-  const headers = (values[0] || []).map(normalize)
-  const tabIndex = headers.indexOf('tab name')
-  if (tabIndex < 0) throw new Error('registry is missing the TAB NAME header')
-  return [...new Set(values.slice(1).map((cells) => String(cells[tabIndex] ?? '').trim()).filter(Boolean))]
+  return registryEntries(values).map((entry) => entry.tabName)
 }
 
-function readRows(values: unknown[][], config: ServerConfig, sourceName: string): InventoryRow[] {
+export interface RegistryEntry {
+  itemName: string
+  tabName: string
+  packetSize: string
+}
+
+export function registryEntries(values: unknown[][]): RegistryEntry[] {
+  const headers = (values[0] || []).map(normalize)
+  const tabIndex = headers.indexOf('tab name')
+  const itemIndex = headers.indexOf('item name')
+  const packetSizeIndex = headers.findIndex((value) => ['packet size', 'pack size', 'pack_size'].includes(value))
+  if (tabIndex < 0) throw new Error('registry is missing the TAB NAME header')
+  return [...new Map(values.slice(1)
+    .map((cells) => ({
+      itemName: String(cells[itemIndex < 0 ? 0 : itemIndex] ?? '').trim(),
+      tabName: String(cells[tabIndex] ?? '').trim(),
+      packetSize: String(packetSizeIndex < 0 ? '' : cells[packetSizeIndex] ?? '').trim(),
+    }))
+    .filter((entry) => entry.tabName)
+    .map((entry) => [entry.tabName, entry])).values()]
+}
+
+function numberValue(value: unknown, field: string) {
+  const text = String(value ?? '').trim()
+  if (!text) return 0
+  const number = Number(text)
+  if (!Number.isFinite(number)) throw new Error(`invalid ${field} ${text}`)
+  return number
+}
+
+function readRows(values: unknown[][], registry: RegistryEntry, sourceName: string): InventoryRow[] {
   const headers = (values[0] || []).map(String)
-  const indexes = Object.fromEntries((Object.entries(config.aliases) as [string, string[]][]).map(([field, aliases]) => [field, header(headers, aliases)]))
-  if (indexes.article === undefined || indexes.quantity === undefined) {
-    throw new Error('required article or quantity header is missing')
+  const indexes = {
+    barcodeId: header(headers, ['barcode id', 'barcode']),
+    shadeVariant: header(headers, ['shade / variant', 'shade/variant', 'shade', 'variant']),
+    hookStock: header(headers, ['hook stock', 'stock', 'quantity', 'qty']),
+    cashPrice: header(headers, ['cash price']),
+    gpayPrice: header(headers, ['gpay price', 'g pay price']),
+    lastUpdated: header(headers, ['last updated']),
+    alerts: header(headers, ['alerts', 'alert']),
+    loftIndividualStock: header(headers, ['upind']),
+    loftPackStock: header(headers, ['uppack']),
+    godownStock: header(headers, ['bhiwandi']),
+    weeklySale: header(headers, ['weekly sale']),
+    monthlySale: header(headers, ['monthly sale']),
+  }
+  if (indexes.barcodeId === undefined || indexes.shadeVariant === undefined || indexes.hookStock === undefined) {
+    throw new Error('required Barcode ID, Shade / Variant, or Hook Stock header is missing')
   }
   return values.slice(1).filter((cells) => cells.some((cell) => String(cell ?? '').trim())).map((cells) => {
-    const text = (field: string) => indexes[field] === undefined ? '' : String(cells[indexes[field]!] ?? '').trim()
-    const quantity = Number(text('quantity'))
-    if (!Number.isFinite(quantity)) throw new Error(`invalid quantity ${text('quantity')}`)
+    const text = (field: keyof typeof indexes) => indexes[field] === undefined ? '' : String(cells[indexes[field]!] ?? '').trim()
+    const hookStock = numberValue(cells[indexes.hookStock!], 'Hook Stock')
     return {
       source: sourceName,
-      category: text('category'),
-      subcategory: text('subcategory'),
-      article: text('article'),
-      shade: text('shade'),
-      variant: text('variant'),
-      unit: text('unit'),
-      packSize: text('packSize'),
-      quantity,
+      barcodeId: text('barcodeId'),
+      productName: registry.itemName,
+      category: '',
+      subcategory: '',
+      article: registry.itemName || text('barcodeId'),
+      shade: text('shadeVariant'),
+      variant: '',
+      unit: '',
+      packSize: registry.packetSize,
+      quantity: hookStock,
+      hookStock,
+      loftIndividualStock: numberValue(indexes.loftIndividualStock === undefined ? '' : cells[indexes.loftIndividualStock], 'UpIND'),
+      loftPackStock: numberValue(indexes.loftPackStock === undefined ? '' : cells[indexes.loftPackStock], 'UpPACK'),
+      godownStock: numberValue(indexes.godownStock === undefined ? '' : cells[indexes.godownStock], 'Bhiwandi'),
+      cashPrice: indexes.cashPrice === undefined ? undefined : numberValue(cells[indexes.cashPrice], 'Cash Price'),
+      gpayPrice: indexes.gpayPrice === undefined ? undefined : numberValue(cells[indexes.gpayPrice], 'GPay Price'),
+      alerts: text('alerts'),
+      weeklySale: indexes.weeklySale === undefined ? undefined : numberValue(cells[indexes.weeklySale], 'Weekly Sale'),
+      monthlySale: indexes.monthlySale === undefined ? undefined : numberValue(cells[indexes.monthlySale], 'Monthly Sale'),
+      updatedAt: text('lastUpdated') || undefined,
     }
   })
 }
@@ -124,22 +166,22 @@ export async function readInventory(config: ServerConfig): Promise<{ rows: Inven
     try {
       const registry = await sheets.spreadsheets.values.get({
         spreadsheetId: source.spreadsheetId,
-        range: `${quoteRangeTab(source.registryTab)}!A:B`,
+        range: `${quoteRangeTab(source.registryTab)}!A:C`,
       })
-      const tabs = registryTabs(registry.data.values || [])
-      if (tabs.length === 0) {
+      const entries = registryEntries(registry.data.values || [])
+      if (entries.length === 0) {
         errors.push(`${source.name}: registry contains no item tabs.`)
         continue
       }
-      for (const tab of tabs) {
+      for (const entry of entries) {
         try {
           const result = await sheets.spreadsheets.values.get({
             spreadsheetId: source.spreadsheetId,
-            range: quoteRangeTab(tab),
+            range: `${quoteRangeTab(entry.tabName)}!A:Z`,
           })
-          rows.push(...readRows(result.data.values || [], config, source.name))
+          rows.push(...readRows(result.data.values || [], entry, source.name))
         } catch (error) {
-          errors.push(`${source.name}/${tab}: ${error instanceof Error ? error.message : 'item tab read failed'}`)
+          errors.push(`${source.name}/${entry.tabName}: ${error instanceof Error ? error.message : 'item tab read failed'}`)
         }
       }
       sources.push(source.name)

@@ -2,6 +2,8 @@ export type InventorySource = 'Store' | 'Loft' | 'Godown'
 
 export interface InventoryRow {
   source: InventorySource | string
+  barcodeId: string
+  productName?: string
   category: string
   subcategory: string
   article: string
@@ -10,6 +12,15 @@ export interface InventoryRow {
   unit: string
   packSize: string
   quantity: number
+  hookStock: number
+  loftIndividualStock: number
+  loftPackStock: number
+  godownStock: number
+  cashPrice?: number
+  gpayPrice?: number
+  alerts?: string
+  weeklySale?: number
+  monthlySale?: number
   updatedAt?: string
 }
 

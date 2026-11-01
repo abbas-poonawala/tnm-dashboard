@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { registryTabs } from '../api/_lib/sheets'
+import { registryEntries, registryTabs } from '../api/_lib/sheets'
 import { canSourceShortage, isLooseBall, matchProduct } from '../src/domain/inventory'
 import { demoRows } from '../src/domain/demoData'
 
@@ -30,5 +30,12 @@ describe('sheet registry discovery', () => {
 
   it('requires the TAB NAME header', () => {
     expect(() => registryTabs([['ITEM NAME'], ['Product A']])).toThrow('TAB NAME')
+  })
+
+  it('keeps registry packet sizes with each item tab', () => {
+    expect(registryEntries([
+      ['ITEM NAME', 'TAB NAME', 'PACKET SIZE'],
+      ['Dewdrop', 'Dewdrop', '10'],
+    ])).toEqual([{ itemName: 'Dewdrop', tabName: 'Dewdrop', packetSize: '10' }])
   })
 })
