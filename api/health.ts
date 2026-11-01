@@ -8,7 +8,7 @@ export default function handler(request: { method?: string }, response: { status
     mode: config.demoMode ? 'demo' : 'live',
     apiConfigured: Boolean(config.apiToken),
     serviceAccountConfigured: Boolean(config.serviceAccountJson),
-    sourceConfiguration: config.sources.map(({ name, spreadsheetId, tab }) => ({ name, configured: Boolean(spreadsheetId && tab) })),
+    sourceConfiguration: config.sources.map(({ name, spreadsheetId, registryTab }) => ({ name, configured: Boolean(spreadsheetId && registryTab) })),
     writesEnabled: false,
   })
 }

@@ -2,7 +2,7 @@ export interface ServerConfig {
   demoMode: boolean
   apiToken: string
   serviceAccountJson: string
-  sources: { name: 'Store' | 'Loft' | 'Godown'; spreadsheetId: string; tab: string }[]
+  sources: { name: 'Store' | 'Loft' | 'Godown'; spreadsheetId: string; registryTab: string }[]
   aliases: Record<string, string[]>
 }
 
@@ -19,9 +19,9 @@ export function getConfig(): ServerConfig {
     apiToken: process.env.TNM_API_TOKEN || '',
     serviceAccountJson: process.env.TNM_SERVICE_ACCOUNT_JSON || '',
     sources: [
-      { name: 'Store', spreadsheetId: process.env.TNM_STOCK_RESTOCK_SPREADSHEET_ID || '', tab: process.env.TNM_STOCK_TAB || '' },
-      { name: 'Loft', spreadsheetId: process.env.TNM_LOFT_SPREADSHEET_ID || '', tab: process.env.TNM_LOFT_TAB || '' },
-      { name: 'Godown', spreadsheetId: process.env.TNM_GODOWN_SPREADSHEET_ID || '', tab: process.env.TNM_GODOWN_TAB || '' },
+      { name: 'Store', spreadsheetId: process.env.TNM_STOCK_RESTOCK_SPREADSHEET_ID || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
+      { name: 'Loft', spreadsheetId: process.env.TNM_LOFT_SPREADSHEET_ID || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
+      { name: 'Godown', spreadsheetId: process.env.TNM_GODOWN_SPREADSHEET_ID || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
     ],
     aliases: {
       article: csv('TNM_ARTICLE_HEADERS', 'article,article name,product'),

@@ -9,9 +9,47 @@ function header(headers: string[], aliases: string[]) {
   return index < 0 ? undefined : index
 }
 
+const quoteRangeTab = (tab: string) => `'${tab.replace(/'/g, "''")}'`
+
+export function registryTabs(values: unknown[][]): string[] {
+  const headers = (values[0] || []).map(normalize)
+  const tabIndex = headers.indexOf('tab name')
+  if (tabIndex < 0) throw new Error('registry is missing the TAB NAME header')
+  return [...new Set(values.slice(1).map((cells) => String(cells[tabIndex] ?? '').trim()).filter(Boolean))]
+}
+
+function readRows(values: unknown[][], config: ServerConfig, sourceName: string): InventoryRow[] {
+  const headers = (values[0] || []).map(String)
+  const indexes = Object.fromEntries(Object.entries(config.aliases).map(([field, aliases]) => [field, header(headers, aliases)]))
+  if (indexes.article === undefined || indexes.quantity === undefined) {
+    throw new Error('required article or quantity header is missing')
+  }
+  return values.slice(1).map((cells) => {
+    const text = (field: string) => indexes[field] === undefined ? '' : String(cells[indexes[field]!] ?? '').trim()
+    const quantity = Number(text('quantity'))
+    if (!Number.isFinite(quantity)) throw new Error(`invalid quantity ${text('quantity')}`)
+    return {
+      source: sourceName,
+      category: text('category'),
+      subcategory: text('subcategory'),
+      article: text('article'),
+      shade: text('shade'),
+      variant: text('variant'),
+      unit: text('unit'),
+      packSize: text('packSize'),
+      quantity,
+    }
+  })
+}
+
 export async function readInventory(config: ServerConfig): Promise<{ rows: InventoryRow[]; sources: string[]; errors: string[] }> {
   if (!config.serviceAccountJson) return { rows: [], sources: [], errors: ['Service-account configuration is missing.'] }
-  const credentials = JSON.parse(config.serviceAccountJson) as object
+  let credentials: object
+  try {
+    credentials = JSON.parse(config.serviceAccountJson) as object
+  } catch {
+    return { rows: [], sources: [], errors: ['Service-account configuration is not valid JSON.'] }
+  }
   const auth = new google.auth.GoogleAuth({
     credentials,
     scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
@@ -21,33 +59,30 @@ export async function readInventory(config: ServerConfig): Promise<{ rows: Inven
   const sources: string[] = []
   const errors: string[] = []
   for (const source of config.sources) {
-    if (!source.spreadsheetId || !source.tab) {
-      errors.push(`${source.name}: spreadsheet ID or tab name is not configured.`)
+    if (!source.spreadsheetId || !source.registryTab) {
+      errors.push(`${source.name}: spreadsheet ID or registry tab is not configured.`)
       continue
     }
     try {
-      const result = await sheets.spreadsheets.values.get({ spreadsheetId: source.spreadsheetId, range: source.tab })
-      const values = result.data.values || []
-      const headers = (values[0] || []).map(String)
-      const indexes = Object.fromEntries(Object.entries(config.aliases).map(([field, aliases]) => [field, header(headers, aliases)]))
-      if (indexes.article === undefined || indexes.quantity === undefined) {
-        throw new Error('required article or quantity header is missing')
+      const registry = await sheets.spreadsheets.values.get({
+        spreadsheetId: source.spreadsheetId,
+        range: `${quoteRangeTab(source.registryTab)}!A:B`,
+      })
+      const tabs = registryTabs(registry.data.values || [])
+      if (tabs.length === 0) {
+        errors.push(`${source.name}: registry contains no item tabs.`)
+        continue
       }
-      for (const cells of values.slice(1)) {
-        const text = (field: string) => indexes[field] === undefined ? '' : String(cells[indexes[field]!] ?? '').trim()
-        const quantity = Number(text('quantity'))
-        if (!Number.isFinite(quantity)) throw new Error(`invalid quantity ${text('quantity')}`)
-        rows.push({
-          source: source.name,
-          category: text('category'),
-          subcategory: text('subcategory'),
-          article: text('article'),
-          shade: text('shade'),
-          variant: text('variant'),
-          unit: text('unit'),
-          packSize: text('packSize'),
-          quantity,
-        })
+      for (const tab of tabs) {
+        try {
+          const result = await sheets.spreadsheets.values.get({
+            spreadsheetId: source.spreadsheetId,
+            range: quoteRangeTab(tab),
+          })
+          rows.push(...readRows(result.data.values || [], config, source.name))
+        } catch (error) {
+          errors.push(`${source.name}/${tab}: ${error instanceof Error ? error.message : 'item tab read failed'}`)
+        }
       }
       sources.push(source.name)
     } catch (error) {

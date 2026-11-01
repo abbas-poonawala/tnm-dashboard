@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { registryTabs } from '../api/_lib/sheets'
 import { canSourceShortage, isLooseBall, matchProduct } from '../src/domain/inventory'
 import { demoRows } from '../src/domain/demoData'
 
@@ -13,5 +14,21 @@ describe('inventory safety rules', () => {
   })
   it('keeps supplier availability outside owned inventory', () => {
     expect(demoRows.every((row) => row.source !== 'Supplier')).toBe(true)
+  })
+})
+
+describe('sheet registry discovery', () => {
+  it('reads unique non-empty tab names from the TAB NAME column', () => {
+    expect(registryTabs([
+      ['ITEM NAME', 'TAB NAME'],
+      ['Product A', 'product_a'],
+      ['Product B', 'product_b'],
+      ['Duplicate', 'product_a'],
+      ['Blank', ''],
+    ])).toEqual(['product_a', 'product_b'])
+  })
+
+  it('requires the TAB NAME header', () => {
+    expect(() => registryTabs([['ITEM NAME'], ['Product A']])).toThrow('TAB NAME')
   })
 })
