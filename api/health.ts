@@ -9,6 +9,7 @@ export default function handler(request: { method?: string }, response: { status
     apiConfigured: Boolean(config.apiToken),
     serviceAccountConfigured: Boolean(config.serviceAccountJson),
     sourceConfiguration: config.sources.map(({ name, spreadsheetId, registryTab }) => ({ name, configured: Boolean(spreadsheetId && registryTab) })),
-    writesEnabled: false,
+    supplierConfigured: Boolean(config.supplierSpreadsheetId),
+    restockRequestsEnabled: Boolean(config.restockSpreadsheetId),
   })
 }

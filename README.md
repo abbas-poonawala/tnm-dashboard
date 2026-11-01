@@ -38,14 +38,18 @@ column A and `TAB NAME` in column B. The dashboard reads every tab listed in
 the registry, so adding or removing an item tab only requires updating that
 registry. Set `TNM_REGISTRY_TAB` if the registry uses a different tab name.
 
+The supplier workbook configured by `TNM_SUPPLIER` must contain `supplier info`
+with a `Supplier Name` header. Its supplier names populate the request form;
+the `supplier article map` remains reference data and does not add supplier
+quantities to owned inventory.
+
 `GET /api/health` reports only boolean configuration status and never returns
 credentials. `GET /api/inventory` requires the HTTP-only session cookie. Google
-Sheets access uses read-only OAuth scope and reports partial source failures
-instead of claiming a complete snapshot.
+Sheets inventory access uses read-only OAuth scope and reports partial source
+failures instead of claiming a complete snapshot. Restock requests are appended
+to the separate `TNM_RESTOCK` workbook and do not update inventory sheets.
 
-Operational requirements, transfers, supplier sourcing, order tracking,
-spreadsheet writes, and audit persistence remain disabled until a transactional
-database, idempotency strategy, approved control-sheet schema, and
-reconciliation process are configured. Loose-ball shortages are never eligible
-for sourcing. Supplier availability is not treated as owned stock, and orders
-are not treated as received inventory.
+Restock requests are the only operational write currently enabled. They are
+appended to the separate request workbook with status `Requested`; inventory
+sheets are not changed. Supplier inventory and order receiving are not treated
+as owned stock. Loose-ball shortages remain ineligible for sourcing.

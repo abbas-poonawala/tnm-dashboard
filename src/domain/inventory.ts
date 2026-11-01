@@ -21,6 +21,17 @@ export interface InventoryResponse {
   fetchedAt: string
 }
 
+export interface RestockRequest {
+  requestedBy: string
+  category: string
+  subcategory: string
+  article: string
+  shadeVariants: string
+  quantity: number
+  supplierName: string
+  notes: string
+}
+
 export interface MatchResult {
   matches: InventoryRow[]
   ambiguous: boolean

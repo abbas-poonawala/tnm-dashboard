@@ -2,6 +2,9 @@ export interface ServerConfig {
   demoMode: boolean
   apiToken: string
   serviceAccountJson: string
+  supplierSpreadsheetId: string
+  restockSpreadsheetId: string
+  restockTab: string
   sources: { name: 'Store' | 'Loft' | 'Godown'; spreadsheetId: string; registryTab: string }[]
   aliases: Record<string, string[]>
 }
@@ -18,10 +21,13 @@ export function getConfig(): ServerConfig {
     demoMode: envBool('TNM_DEMO_MODE', true),
     apiToken: process.env.TNM_API_TOKEN || '',
     serviceAccountJson: process.env.TNM_SERVICE_ACCOUNT_JSON || '',
+    supplierSpreadsheetId: process.env.TNM_SUPPLIER || '',
+    restockSpreadsheetId: process.env.TNM_RESTOCK || '',
+    restockTab: process.env.TNM_RESTOCK_TAB || 'restock requests',
     sources: [
-      { name: 'Store', spreadsheetId: process.env.TNM_STOCK_RESTOCK_SPREADSHEET_ID || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
-      { name: 'Loft', spreadsheetId: process.env.TNM_LOFT_SPREADSHEET_ID || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
-      { name: 'Godown', spreadsheetId: process.env.TNM_GODOWN_SPREADSHEET_ID || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
+      { name: 'Store', spreadsheetId: process.env.TNM_HOOKS || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
+      { name: 'Loft', spreadsheetId: process.env.TNM_LOFT || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
+      { name: 'Godown', spreadsheetId: process.env.TNM_GODOWN || '', registryTab: process.env.TNM_REGISTRY_TAB || 'registry' },
     ],
     aliases: {
       article: csv('TNM_ARTICLE_HEADERS', 'article,article name,product'),
@@ -38,7 +44,9 @@ export function getConfig(): ServerConfig {
 
 export function isAuthorized(request: { headers: Record<string, string | string[] | undefined> }, config: ServerConfig) {
   if (!config.apiToken) return false
-  const supplied = request.headers.authorization
-  const cookie = request.headers.cookie || ''
-  return supplied === `Bearer ${config.apiToken}` || cookie.split(';').some((item) => item.trim() === `tnm_session=${config.apiToken}`)
+  const supplied = Array.isArray(request.headers.authorization) ? request.headers.authorization[0] : request.headers.authorization
+  const cookie = Array.isArray(request.headers.cookie) ? request.headers.cookie.join(';') : request.headers.cookie || ''
+  const expectedAuthorization = 'Bearer ' + config.apiToken
+  const expectedCookie = 'tnm_session=' + config.apiToken
+  return supplied === expectedAuthorization || cookie.split(';').some((item) => item.trim() === expectedCookie)
 }
