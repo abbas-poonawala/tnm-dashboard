@@ -86,11 +86,17 @@ export function registryEntries(values: unknown[][]): RegistryEntry[] {
     .map((entry) => [entry.tabName, entry])).values()]
 }
 
-function numberValue(value: unknown, field: string) {
+function numberValue(value: unknown, field: string, issues: string[]) {
   const text = String(value ?? '').trim()
-  if (!text) return 0
+  if (!text) {
+    issues.push(`${field} is missing`)
+    return 0
+  }
   const number = Number(text)
-  if (!Number.isFinite(number)) throw new Error(`invalid ${field} ${text}`)
+  if (!Number.isFinite(number)) {
+    issues.push(`${field} is invalid: ${text}`)
+    return 0
+  }
   return number
 }
 
@@ -110,12 +116,36 @@ function readRows(values: unknown[][], registry: RegistryEntry, sourceName: stri
     weeklySale: header(headers, ['weekly sale']),
     monthlySale: header(headers, ['monthly sale']),
   }
-  if (indexes.barcodeId === undefined || indexes.shadeVariant === undefined || indexes.hookStock === undefined) {
-    throw new Error('required Barcode ID, Shade / Variant, or Hook Stock header is missing')
-  }
-  return values.slice(1).filter((cells) => cells.some((cell) => String(cell ?? '').trim())).map((cells) => {
+  const headerIssues = [
+    indexes.barcodeId === undefined ? 'Barcode ID header is missing' : '',
+    indexes.shadeVariant === undefined ? 'Shade / Variant header is missing' : '',
+    indexes.hookStock === undefined ? 'Hook Stock header is missing' : '',
+  ].filter(Boolean)
+  const dataRows = values.slice(1).filter((cells) => cells.some((cell) => String(cell ?? '').trim()))
+  if (dataRows.length === 0) return [{
+    source: sourceName,
+    barcodeId: '',
+    productName: registry.itemName,
+    category: '',
+    subcategory: '',
+    article: registry.itemName,
+    shade: '',
+    variant: '',
+    unit: '',
+    packSize: registry.packetSize,
+    quantity: 0,
+    hookStock: 0,
+    loftIndividualStock: 0,
+    loftPackStock: 0,
+    godownStock: 0,
+    issues: [...headerIssues, 'item tab has no data rows'],
+  }]
+  return dataRows.map((cells, rowIndex) => {
+    const issues = [...headerIssues]
     const text = (field: keyof typeof indexes) => indexes[field] === undefined ? '' : String(cells[indexes[field]!] ?? '').trim()
-    const hookStock = numberValue(cells[indexes.hookStock!], 'Hook Stock')
+    if (indexes.barcodeId !== undefined && !text('barcodeId')) issues.push(`row ${rowIndex + 2}: Barcode ID is missing`)
+    if (indexes.shadeVariant !== undefined && !text('shadeVariant')) issues.push(`row ${rowIndex + 2}: Shade / Variant is missing`)
+    const hookStock = indexes.hookStock === undefined ? 0 : numberValue(cells[indexes.hookStock], 'Hook Stock', issues)
     return {
       source: sourceName,
       barcodeId: text('barcodeId'),
@@ -129,15 +159,16 @@ function readRows(values: unknown[][], registry: RegistryEntry, sourceName: stri
       packSize: registry.packetSize,
       quantity: hookStock,
       hookStock,
-      loftIndividualStock: numberValue(indexes.loftIndividualStock === undefined ? '' : cells[indexes.loftIndividualStock], 'UpIND'),
-      loftPackStock: numberValue(indexes.loftPackStock === undefined ? '' : cells[indexes.loftPackStock], 'UpPACK'),
-      godownStock: numberValue(indexes.godownStock === undefined ? '' : cells[indexes.godownStock], 'Bhiwandi'),
-      cashPrice: indexes.cashPrice === undefined ? undefined : numberValue(cells[indexes.cashPrice], 'Cash Price'),
-      gpayPrice: indexes.gpayPrice === undefined ? undefined : numberValue(cells[indexes.gpayPrice], 'GPay Price'),
+      loftIndividualStock: indexes.loftIndividualStock === undefined ? 0 : numberValue(cells[indexes.loftIndividualStock], 'UpIND', issues),
+      loftPackStock: indexes.loftPackStock === undefined ? 0 : numberValue(cells[indexes.loftPackStock], 'UpPACK', issues),
+      godownStock: indexes.godownStock === undefined ? 0 : numberValue(cells[indexes.godownStock], 'Bhiwandi', issues),
+      cashPrice: indexes.cashPrice === undefined ? undefined : numberValue(cells[indexes.cashPrice], 'Cash Price', issues),
+      gpayPrice: indexes.gpayPrice === undefined ? undefined : numberValue(cells[indexes.gpayPrice], 'GPay Price', issues),
       alerts: text('alerts'),
-      weeklySale: indexes.weeklySale === undefined ? undefined : numberValue(cells[indexes.weeklySale], 'Weekly Sale'),
-      monthlySale: indexes.monthlySale === undefined ? undefined : numberValue(cells[indexes.monthlySale], 'Monthly Sale'),
+      weeklySale: indexes.weeklySale === undefined ? undefined : numberValue(cells[indexes.weeklySale], 'Weekly Sale', issues),
+      monthlySale: indexes.monthlySale === undefined ? undefined : numberValue(cells[indexes.monthlySale], 'Monthly Sale', issues),
       updatedAt: text('lastUpdated') || undefined,
+      issues,
     }
   })
 }

@@ -22,6 +22,7 @@ export interface InventoryRow {
   weeklySale?: number
   monthlySale?: number
   updatedAt?: string
+  issues: string[]
 }
 
 export interface InventoryResponse {

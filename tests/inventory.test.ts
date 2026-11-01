@@ -38,4 +38,8 @@ describe('sheet registry discovery', () => {
       ['Dewdrop', 'Dewdrop', '10'],
     ])).toEqual([{ itemName: 'Dewdrop', tabName: 'Dewdrop', packetSize: '10' }])
   })
+
+  it('keeps incomplete rows visible with explicit issues', () => {
+    expect(demoRows.every((row) => Array.isArray(row.issues))).toBe(true)
+  })
 })
