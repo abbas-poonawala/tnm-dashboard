@@ -1,2 +1,2 @@
-import { demoRows } from '../../src/domain/demoData'
+import { demoRows } from '../../src/domain/demoData.js'
 export { demoRows }

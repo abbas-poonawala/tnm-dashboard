@@ -1,5 +1,5 @@
-import { getConfig, isAuthorized } from './_lib/config'
-import { readSupplierNames } from './_lib/sheets'
+import { getConfig, isAuthorized } from './_lib/config.js'
+import { readSupplierNames } from './_lib/sheets.js'
 
 export default async function handler(
   request: { method?: string; headers: Record<string, string | string[] | undefined> },

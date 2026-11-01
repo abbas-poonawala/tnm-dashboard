@@ -1,4 +1,4 @@
-import { getConfig } from './_lib/config'
+import { getConfig } from './_lib/config.js'
 
 export default function handler(request: { method?: string; body?: { token?: string } }, response: { status: (code: number) => { json: (body: unknown) => void }; setHeader: (name: string, value: string) => void }) {
   const config = getConfig()

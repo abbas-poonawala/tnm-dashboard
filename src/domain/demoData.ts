@@ -1,4 +1,4 @@
-import type { InventoryRow } from './inventory'
+import type { InventoryRow } from './inventory.js'
 
 export const demoRows: InventoryRow[] = [
   { source: 'Store', category: 'Yarn', subcategory: 'Wool', article: 'Classic', shade: 'Red', variant: '4 ply', unit: 'balls', packSize: '50g', quantity: 42 },

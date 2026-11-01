@@ -1,5 +1,5 @@
-import { getConfig, isAuthorized } from './_lib/config'
-import { appendRestockRequest } from './_lib/sheets'
+import { getConfig, isAuthorized } from './_lib/config.js'
+import { appendRestockRequest } from './_lib/sheets.js'
 
 interface RestockBody {
   requestedBy?: string

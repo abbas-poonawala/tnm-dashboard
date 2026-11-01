@@ -1,7 +1,6 @@
 import { google } from 'googleapis'
-import type { InventoryRow } from '../../src/domain/inventory'
-import type { ServerConfig } from './config'
-import type { RestockRequest } from '../../src/domain/inventory'
+import type { InventoryRow, RestockRequest } from '../../src/domain/inventory.js'
+import type { ServerConfig } from './config.js'
 
 const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
 
@@ -79,7 +78,7 @@ export function registryTabs(values: unknown[][]): string[] {
 
 function readRows(values: unknown[][], config: ServerConfig, sourceName: string): InventoryRow[] {
   const headers = (values[0] || []).map(String)
-  const indexes = Object.fromEntries(Object.entries(config.aliases).map(([field, aliases]) => [field, header(headers, aliases)]))
+  const indexes = Object.fromEntries((Object.entries(config.aliases) as [string, string[]][]).map(([field, aliases]) => [field, header(headers, aliases)]))
   if (indexes.article === undefined || indexes.quantity === undefined) {
     throw new Error('required article or quantity header is missing')
   }

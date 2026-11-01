@@ -1,6 +1,6 @@
-import { getConfig, isAuthorized } from './_lib/config'
-import { demoRows } from './_lib/demo'
-import { readInventory } from './_lib/sheets'
+import { getConfig, isAuthorized } from './_lib/config.js'
+import { demoRows } from './_lib/demo.js'
+import { readInventory } from './_lib/sheets.js'
 
 export default async function handler(request: { method?: string; headers: Record<string, string | string[] | undefined> }, response: { status: (code: number) => { json: (body: unknown) => void } }) {
   const config = getConfig()
