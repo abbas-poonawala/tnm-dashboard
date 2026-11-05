@@ -49,6 +49,12 @@ remain separate fields. Derived physical stock totals include Hook Stock,
 UpIND, and Bhiwandi only; UpPACK remains separate until a verified packet-size
 conversion rule is available.
 
+Category and subcategory are enriched from the read-only `supplier article map`
+tab using `Article Name` and `SHADE/VARIANTS`. Packet size comes from the
+Registry tab. Hooks item tabs do not need Category, Subcategory, Unit, or Pack
+Size headers. Unit means the stock measurement (for example pieces or balls);
+Hooks does not currently provide it, so it is left blank and is not flagged.
+
 The supplier workbook configured by `TNM_SUPPLIER` must contain `supplier info`
 with a `Supplier Name` header. Its supplier names populate the request form;
 the `supplier article map` remains reference data and does not add supplier

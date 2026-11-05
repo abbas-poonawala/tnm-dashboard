@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readRows, registryEntries, registryTabs, salesDemandByBarcode } from '../api/_lib/sheets'
+import { articleMapEntries, readRows, registryEntries, registryTabs, salesDemandByBarcode } from '../api/_lib/sheets'
 import { assessStock, canSourceShortage, isLooseBall, matchProduct } from '../src/domain/inventory'
 import { demoRows } from '../src/domain/demoData'
 
@@ -48,9 +48,14 @@ describe('transaction demand', () => {
         values[0],
         ['A-1', 'Blue / Large', 'Yarn', 'Cotton', 'balls', '50g', '2', '=REF!A1', '=REF!B1', '=REF!C1'],
       ]
-      const row = readRows(values, formulas, { itemName: 'Item', tabName: 'Item', packetSize: '' }, 'Store', aliases, new Map())[0]
+      const row = readRows(values, formulas, { itemName: 'Item', tabName: 'Item', packetSize: '50g' }, 'Store', aliases, new Map(), [
+        { articleName: 'Item', shadeVariant: 'Blue / Large', category: 'Yarn', subcategory: 'Cotton' },
+      ])[0]
       expect(row.rawShadeVariant).toBe('Blue / Large')
       expect(row.variant).toBe('')
+      expect(row.category).toBe('Yarn')
+      expect(row.subcategory).toBe('Cotton')
+      expect(row.packSize).toBe('50g')
       expect(row.loftIndividualStock).toBe(0)
       expect(row.godownStock).toBe(0)
       expect(row.issues).not.toContain('UpIND is missing')
@@ -68,6 +73,13 @@ describe('transaction demand', () => {
 })
 
 describe('sheet registry discovery', () => {
+  it('reads supplier article map category fields', () => {
+    expect(articleMapEntries([
+      ['Category', 'SUB CATEGORY', 'Article Name', 'SHADE/VARIANTS'],
+      ['Yarn', 'Cotton', 'Item', 'Blue / Large'],
+    ])).toEqual([{ category: 'Yarn', subcategory: 'Cotton', articleName: 'Item', shadeVariant: 'Blue / Large' }])
+  })
+
   it('reads unique non-empty tab names from the TAB NAME column', () => {
     expect(registryTabs([
       ['ITEM NAME', 'TAB NAME'],

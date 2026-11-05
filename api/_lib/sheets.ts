@@ -40,6 +40,19 @@ export async function readSupplierNames(config: ServerConfig): Promise<string[]>
   return [...new Set(values.slice(1).map((row) => String(row[supplierIndex] ?? '').trim()).filter(Boolean))]
 }
 
+export async function readSupplierArticleMap(config: ServerConfig): Promise<ArticleMapEntry[]> {
+  if (!config.serviceAccountJson || !config.supplierSpreadsheetId) return []
+  const sheets = google.sheets({ version: 'v4', auth: new google.auth.GoogleAuth({
+    credentials: JSON.parse(config.serviceAccountJson) as object,
+    scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
+  }) })
+  const result = await sheets.spreadsheets.values.get({
+    spreadsheetId: config.supplierSpreadsheetId,
+    range: `${quoteRangeTab('Supplier Article Map')}!A:Z`,
+  })
+  return articleMapEntries(result.data.values || [])
+}
+
 export async function appendRestockRequest(config: ServerConfig, request: RestockRequest): Promise<string> {
   if (!config.serviceAccountJson) throw new Error('Service-account configuration is missing.')
   const sheets = sheetsClient(config)
@@ -72,6 +85,37 @@ export interface RegistryEntry {
   itemName: string
   tabName: string
   packetSize: string
+}
+
+export interface ArticleMapEntry {
+  articleName: string
+  shadeVariant: string
+  category: string
+  subcategory: string
+}
+
+export function articleMapEntries(values: unknown[][]): ArticleMapEntry[] {
+  const headers = (values[0] || []).map(normalize)
+  const categoryIndex = headers.indexOf('category')
+  const subcategoryIndex = headers.indexOf('sub category')
+  const articleIndex = headers.indexOf('article name')
+  const shadeVariantIndex = headers.findIndex((value) => ['shade/variants', 'shade / variants', 'shade/variant'].includes(value))
+  if (categoryIndex < 0 || subcategoryIndex < 0 || articleIndex < 0 || shadeVariantIndex < 0) {
+    throw new Error('supplier article map is missing Category, SUB CATEGORY, Article Name, or SHADE/VARIANTS headers')
+  }
+  return values.slice(1).map((cells) => ({
+    articleName: String(cells[articleIndex] ?? '').trim(),
+    shadeVariant: String(cells[shadeVariantIndex] ?? '').trim(),
+    category: String(cells[categoryIndex] ?? '').trim(),
+    subcategory: String(cells[subcategoryIndex] ?? '').trim(),
+  })).filter((entry) => entry.articleName)
+}
+
+function articleMapLookup(entries: ArticleMapEntry[]): Map<string, ArticleMapEntry> {
+  return new Map(entries.map((entry) => [
+    `${normalize(entry.articleName)}|${normalize(entry.shadeVariant)}`,
+    entry,
+  ]))
 }
 
 export function registryEntries(values: unknown[][]): RegistryEntry[] {
@@ -128,17 +172,12 @@ function isFormula(value: unknown): boolean {
   return String(value ?? '').trim().startsWith('=')
 }
 
-export function readRows(values: unknown[][], formulaValues: unknown[][], registry: RegistryEntry, sourceName: string, aliases: ServerConfig['aliases'], demand: Map<string, number>): InventoryRow[] {
+export function readRows(values: unknown[][], formulaValues: unknown[][], registry: RegistryEntry, sourceName: string, aliases: ServerConfig['aliases'], demand: Map<string, number>, articleMap: ArticleMapEntry[] = []): InventoryRow[] {
   const headers = (values[0] || []).map(String)
+  const mappedArticles = articleMapLookup(articleMap)
   const indexes = {
     barcodeId: configuredHeader(headers, ['barcode id', 'barcode'], ['barcode id']),
     shadeVariant: header(headers, ['shade / variant', 'shade/variant']),
-    shade: configuredHeader(headers, ['shade', 'color', 'colour'], aliases.shade),
-    variant: configuredHeader(headers, ['variant'], aliases.variant),
-    category: configuredHeader(headers, ['category'], aliases.category),
-    subcategory: configuredHeader(headers, ['subcategory'], aliases.subcategory),
-    unit: configuredHeader(headers, ['unit', 'uom'], aliases.unit),
-    packSize: configuredHeader(headers, ['pack size', 'pack_size'], aliases.packSize),
     hookStock: configuredHeader(headers, ['hook stock', 'stock', 'quantity', 'qty'], aliases.quantity),
     cashPrice: header(headers, ['cash price']),
     gpayPrice: header(headers, ['gpay price', 'g pay price']),
@@ -152,10 +191,6 @@ export function readRows(values: unknown[][], formulaValues: unknown[][], regist
     indexes.barcodeId === undefined ? 'Barcode ID header is missing' : '',
     indexes.shadeVariant === undefined ? 'Shade / Variant header is missing' : '',
     indexes.hookStock === undefined ? 'Hook Stock header is missing' : '',
-    indexes.category === undefined ? 'Category header is missing' : '',
-    indexes.subcategory === undefined ? 'Subcategory header is missing' : '',
-    indexes.unit === undefined ? 'Unit header is missing' : '',
-    indexes.packSize === undefined ? 'Pack Size header is missing' : '',
   ].filter(Boolean)
   const dataRows = values.slice(1)
     .map((cells, index) => ({ cells, sheetRow: index + 2 }))
@@ -186,9 +221,6 @@ export function readRows(values: unknown[][], formulaValues: unknown[][], regist
     const text = (field: keyof typeof indexes) => indexes[field] === undefined ? '' : String(cells[indexes[field]!] ?? '').trim()
     if (indexes.barcodeId !== undefined && !text('barcodeId')) issues.push(`row ${sheetRow}: Barcode ID is missing`)
     if (indexes.shadeVariant !== undefined && !text('shadeVariant')) issues.push(`row ${sheetRow}: Shade / Variant is missing`)
-    for (const field of ['category', 'subcategory', 'unit', 'packSize'] as const) {
-      if (indexes[field] !== undefined && !text(field)) issues.push(`row ${sheetRow}: ${field === 'packSize' ? 'Pack Size' : field[0].toUpperCase() + field.slice(1)} is missing`)
-    }
     const hookStock = indexes.hookStock === undefined ? 0 : numberValue(cells[indexes.hookStock], 'Hook Stock', issues)
     const loftIndividualStock = indexes.loftIndividualStock === undefined ? 0 : numberValue(cells[indexes.loftIndividualStock], 'UpIND', issues, true)
     const loftPackStock = indexes.loftPackStock === undefined ? 0 : numberValue(cells[indexes.loftPackStock], 'UpPACK', issues, true)
@@ -198,19 +230,27 @@ export function readRows(values: unknown[][], formulaValues: unknown[][], regist
       if (index === undefined || !isFormula(formulaValues[sheetRow - 1]?.[index])) issues.push(`row ${sheetRow}: ${label} reference formula is missing`)
     }
     const rawShadeVariant = text('shadeVariant')
+    const mapEntry = mappedArticles.get(`${normalize(registry.itemName)}|${normalize(rawShadeVariant)}`)
+      || mappedArticles.get(`${normalize(registry.itemName)}|`)
+    const category = mapEntry?.category || ''
+    const subcategory = mapEntry?.subcategory || ''
+    if (!mapEntry) issues.push(`row ${sheetRow}: supplier article map match is missing`)
+    if (!category) issues.push(`row ${sheetRow}: Category is missing from supplier article map`)
+    if (!subcategory) issues.push(`row ${sheetRow}: Subcategory is missing from supplier article map`)
+    if (!registry.packetSize) issues.push('Registry packet size is missing')
     const salesDemand = demand.get(text('barcodeId')) || 0
     return {
       source: sourceName,
       barcodeId: text('barcodeId'),
       productName: registry.itemName,
-      category: text('category'),
-      subcategory: text('subcategory'),
+      category,
+      subcategory,
       article: registry.itemName || text('barcodeId'),
       rawShadeVariant,
       shade: rawShadeVariant,
       variant: '',
-      unit: text('unit'),
-      packSize: text('packSize') || registry.packetSize,
+      unit: '',
+      packSize: registry.packetSize,
       quantity: hookStock,
       hookStock,
       loftIndividualStock,
@@ -243,6 +283,12 @@ export async function readInventory(config: ServerConfig): Promise<{ rows: Inven
   const rows: InventoryRow[] = []
   const sources: string[] = []
   const errors: string[] = []
+  let articleMap: ArticleMapEntry[] = []
+  try {
+    articleMap = await readSupplierArticleMap(config)
+  } catch (error) {
+    errors.push(`Supplier Article Map: ${error instanceof Error ? error.message : 'source read failed'}`)
+  }
   for (const source of config.sources) {
     if (!source.spreadsheetId || !source.registryTab) {
       errors.push(`${source.name}: spreadsheet ID or registry tab is not configured.`)
@@ -287,7 +333,7 @@ export async function readInventory(config: ServerConfig): Promise<{ rows: Inven
               valueRenderOption: 'FORMULA',
             }),
           ])
-          rows.push(...readRows(result.data.values || [], formulaResult.data.values || [], entry, source.name, config.aliases, demand))
+          rows.push(...readRows(result.data.values || [], formulaResult.data.values || [], entry, source.name, config.aliases, demand, articleMap))
         } catch (error) {
           errors.push(`${source.name}/${entry.tabName}: ${error instanceof Error ? error.message : 'item tab read failed'}`)
         }
