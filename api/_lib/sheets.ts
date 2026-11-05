@@ -9,6 +9,10 @@ function header(headers: string[], aliases: string[]) {
   return index < 0 ? undefined : index
 }
 
+function configuredHeader(headers: string[], aliases: string[], configured: string[] | undefined) {
+  return header(headers, [...(configured || []), ...aliases])
+}
+
 const quoteRangeTab = (tab: string) => `'${tab.replace(/'/g, "''")}'`
 
 function sheetsClient(config: ServerConfig) {
@@ -100,12 +104,18 @@ function numberValue(value: unknown, field: string, issues: string[]) {
   return number
 }
 
-function readRows(values: unknown[][], registry: RegistryEntry, sourceName: string): InventoryRow[] {
+function readRows(values: unknown[][], registry: RegistryEntry, sourceName: string, aliases: ServerConfig['aliases']): InventoryRow[] {
   const headers = (values[0] || []).map(String)
   const indexes = {
-    barcodeId: header(headers, ['barcode id', 'barcode']),
-    shadeVariant: header(headers, ['shade / variant', 'shade/variant', 'shade', 'variant']),
-    hookStock: header(headers, ['hook stock', 'stock', 'quantity', 'qty']),
+    barcodeId: configuredHeader(headers, ['barcode id', 'barcode'], ['barcode id']),
+    shadeVariant: header(headers, ['shade / variant', 'shade/variant']),
+    shade: configuredHeader(headers, ['shade', 'color', 'colour'], aliases.shade),
+    variant: configuredHeader(headers, ['variant'], aliases.variant),
+    category: configuredHeader(headers, ['category'], aliases.category),
+    subcategory: configuredHeader(headers, ['subcategory'], aliases.subcategory),
+    unit: configuredHeader(headers, ['unit', 'uom'], aliases.unit),
+    packSize: configuredHeader(headers, ['pack size', 'pack_size'], aliases.packSize),
+    hookStock: configuredHeader(headers, ['hook stock', 'stock', 'quantity', 'qty'], aliases.quantity),
     cashPrice: header(headers, ['cash price']),
     gpayPrice: header(headers, ['gpay price', 'g pay price']),
     lastUpdated: header(headers, ['last updated']),
@@ -129,6 +139,7 @@ function readRows(values: unknown[][], registry: RegistryEntry, sourceName: stri
     category: '',
     subcategory: '',
     article: registry.itemName,
+    rawShadeVariant: '',
     shade: '',
     variant: '',
     unit: '',
@@ -138,6 +149,7 @@ function readRows(values: unknown[][], registry: RegistryEntry, sourceName: stri
     loftIndividualStock: 0,
     loftPackStock: 0,
     godownStock: 0,
+    physicalStock: 0,
     issues: [...headerIssues, 'item tab has no data rows'],
   }]
   return dataRows.map((cells, rowIndex) => {
@@ -146,22 +158,31 @@ function readRows(values: unknown[][], registry: RegistryEntry, sourceName: stri
     if (indexes.barcodeId !== undefined && !text('barcodeId')) issues.push(`row ${rowIndex + 2}: Barcode ID is missing`)
     if (indexes.shadeVariant !== undefined && !text('shadeVariant')) issues.push(`row ${rowIndex + 2}: Shade / Variant is missing`)
     const hookStock = indexes.hookStock === undefined ? 0 : numberValue(cells[indexes.hookStock], 'Hook Stock', issues)
+    const loftIndividualStock = indexes.loftIndividualStock === undefined ? 0 : numberValue(cells[indexes.loftIndividualStock], 'UpIND', issues)
+    const loftPackStock = indexes.loftPackStock === undefined ? 0 : numberValue(cells[indexes.loftPackStock], 'UpPACK', issues)
+    const godownStock = indexes.godownStock === undefined ? 0 : numberValue(cells[indexes.godownStock], 'Bhiwandi', issues)
+    const rawShadeVariant = text('shadeVariant')
+    if (rawShadeVariant && indexes.shade === undefined && indexes.variant === undefined) {
+      issues.push('Shade / Variant is preserved as a combined value; shade and variant could not be separated reliably')
+    }
     return {
       source: sourceName,
       barcodeId: text('barcodeId'),
       productName: registry.itemName,
-      category: '',
-      subcategory: '',
+      category: text('category'),
+      subcategory: text('subcategory'),
       article: registry.itemName || text('barcodeId'),
-      shade: text('shadeVariant'),
-      variant: '',
-      unit: '',
-      packSize: registry.packetSize,
+      rawShadeVariant,
+      shade: text('shade') || rawShadeVariant,
+      variant: text('variant'),
+      unit: text('unit'),
+      packSize: text('packSize') || registry.packetSize,
       quantity: hookStock,
       hookStock,
-      loftIndividualStock: indexes.loftIndividualStock === undefined ? 0 : numberValue(cells[indexes.loftIndividualStock], 'UpIND', issues),
-      loftPackStock: indexes.loftPackStock === undefined ? 0 : numberValue(cells[indexes.loftPackStock], 'UpPACK', issues),
-      godownStock: indexes.godownStock === undefined ? 0 : numberValue(cells[indexes.godownStock], 'Bhiwandi', issues),
+      loftIndividualStock,
+      loftPackStock,
+      godownStock,
+      physicalStock: hookStock + loftIndividualStock + godownStock,
       cashPrice: indexes.cashPrice === undefined ? undefined : numberValue(cells[indexes.cashPrice], 'Cash Price', issues),
       gpayPrice: indexes.gpayPrice === undefined ? undefined : numberValue(cells[indexes.gpayPrice], 'GPay Price', issues),
       alerts: text('alerts'),
@@ -210,7 +231,7 @@ export async function readInventory(config: ServerConfig): Promise<{ rows: Inven
             spreadsheetId: source.spreadsheetId,
             range: `${quoteRangeTab(entry.tabName)}!A:Z`,
           })
-          rows.push(...readRows(result.data.values || [], entry, source.name))
+          rows.push(...readRows(result.data.values || [], entry, source.name, config.aliases))
         } catch (error) {
           errors.push(`${source.name}/${entry.tabName}: ${error instanceof Error ? error.message : 'item tab read failed'}`)
         }

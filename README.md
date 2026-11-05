@@ -38,7 +38,9 @@ The Hooks workbook must contain a `Registry` tab with `ITEM NAME` in column A,
 only the tabs listed in this Hooks registry. The item tabs use the existing
 Hooks columns, including `Barcode ID`, `Shade / Variant`, `Hook Stock`,
 `UpIND`, `UpPACK`, and `Bhiwandi`. `UpIND`, `UpPACK`, and `Bhiwandi` remain
-separate fields; they are not converted or added together.
+separate fields. Derived physical stock totals include Hook Stock, UpIND,
+and Bhiwandi only; UpPACK remains separate until a verified packet-size
+conversion rule is available.
 
 The supplier workbook configured by `TNM_SUPPLIER` must contain `supplier info`
 with a `Supplier Name` header. Its supplier names populate the request form;

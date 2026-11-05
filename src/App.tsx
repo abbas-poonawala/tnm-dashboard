@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { AlertTriangle, Box, Boxes, ChevronDown, CircleHelp, Clock3, LayoutDashboard, Menu, PackageCheck, Search, Settings2, X } from 'lucide-react'
 import { createRestockRequest, createSession, fetchInventory, fetchSuppliers } from './api'
 import { Metric, NavItem, type Page } from './components/DashboardPrimitives'
+import { assessStock } from './domain/inventory'
 import type { InventoryResponse, InventoryRow, RestockRequest } from './domain/inventory'
 
 export function App() {
@@ -12,16 +13,15 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [needsLogin, setNeedsLogin] = useState(false)
 
-  useEffect(() => {
-    fetchInventory().then(setData).catch((reason: unknown) => {
+  const loadInventory = () => fetchInventory().then(setData).catch((reason: unknown) => {
       if (reason instanceof Error && reason.message === 'Unauthorized') setNeedsLogin(true)
       else setError(reason instanceof Error ? reason.message : 'Unable to load inventory')
     })
-  }, [])
+  useEffect(() => { void loadInventory() }, [])
 
   if (needsLogin) return <Login onSuccess={() => { setNeedsLogin(false); fetchInventory().then(setData).catch(() => setError('Unable to load inventory')) }} />
   const rows = data?.rows ?? []
-  const totalUnits = rows.reduce((sum, row) => sum + row.quantity, 0)
+  const totalUnits = rows.reduce((sum, row) => sum + row.physicalStock, 0)
   const sources = [...new Set(rows.map((row) => row.source))]
 
   return (
@@ -40,17 +40,18 @@ export function App() {
         <header className="topbar"><button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Open menu">{menuOpen ? <X /> : <Menu />}</button><div><p className="eyebrow">Inventory control room</p><h1>{page}</h1></div><div className="top-actions"><span className="last-sync"><Clock3 size={15} /> {data ? `Synced ${new Date(data.fetchedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Connecting'}</span><div className="avatar">AP</div></div></header>
         {data?.mode === 'demo' && <div className="demo-banner"><AlertTriangle size={17} /><span><strong>Demo mode</strong> — synthetic inventory only. Live source reads are not active.</span><button>View setup</button></div>}
         {error && <div className="error-banner"><AlertTriangle size={17} />{error}</div>}
-        {!data && !error ? <Loading /> : page === 'Overview' ? <Overview rows={rows} totalUnits={totalUnits} sources={sources} onCreateRequest={() => setPage('Requirements')} /> : page === 'Inventory explorer' ? <Explorer rows={rows} /> : page === 'Requirements' ? <Requirements /> : <Diagnostics data={data} />}
+        {!data && !error ? <Loading /> : page === 'Overview' ? <Overview rows={rows} totalUnits={totalUnits} sources={sources} onCreateRequest={() => setPage('Requirements')} onRefresh={loadInventory} /> : page === 'Inventory explorer' ? <Explorer rows={rows} /> : page === 'Requirements' ? <Requirements /> : <Diagnostics data={data} />}
       </main>
     </div>
   )
 }
 
-function Overview({ rows, totalUnits, sources, onCreateRequest }: { rows: InventoryRow[]; totalUnits: number; sources: string[]; onCreateRequest: () => void }) {
+function Overview({ rows, totalUnits, sources, onCreateRequest, onRefresh }: { rows: InventoryRow[]; totalUnits: number; sources: string[]; onCreateRequest: () => void; onRefresh: () => void }) {
   const products = new Set(rows.map((row) => `${row.article}-${row.shade}-${row.variant}-${row.packSize}`)).size
+  const shortages = rows.filter((row) => assessStock(row).status === 'shortage').length
   return <section className="content">
-    <div className="section-heading"><div><p className="eyebrow">Today at a glance</p><h2>Inventory overview</h2></div><button className="secondary-button"><Clock3 size={16} /> Refresh data</button></div>
-    <div className="metrics"><Metric icon={<PackageCheck />} label="Product variants" value={products} detail="Across all sources" tone="blue" /><Metric icon={<Boxes />} label="Total units on hand" value={totalUnits} detail="Physical stock only" tone="teal" /><Metric icon={<Box />} label="Connected sources" value={sources.length} detail="Read-only status" tone="orange" /></div>
+    <div className="section-heading"><div><p className="eyebrow">Today at a glance</p><h2>Inventory overview</h2></div><button className="secondary-button" onClick={onRefresh}><Clock3 size={16} /> Refresh data</button></div>
+    <div className="metrics"><Metric icon={<PackageCheck />} label="Product variants" value={products} detail="Across all sources" tone="blue" /><Metric icon={<Boxes />} label="Physical units on hand" value={totalUnits} detail="Packets excluded from total" tone="teal" /><Metric icon={<AlertTriangle />} label="Shortage rows" value={shortages} detail="Based on available sales demand" tone="orange" /></div>
     <div className="grid-two"><div className="panel"><div className="panel-heading"><div><p className="eyebrow">Stock distribution</p><h3>Inventory by source</h3></div><button className="icon-button"><ChevronDown size={17} /></button></div>{sources.map((source) => { const sourceRows = rows.filter((row) => row.source === source); const value = sourceRows.reduce((sum, row) => sum + row.quantity, 0); const percent = totalUnits ? Math.round(value / totalUnits * 100) : 0; return <div className="source-row" key={source}><div className={`source-icon ${source.toLowerCase()}`}><Boxes size={17} /></div><div className="source-name"><strong>{source}</strong><span>{sourceRows.length} product variants</span></div><div className="bar"><i style={{ width: `${percent}%` }} /></div><strong className="source-value">{value}</strong></div> })}</div><div className="panel accent-panel"><div className="panel-heading"><div><p className="eyebrow">Action center</p><h3>Restock workflows</h3></div><AlertTriangle size={18} className="muted-icon" /></div><div className="empty-action"><div className="empty-icon"><PackageCheck size={23} /></div><strong>Restock requests are enabled</strong><p>Create a request for supplier follow-up. Inventory remains unchanged until a separate inventory update step.</p><button className="secondary-button" onClick={onCreateRequest}>Create request</button></div></div></div>
     <div className="panel table-panel"><div className="panel-heading"><div><p className="eyebrow">Latest source read</p><h3>Inventory snapshot</h3></div><button className="text-button">Open explorer <span>→</span></button></div><InventoryTable rows={rows.slice(0, 5)} /></div>
   </section>
@@ -59,12 +60,14 @@ function Overview({ rows, totalUnits, sources, onCreateRequest }: { rows: Invent
 function Explorer({ rows }: { rows: InventoryRow[] }) {
   const [query, setQuery] = useState('')
   const [source, setSource] = useState('All sources')
-  const filtered = rows.filter((row) => `${row.article} ${row.category} ${row.shade} ${row.variant} ${row.unit} ${row.packSize}`.toLowerCase().includes(query.toLowerCase()) && (source === 'All sources' || row.source === source))
-  return <section className="content"><div className="section-heading"><div><p className="eyebrow">Read-only source data</p><h2>Inventory explorer</h2></div></div><div className="filter-bar"><div className="search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search article, shade, variant or pack size" /></div><select value={source} onChange={(event) => setSource(event.target.value)}><option>All sources</option>{[...new Set(rows.map((row) => row.source))].map((value) => <option key={value}>{value}</option>)}</select></div><div className="panel table-panel"><InventoryTable rows={filtered} /></div>{filtered.length === 0 && <p className="empty-state">No inventory matches this search.</p>}</section>
+  const [category, setCategory] = useState('All categories')
+  const [availability, setAvailability] = useState('All availability')
+  const filtered = rows.filter((row) => `${row.article} ${row.category} ${row.subcategory} ${row.barcodeId} ${row.rawShadeVariant} ${row.shade} ${row.variant} ${row.unit} ${row.packSize}`.toLowerCase().includes(query.toLowerCase()) && (source === 'All sources' || row.source === source) && (category === 'All categories' || row.category === category) && (availability === 'All availability' || (availability === 'In stock' ? row.physicalStock > 0 : row.physicalStock === 0)) && (availability !== 'Shortage' || assessStock(row).status === 'shortage'))
+  return <section className="content"><div className="section-heading"><div><p className="eyebrow">Read-only source data</p><h2>Inventory explorer</h2></div></div><div className="filter-bar"><div className="search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search article, barcode, shade, variant or pack size" /></div><select value={source} onChange={(event) => setSource(event.target.value)}><option>All sources</option>{[...new Set(rows.map((row) => row.source))].map((value) => <option key={value}>{value}</option>)}</select><select value={category} onChange={(event) => setCategory(event.target.value)}><option>All categories</option>{[...new Set(rows.map((row) => row.category).filter(Boolean))].map((value) => <option key={value}>{value}</option>)}</select><select value={availability} onChange={(event) => setAvailability(event.target.value)}><option>All availability</option><option>In stock</option><option>Out of stock</option><option>Shortage</option></select></div><div className="panel table-panel"><InventoryTable rows={filtered} /></div>{filtered.length === 0 && <p className="empty-state">No inventory matches this search.</p>}</section>
 }
 
 function InventoryTable({ rows }: { rows: InventoryRow[] }) {
-  return <div className="table-wrap"><table><thead><tr><th>Product</th><th>Barcode</th><th>Shade / variant</th><th>Pack size</th><th className="number">Hook stock</th><th className="number">UpIND</th><th className="number">UpPACK</th><th className="number">Bhiwandi</th><th>Row status</th></tr></thead><tbody>{rows.map((row, index) => <tr key={`${row.source}-${row.article}-${index}`}><td><strong>{row.article}</strong><span>{row.subcategory}</span></td><td>{row.barcodeId}</td><td><strong>{row.shade}</strong><span>{row.variant}</span></td><td>{row.packSize}</td><td className="number quantity">{row.hookStock}</td><td className="number">{row.loftIndividualStock}</td><td className="number">{row.loftPackStock}</td><td className="number">{row.godownStock}</td><td>{row.issues.length ? <span className="pill godown">Flagged ({row.issues.length})</span> : <span>OK</span>}{row.issues.length > 0 && <small>{row.issues.join('; ')}</small>}</td></tr>)}</tbody></table></div>
+  return <div className="table-wrap"><table><thead><tr><th>Product</th><th>Barcode</th><th>Shade / variant</th><th>Pack size</th><th className="number">Hook stock</th><th className="number">UpIND</th><th className="number">UpPACK</th><th className="number">Bhiwandi</th><th className="number">Physical</th><th>Row status</th></tr></thead><tbody>{rows.map((row, index) => <tr key={`${row.source}-${row.article}-${index}`}><td><strong>{row.article}</strong><span>{row.category || row.subcategory}</span></td><td>{row.barcodeId}</td><td><strong>{row.rawShadeVariant || row.shade}</strong><span>{row.variant}</span></td><td>{row.packSize}</td><td className="number quantity">{row.hookStock}</td><td className="number">{row.loftIndividualStock}</td><td className="number">{row.loftPackStock}</td><td className="number">{row.godownStock}</td><td className="number quantity">{row.physicalStock}</td><td>{assessStock(row).status === 'shortage' ? <span className="pill godown">Shortage</span> : row.issues.length ? <span className="pill godown">Flagged ({row.issues.length})</span> : <span>OK</span>}{row.issues.length > 0 && <small>{row.issues.join('; ')}</small>}</td></tr>)}</tbody></table></div>
 }
 
 function Requirements() { return <section className="content"><div className="section-heading"><div><p className="eyebrow">Operational workflows</p><h2>Restock request</h2></div></div><RestockForm /></section>

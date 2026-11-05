@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { registryEntries, registryTabs } from '../api/_lib/sheets'
-import { canSourceShortage, isLooseBall, matchProduct } from '../src/domain/inventory'
+import { assessStock, canSourceShortage, isLooseBall, matchProduct } from '../src/domain/inventory'
 import { demoRows } from '../src/domain/demoData'
 
 describe('inventory safety rules', () => {
@@ -14,6 +14,20 @@ describe('inventory safety rules', () => {
   })
   it('keeps supplier availability outside owned inventory', () => {
     expect(demoRows.every((row) => row.source !== 'Supplier')).toBe(true)
+  })
+  it('does not convert packet stock into physical individual units', () => {
+    const row = { ...demoRows[0], hookStock: 2, loftIndividualStock: 3, loftPackStock: 4, godownStock: 5, physicalStock: 10 }
+    expect(row.physicalStock).toBe(row.hookStock + row.loftIndividualStock + row.godownStock)
+  })
+  it('uses Godown before supplier sourcing for eligible shortages', () => {
+    const assessment = assessStock({ ...demoRows[0], physicalStock: 5, monthlySale: 12, godownStock: 4 })
+    expect(assessment.status).toBe('shortage')
+    expect(assessment.sourceableShortage).toBe(3)
+  })
+  it('flags loose-ball shortages as not sourceable', () => {
+    const assessment = assessStock({ ...demoRows[4], physicalStock: 1, monthlySale: 5, godownStock: 20 })
+    expect(assessment.status).toBe('shortage')
+    expect(assessment.sourceableShortage).toBe(0)
   })
 })
 
