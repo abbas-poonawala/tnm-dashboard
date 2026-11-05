@@ -123,8 +123,6 @@ function readRows(values: unknown[][], registry: RegistryEntry, sourceName: stri
     loftIndividualStock: header(headers, ['upind']),
     loftPackStock: header(headers, ['uppack']),
     godownStock: header(headers, ['bhiwandi']),
-    weeklySale: header(headers, ['weekly sale']),
-    monthlySale: header(headers, ['monthly sale']),
   }
   const headerIssues = [
     indexes.barcodeId === undefined ? 'Barcode ID header is missing' : '',
@@ -186,8 +184,6 @@ function readRows(values: unknown[][], registry: RegistryEntry, sourceName: stri
       cashPrice: indexes.cashPrice === undefined ? undefined : numberValue(cells[indexes.cashPrice], 'Cash Price', issues),
       gpayPrice: indexes.gpayPrice === undefined ? undefined : numberValue(cells[indexes.gpayPrice], 'GPay Price', issues),
       alerts: text('alerts'),
-      weeklySale: indexes.weeklySale === undefined ? undefined : numberValue(cells[indexes.weeklySale], 'Weekly Sale', issues),
-      monthlySale: indexes.monthlySale === undefined ? undefined : numberValue(cells[indexes.monthlySale], 'Monthly Sale', issues),
       updatedAt: text('lastUpdated') || undefined,
       issues,
     }

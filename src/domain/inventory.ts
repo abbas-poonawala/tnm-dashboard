@@ -21,8 +21,6 @@ export interface InventoryRow {
   cashPrice?: number
   gpayPrice?: number
   alerts?: string
-  weeklySale?: number
-  monthlySale?: number
   updatedAt?: string
   issues: string[]
 }
@@ -80,25 +78,11 @@ export function canSourceShortage(row: Pick<InventoryRow, 'unit'>): boolean {
   return !isLooseBall(row)
 }
 
-export function assessStock(row: Pick<InventoryRow, 'physicalStock' | 'monthlySale' | 'weeklySale' | 'unit' | 'godownStock'>): StockAssessment {
-  const demand = row.monthlySale ?? (row.weeklySale === undefined ? undefined : row.weeklySale * 4)
-  if (demand === undefined || demand <= 0) {
-    return { status: 'not-assessable', requiredUnits: 0, sourceableShortage: 0, reason: 'No positive sales demand is available.' }
-  }
-  const shortage = Math.max(0, Math.ceil(demand - row.physicalStock))
-  if (shortage === 0) {
-    return { status: 'adequate', requiredUnits: Math.ceil(demand), sourceableShortage: 0, reason: 'Physical stock covers the available monthly demand estimate.' }
-  }
-  if (!canSourceShortage(row)) {
-    return { status: 'shortage', requiredUnits: Math.ceil(demand), sourceableShortage: 0, reason: 'Loose-ball shortage is Loft-only and is not eligible for sourcing.' }
-  }
-  const fromGodown = Math.min(shortage, Math.max(0, row.godownStock))
+export function assessStock(_row: Pick<InventoryRow, 'physicalStock' | 'unit' | 'godownStock'>): StockAssessment {
   return {
-    status: 'shortage',
-    requiredUnits: Math.ceil(demand),
-    sourceableShortage: Math.max(0, shortage - fromGodown),
-    reason: fromGodown > 0
-      ? `Short by ${shortage}; ${fromGodown} can be covered from Godown before supplier sourcing.`
-      : `Short by ${shortage}; supplier sourcing may be required.`,
+    status: 'not-assessable',
+    requiredUnits: 0,
+    sourceableShortage: 0,
+    reason: 'Sales demand will be calculated from Bills and BillItems.',
   }
 }

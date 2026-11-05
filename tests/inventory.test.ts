@@ -19,15 +19,10 @@ describe('inventory safety rules', () => {
     const row = { ...demoRows[0], hookStock: 2, loftIndividualStock: 3, loftPackStock: 4, godownStock: 5, physicalStock: 10 }
     expect(row.physicalStock).toBe(row.hookStock + row.loftIndividualStock + row.godownStock)
   })
-  it('uses Godown before supplier sourcing for eligible shortages', () => {
-    const assessment = assessStock({ ...demoRows[0], physicalStock: 5, monthlySale: 12, godownStock: 4 })
-    expect(assessment.status).toBe('shortage')
-    expect(assessment.sourceableShortage).toBe(3)
-  })
-  it('flags loose-ball shortages as not sourceable', () => {
-    const assessment = assessStock({ ...demoRows[4], physicalStock: 1, monthlySale: 5, godownStock: 20 })
-    expect(assessment.status).toBe('shortage')
-    expect(assessment.sourceableShortage).toBe(0)
+  it('does not assess shortages from defunct workbook sales columns', () => {
+    const assessment = assessStock(demoRows[0])
+    expect(assessment.status).toBe('not-assessable')
+    expect(assessment.reason).toContain('Bills and BillItems')
   })
 })
 
