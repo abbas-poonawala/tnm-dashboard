@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { registryEntries, registryTabs } from '../api/_lib/sheets'
+import { readRows, registryEntries, registryTabs, salesDemandByBarcode } from '../api/_lib/sheets'
 import { assessStock, canSourceShortage, isLooseBall, matchProduct } from '../src/domain/inventory'
 import { demoRows } from '../src/domain/demoData'
 
@@ -19,10 +19,51 @@ describe('inventory safety rules', () => {
     const row = { ...demoRows[0], hookStock: 2, loftIndividualStock: 3, loftPackStock: 4, godownStock: 5, physicalStock: 10 }
     expect(row.physicalStock).toBe(row.hookStock + row.loftIndividualStock + row.godownStock)
   })
-  it('does not assess shortages from defunct workbook sales columns', () => {
+  it('assesses demand from transaction totals', () => {
     const assessment = assessStock(demoRows[0])
-    expect(assessment.status).toBe('not-assessable')
-    expect(assessment.reason).toContain('Bills and BillItems')
+    expect(assessment.status).toBe('adequate')
+    expect(assessment.requiredUnits).toBe(0)
+    expect(assessment.reason).toContain('sales transactions')
+  })
+})
+
+describe('transaction demand', () => {
+  it('aggregates BillItems by barcode only for known Bills', () => {
+    const demand = salesDemandByBarcode(
+      [['Bill No'], ['B-1']],
+      [['Bill No', 'Barcode ID', 'Quantity'], ['B-1', 'A-1', '2'], ['B-2', 'A-1', '9'], ['B-1', 'A-1', '3']],
+    )
+    expect(demand.get('A-1')).toBe(5)
+  })
+
+  describe('Hooks inventory normalization', () => {
+    const aliases = { article: [], category: [], subcategory: [], shade: [], variant: [], unit: [], packSize: [], quantity: [] }
+
+    it('keeps Shade / Variant combined and validates blank stock formulas', () => {
+      const values = [
+        ['Barcode ID', 'Shade / Variant', 'Category', 'Subcategory', 'Unit', 'Pack Size', 'Hook Stock', 'UpIND', 'UpPACK', 'Bhiwandi'],
+        ['A-1', 'Blue / Large', 'Yarn', 'Cotton', 'balls', '50g', '2', '', '0', ''],
+      ]
+      const formulas = [
+        values[0],
+        ['A-1', 'Blue / Large', 'Yarn', 'Cotton', 'balls', '50g', '2', '=REF!A1', '=REF!B1', '=REF!C1'],
+      ]
+      const row = readRows(values, formulas, { itemName: 'Item', tabName: 'Item', packetSize: '' }, 'Store', aliases, new Map())[0]
+      expect(row.rawShadeVariant).toBe('Blue / Large')
+      expect(row.variant).toBe('')
+      expect(row.loftIndividualStock).toBe(0)
+      expect(row.godownStock).toBe(0)
+      expect(row.issues).not.toContain('UpIND is missing')
+      expect(row.issues).toContain('row 2: UpIND reference formula is missing')
+    })
+  })
+
+  it('does not use legacy sales summary columns', () => {
+    const demand = salesDemandByBarcode(
+      [['Bill No'], ['B-1']],
+      [['Bill No', 'Barcode ID', 'Sale Rate [%]', 'Weekly Sale', 'Monthly Sale'], ['B-1', 'A-1', '99', '8', '20']],
+    )
+    expect(demand.get('A-1')).toBeUndefined()
   })
 })
 

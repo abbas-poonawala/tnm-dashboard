@@ -18,6 +18,7 @@ export interface InventoryRow {
   loftPackStock: number
   godownStock: number
   physicalStock: number
+  salesDemand: number
   cashPrice?: number
   gpayPrice?: number
   alerts?: string
@@ -78,11 +79,13 @@ export function canSourceShortage(row: Pick<InventoryRow, 'unit'>): boolean {
   return !isLooseBall(row)
 }
 
-export function assessStock(_row: Pick<InventoryRow, 'physicalStock' | 'unit' | 'godownStock'>): StockAssessment {
+export function assessStock(row: Pick<InventoryRow, 'physicalStock' | 'unit' | 'godownStock' | 'salesDemand'>): StockAssessment {
+  const requiredUnits = Math.max(0, row.salesDemand)
+  const sourceableShortage = Math.max(0, requiredUnits - row.physicalStock)
   return {
-    status: 'not-assessable',
-    requiredUnits: 0,
-    sourceableShortage: 0,
-    reason: 'Sales demand will be calculated from Bills and BillItems.',
+    status: sourceableShortage > 0 ? 'shortage' : 'adequate',
+    requiredUnits,
+    sourceableShortage: isLooseBall(row) ? 0 : sourceableShortage,
+    reason: requiredUnits > 0 ? 'Demand is calculated from Bills and BillItems.' : 'No matching sales transactions were found.',
   }
 }

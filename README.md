@@ -35,11 +35,18 @@ server environment variable. Never add service-account credentials or
 
 The Hooks workbook must contain a `Registry` tab with `ITEM NAME` in column A,
 `TAB NAME` in column B, and packet size in the registry. The dashboard reads
-only the tabs listed in this Hooks registry. The item tabs use the existing
-Hooks columns, including `Barcode ID`, `Shade / Variant`, `Hook Stock`,
-`UpIND`, `UpPACK`, and `Bhiwandi`. `UpIND`, `UpPACK`, and `Bhiwandi` remain
-separate fields. Derived physical stock totals include Hook Stock, UpIND,
-and Bhiwandi only; UpPACK remains separate until a verified packet-size
+only the tabs listed in this Hooks registry, plus the read-only `Bills` and
+`BillItems` tabs. Demand is calculated by summing BillItems quantities for
+known Bills by `Barcode ID`; legacy `Sale Rate [%]`, `Weekly Sale`, and
+`Monthly Sale` columns are ignored. The item tabs use the existing Hooks
+columns, including `Barcode ID`, `Shade / Variant`, `Hook Stock`, `UpIND`,
+`UpPACK`, and `Bhiwandi`. `Shade / Variant` is preserved as one field and is
+flagged when blank. Blank `UpIND`, `UpPACK`, and `Bhiwandi` values are zero,
+but each must still contain its reference formula; missing formulas are
+flagged even when the displayed value is zero or blank. Other required
+inventory fields are flagged when blank. `UpIND`, `UpPACK`, and `Bhiwandi`
+remain separate fields. Derived physical stock totals include Hook Stock,
+UpIND, and Bhiwandi only; UpPACK remains separate until a verified packet-size
 conversion rule is available.
 
 The supplier workbook configured by `TNM_SUPPLIER` must contain `supplier info`
