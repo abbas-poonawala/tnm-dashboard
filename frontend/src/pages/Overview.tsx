@@ -34,7 +34,6 @@ import {
 type Greeting = {
   title: string;
   subtitle: string;
-  message: string;
 };
 
 function getGreeting(hour: number): Greeting {
@@ -42,8 +41,6 @@ function getGreeting(hour: number): Greeting {
     return {
       title: "Good morning.",
       subtitle: "A fresh start to the day",
-      message:
-        "Let's get things moving. Here's how the store is looking today.",
     };
   }
 
@@ -51,8 +48,6 @@ function getGreeting(hour: number): Greeting {
     return {
       title: "Morning.",
       subtitle: "The day's picking up",
-      message:
-        "Time to check in on sales, stock and what's happening across the store.",
     };
   }
 
@@ -60,8 +55,6 @@ function getGreeting(hour: number): Greeting {
     return {
       title: "Good afternoon.",
       subtitle: "Halfway through the day",
-      message:
-        "Take a look at today's performance and see where things stand.",
     };
   }
 
@@ -69,8 +62,6 @@ function getGreeting(hour: number): Greeting {
     return {
       title: "Afternoon.",
       subtitle: "The day is in full swing",
-      message:
-        "Keep an eye on today's numbers and stay ahead of what needs attention.",
     };
   }
 
@@ -78,8 +69,6 @@ function getGreeting(hour: number): Greeting {
     return {
       title: "Good evening.",
       subtitle: "The evening rush is here",
-      message:
-        "See how the store is performing as the day winds down.",
     };
   }
 
@@ -87,16 +76,12 @@ function getGreeting(hour: number): Greeting {
     return {
       title: "Evening.",
       subtitle: "Wrapping up the day",
-      message:
-        "A good time to review today's sales and check anything that needs following up.",
     };
   }
 
   return {
     title: "Working late?",
     subtitle: "A quieter moment at the store",
-    message:
-      "Everything is ready when you are. Here's your latest store overview.",
   };
 }
 
@@ -281,7 +266,6 @@ export default function Overview() {
           </p>
 
           <p>
-            {greeting.message}
             <ContextualQuip
               trigger={
                 overviewResource.error ||
