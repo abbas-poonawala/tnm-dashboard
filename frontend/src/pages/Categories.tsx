@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterToolbar from "../components/FilterToolbar";
@@ -39,6 +40,12 @@ export default function Categories() {
     fetchCategories
   );
   const result = resource.data;
+  const warnings = result
+    ? analyticsQualityWarnings(result.data_quality)
+    : [];
+  const unassignedProductCount = products.filter(
+    (product) => !product.category?.trim()
+  ).length;
 
   const subcategoriesByCategory = useMemo(() => {
     const groups = new Map<string, Set<string>>();
@@ -127,7 +134,21 @@ export default function Categories() {
         <div>
           <p className="eyebrow">CATALOGUE / PERFORMANCE</p>
           <h2>Categories</h2>
-          <p>Catalogue structure and recorded sales performance by category.</p>
+          <p>
+            Catalogue structure and recorded sales performance by category.
+            <ContextualQuip
+              trigger={
+                resource.error || catalogueError
+                  ? "apiError"
+                  : "categoriesUnassigned"
+              }
+              active={Boolean(
+                resource.error ||
+                  catalogueError ||
+                  (!catalogueLoading && unassignedProductCount > 0)
+              )}
+            />
+          </p>
         </div>
         <Button
           variant="outline"
@@ -158,7 +179,7 @@ export default function Categories() {
       {result && (
         <>
           <DataQualityNotice
-            warnings={analyticsQualityWarnings(result.data_quality)}
+            warnings={warnings}
           />
           {catalogueLoading && (
             <p className="data-message" role="status">

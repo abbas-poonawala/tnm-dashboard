@@ -44,10 +44,10 @@ export default function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
-        <span className="brand-mark">T</span>
+        <span className="brand-mark">B</span>
         <div>
-          <strong>THREADS & MORE</strong>
-          <span>RETAIL INTELLIGENCE</span>
+          <strong>B.U.R.H.A.N.</strong>
+          <span>Broad Utility Resource Handling Analysis Network</span>
         </div>
       </div>
 

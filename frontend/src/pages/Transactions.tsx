@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { X } from "lucide-react";
+import ContextualQuip from "../components/ContextualQuip";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import DataQualityNotice from "../components/DataQualityNotice";
 import FilterToolbar from "../components/FilterToolbar";
@@ -183,7 +184,24 @@ export default function Transactions() {
         <div>
           <p className="eyebrow">SALES / BILL HISTORY</p>
           <h2>Transactions</h2>
-          <p>Search bills and inspect their recorded line items.</p>
+          <p>
+            Search bills and inspect their recorded line items.
+            <ContextualQuip
+              trigger={
+                transactionsResource.error ||
+                salesSummaryResource.error ||
+                salesIssuesResource.error
+                  ? "apiError"
+                  : "transactionsBillIssues"
+              }
+              active={Boolean(
+                transactionsResource.error ||
+                  salesSummaryResource.error ||
+                  salesIssuesResource.error ||
+                  salesWarnings.length
+              )}
+            />
+          </p>
         </div>
         <Button
           type="button"

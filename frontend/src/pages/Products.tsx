@@ -24,6 +24,7 @@ import {
 
 import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterToolbar from "../components/FilterToolbar";
+import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
@@ -185,6 +186,9 @@ export default function Products() {
     fetchProductAnalytics
   );
   const productAnalytics = analyticsResource.data;
+  const productWarnings = productAnalytics
+    ? analyticsQualityWarnings(productAnalytics.data_quality)
+    : [];
 
   const categories = useMemo(
     () =>
@@ -503,6 +507,10 @@ export default function Products() {
           <h2>Products</h2>
           <p>
             Browse registered products, shades, pricing and stock.
+            <ContextualQuip
+              trigger={error || analyticsResource.error ? "apiError" : "productsDataIssues"}
+              active={Boolean(error || analyticsResource.error || productWarnings.length)}
+            />
           </p>
         </div>
 
@@ -568,7 +576,7 @@ export default function Products() {
         {productAnalytics && (
           <>
             <DataQualityNotice
-              warnings={analyticsQualityWarnings(productAnalytics.data_quality)}
+              warnings={productWarnings}
             />
             <div className="analytics-filter-toolbar">
               <label>

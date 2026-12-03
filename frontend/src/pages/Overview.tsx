@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
   Line,
@@ -9,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import DataQualityNotice from "../components/DataQualityNotice";
+import ContextualQuip from "../components/ContextualQuip";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterToolbar from "../components/FilterToolbar";
 import MetricCard from "../components/MetricCard";
@@ -29,27 +31,132 @@ import {
   type Product,
 } from "../services/api";
 
+type Greeting = {
+  title: string;
+  subtitle: string;
+  message: string;
+};
+
+function getGreeting(hour: number): Greeting {
+  if (hour >= 5 && hour < 9) {
+    return {
+      title: "Good morning",
+      subtitle: "A fresh start to the day",
+      message:
+        "Let's get things moving. Here's how the store is looking today.",
+    };
+  }
+
+  if (hour >= 9 && hour < 12) {
+    return {
+      title: "Morning",
+      subtitle: "The day's picking up",
+      message:
+        "Time to check in on sales, stock and what's happening across the store.",
+    };
+  }
+
+  if (hour >= 12 && hour < 14) {
+    return {
+      title: "Good afternoon",
+      subtitle: "Halfway through the day",
+      message:
+        "Take a look at today's performance and see where things stand.",
+    };
+  }
+
+  if (hour >= 14 && hour < 17) {
+    return {
+      title: "Afternoon",
+      subtitle: "The day is in full swing",
+      message:
+        "Keep an eye on today's numbers and stay ahead of what needs attention.",
+    };
+  }
+
+  if (hour >= 17 && hour < 20) {
+    return {
+      title: "Good evening",
+      subtitle: "The evening rush is here",
+      message:
+        "See how the store is performing as the day winds down.",
+    };
+  }
+
+  if (hour >= 20 && hour < 23) {
+    return {
+      title: "Evening",
+      subtitle: "Wrapping up the day",
+      message:
+        "A good time to review today's sales and check anything that needs following up.",
+    };
+  }
+
+  return {
+    title: "Working late?",
+    subtitle: "A quieter moment at the store",
+    message:
+      "Everything is ready when you are. Here's your latest store overview.",
+  };
+}
+
 export default function Overview() {
+  const [currentHour, setCurrentHour] = useState(
+    () => new Date().getHours()
+  );
   const [search, setSearch] = useState("");
-  const { products, loading: catalogueLoading, error: catalogueError } = useCatalogue();
+
+  const greeting = useMemo(
+    () => getGreeting(currentHour),
+    [currentHour]
+  );
+
+  const {
+    products,
+    loading: catalogueLoading,
+    error: catalogueError,
+  } = useCatalogue();
+
   const { range, key: rangeKey } = useAnalyticsDateRange();
+
   const fetchOverview = useCallback(
     () => getOverviewAnalytics(range),
     [range]
   );
+
   const overviewResource = useApiResource(
     `analytics-overview:${rangeKey}`,
     fetchOverview
   );
+
   const overview = overviewResource.data;
+
+  const overviewWarnings = overview
+    ? analyticsQualityWarnings(overview.data_quality)
+    : [];
+
+  const zeroStockCount = products.filter(
+    (product) => product.hook_stock === 0
+  ).length;
+
   const fetchRestockingCount = useCallback(
     () => getRestockingData({ limit: 1 }),
     []
   );
+
   const restockingResource = useApiResource(
     "restocking-alert-count",
     fetchRestockingCount
   );
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setCurrentHour(new Date().getHours());
+    }, 60_000);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
+
   const chartData = useMemo(
     () =>
       overview?.daily_trend.map((row) => ({
@@ -62,7 +169,9 @@ export default function Overview() {
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
+
     if (!query) return products;
+
     return products.filter((product) =>
       `${product.item} ${product.shade} ${product.barcode ?? ""}`
         .toLowerCase()
@@ -77,25 +186,29 @@ export default function Overview() {
       key: "hook_stock",
       label: "Hook stock",
       align: "right",
-      render: (value) => value === null ? "—" : value.toLocaleString("en-IN"),
+      render: (value) =>
+        value === null ? "—" : value.toLocaleString("en-IN"),
     },
     {
       key: "upind",
       label: "UpIND",
       align: "right",
-      render: (value) => value === null ? "—" : value.toLocaleString("en-IN"),
+      render: (value) =>
+        value === null ? "—" : value.toLocaleString("en-IN"),
     },
     {
       key: "uppack",
       label: "UpPACK",
       align: "right",
-      render: (value) => value === null ? "—" : value.toLocaleString("en-IN"),
+      render: (value) =>
+        value === null ? "—" : value.toLocaleString("en-IN"),
     },
     {
       key: "hook_bhiwandi",
       label: "Bhiwandi",
       align: "right",
-      render: (value) => value === null ? "—" : value.toLocaleString("en-IN"),
+      render: (value) =>
+        value === null ? "—" : value.toLocaleString("en-IN"),
     },
   ];
 
@@ -160,8 +273,31 @@ export default function Overview() {
       <div className="page-intro">
         <div>
           <p className="eyebrow">YOUR BUSINESS, AT A GLANCE</p>
-          <h2>Good afternoon.</h2>
-          <p>Here's what's happening across Threads & More.</p>
+
+          <h2>{greeting.title}.</h2>
+
+          <p className="greeting-subtitle">
+            {greeting.subtitle}
+          </p>
+
+          <p>
+            {greeting.message}
+            <ContextualQuip
+              trigger={
+                overviewResource.error ||
+                restockingResource.error ||
+                catalogueError
+                  ? "apiError"
+                  : "overviewLowStock"
+              }
+              active={Boolean(
+                overviewResource.error ||
+                  restockingResource.error ||
+                  catalogueError ||
+                  zeroStockCount > 0
+              )}
+            />
+          </p>
         </div>
       </div>
 
@@ -171,8 +307,11 @@ export default function Overview() {
       />
 
       {overviewResource.loading && (
-        <p className="data-message" role="status">Loading sales analytics...</p>
+        <p className="data-message" role="status">
+          Loading sales analytics...
+        </p>
       )}
+
       {overviewResource.error && (
         <div className="data-error" role="alert">
           <p>Sales analytics could not be loaded.</p>
@@ -205,12 +344,18 @@ export default function Overview() {
             />
             <MetricCard
               label="Average collected bill"
-              value={formatCurrency(overview.metrics.average_collected_bill_value)}
+              value={formatCurrency(
+                overview.metrics.average_collected_bill_value
+              )}
               detail="Collected revenue per bill"
             />
             <MetricCard
               label="Product records"
-              value={catalogueLoading ? "—" : formatCount(products.length)}
+              value={
+                catalogueLoading
+                  ? "—"
+                  : formatCount(products.length)
+              }
               detail="Registered Hooks catalogue"
             />
             <MetricCard
@@ -230,15 +375,15 @@ export default function Overview() {
               <p>{restockingResource.error}</p>
             </div>
           )}
-          <DataQualityNotice
-            warnings={analyticsQualityWarnings(overview.data_quality)}
-          />
+
+          <DataQualityNotice warnings={overviewWarnings} />
 
           <section className="overview-table-section">
             <SectionHeader
               title="Daily performance"
               description="Collected revenue and recorded item profit"
             />
+
             {chartData.length > 0 ? (
               <div className="analytics-chart">
                 <ResponsiveContainer width="100%" height={300}>
@@ -265,7 +410,9 @@ export default function Overview() {
                       labelFormatter={(value) => dateLabel(String(value))}
                       formatter={(value) => [
                         formatCurrency(
-                          typeof value === "number" ? value : String(value)
+                          typeof value === "number"
+                            ? value
+                            : String(value)
                         ),
                       ]}
                     />
@@ -313,7 +460,9 @@ export default function Overview() {
             <DataTable
               columns={topProductColumns}
               data={overview.top_products}
-              rowKey={(row) => `${row.category}-${row.item}-${row.shade}`}
+              rowKey={(row) =>
+                `${row.category}-${row.item}-${row.shade}`
+              }
               emptyMessage="No matched product sales are available for this date range."
             />
           </section>
@@ -325,28 +474,37 @@ export default function Overview() {
           title="Stock snapshot"
           description="Live inventory data from the Hooks workbook"
         />
+
         <FilterToolbar
           searchValue={search}
           onSearchChange={setSearch}
           searchPlaceholder="Search items, shades or barcodes..."
         />
+
         {catalogueLoading && (
-          <p className="data-message" role="status">Loading inventory...</p>
+          <p className="data-message" role="status">
+            Loading inventory...
+          </p>
         )}
+
         {catalogueError && (
           <div className="data-error" role="alert">
             <p>Couldn't load inventory data.</p>
             <p>{catalogueError}</p>
           </div>
         )}
+
         {!catalogueLoading && !catalogueError && (
           <DataTable
             columns={stockColumns}
             data={filteredProducts}
-            rowKey={(product) => `${product.item}-${product.shade}`}
+            rowKey={(product) =>
+              `${product.item}-${product.shade}`
+            }
             emptyMessage="No matching products"
           />
         )}
+
         {!catalogueLoading && !catalogueError && (
           <p className="data-message">
             Showing {formatCount(filteredProducts.length)} of{" "}

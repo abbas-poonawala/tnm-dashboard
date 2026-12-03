@@ -43,6 +43,9 @@ export default function Profitability() {
     fetchProfitability
   );
   const result = resource.data;
+  const warnings = result
+    ? analyticsQualityWarnings(result.data_quality)
+    : [];
 
   const columns: TableColumn<ProfitabilityRow>[] = [
     { key: "category", label: "Category" },
@@ -126,7 +129,7 @@ export default function Profitability() {
       {result && (
         <>
           <DataQualityNotice
-            warnings={analyticsQualityWarnings(result.data_quality)}
+            warnings={warnings}
           />
           <div className="metrics-grid">
             <MetricCard

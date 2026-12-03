@@ -109,7 +109,9 @@ export default function Suppliers() {
         <div>
           <p className="eyebrow">OPERATIONS / SUPPLIER DIRECTORY</p>
           <h2>Suppliers</h2>
-          <p>Read-only supplier directory and existing article mappings.</p>
+          <p>
+            Read-only supplier directory and existing article mappings.
+          </p>
         </div>
         <Button
           type="button"
