@@ -1,30 +1,68 @@
-
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterToolbar from "../components/FilterToolbar";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
+import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useCatalogue } from "../context/CatalogueContext";
-import type { Product } from "../services/api";
+import { useApiResource } from "../hooks/useApiResource";
+import {
+  analyticsQualityWarnings,
+  dateLabel,
+  formatCount,
+  formatCurrency,
+} from "../lib/format";
+import {
+  getOverviewAnalytics,
+  getRestockingData,
+  type OverviewAnalytics,
+  type Product,
+} from "../services/api";
 
 export default function Overview() {
   const [search, setSearch] = useState("");
-  const { products, loading, error } = useCatalogue();
-
-  const stockAlerts = useMemo(
+  const { products, loading: catalogueLoading, error: catalogueError } = useCatalogue();
+  const { range, key: rangeKey } = useAnalyticsDateRange();
+  const fetchOverview = useCallback(
+    () => getOverviewAnalytics(range),
+    [range]
+  );
+  const overviewResource = useApiResource(
+    `analytics-overview:${rangeKey}`,
+    fetchOverview
+  );
+  const overview = overviewResource.data;
+  const fetchRestockingCount = useCallback(
+    () => getRestockingData({ limit: 1 }),
+    []
+  );
+  const restockingResource = useApiResource(
+    "restocking-alert-count",
+    fetchRestockingCount
+  );
+  const chartData = useMemo(
     () =>
-      products.filter(
-        (product) =>
-          product.alerts !== null && product.alerts.trim() !== ""
-      ).length,
-    [products]
+      overview?.daily_trend.map((row) => ({
+        ...row,
+        collected_revenue: Number(row.collected_revenue),
+        recorded_item_profit: Number(row.recorded_item_profit),
+      })) ?? [],
+    [overview]
   );
 
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
-
     if (!query) return products;
-
     return products.filter((product) =>
       `${product.item} ${product.shade} ${product.barcode ?? ""}`
         .toLowerCase()
@@ -32,36 +70,88 @@ export default function Overview() {
     );
   }, [products, search]);
 
-  const productColumns: TableColumn<Product>[] = [
+  const stockColumns: TableColumn<Product>[] = [
     { key: "item", label: "Item" },
     { key: "shade", label: "Shade / Variant" },
     {
       key: "hook_stock",
       label: "Hook stock",
       align: "right",
-      render: (value) =>
-        value === null ? "—" : value.toLocaleString("en-IN"),
+      render: (value) => value === null ? "—" : value.toLocaleString("en-IN"),
     },
     {
       key: "upind",
       label: "UpIND",
       align: "right",
-      render: (value) =>
-        value === null ? "—" : value.toLocaleString("en-IN"),
+      render: (value) => value === null ? "—" : value.toLocaleString("en-IN"),
     },
     {
       key: "uppack",
       label: "UpPACK",
       align: "right",
-      render: (value) =>
-        value === null ? "—" : value.toLocaleString("en-IN"),
+      render: (value) => value === null ? "—" : value.toLocaleString("en-IN"),
     },
     {
       key: "hook_bhiwandi",
       label: "Bhiwandi",
       align: "right",
-      render: (value) =>
-        value === null ? "—" : value.toLocaleString("en-IN"),
+      render: (value) => value === null ? "—" : value.toLocaleString("en-IN"),
+    },
+  ];
+
+  const categoryColumns: TableColumn<
+    OverviewAnalytics["category_breakdown"][number]
+  >[] = [
+    { key: "category", label: "Category" },
+    {
+      key: "matched_product_revenue",
+      label: "Recorded product revenue",
+      align: "right",
+      render: (value) => formatCurrency(value as string),
+    },
+    {
+      key: "recorded_item_profit",
+      label: "Recorded item profit",
+      align: "right",
+      render: (value) => formatCurrency(value as string),
+    },
+    {
+      key: "quantity_sold",
+      label: "Qty sold",
+      align: "right",
+      render: (value) => formatCount(value as string),
+    },
+    {
+      key: "bill_count",
+      label: "Bills",
+      align: "right",
+      render: (value) => formatCount(value as number),
+    },
+  ];
+
+  const topProductColumns: TableColumn<
+    OverviewAnalytics["top_products"][number]
+  >[] = [
+    { key: "category", label: "Category" },
+    { key: "item", label: "Product" },
+    { key: "shade", label: "Shade / Variant" },
+    {
+      key: "matched_product_revenue",
+      label: "Recorded revenue",
+      align: "right",
+      render: (value) => formatCurrency(value as string),
+    },
+    {
+      key: "recorded_item_profit",
+      label: "Recorded profit",
+      align: "right",
+      render: (value) => formatCurrency(value as string),
+    },
+    {
+      key: "quantity_sold",
+      label: "Qty sold",
+      align: "right",
+      render: (value) => formatCount(value as string),
     },
   ];
 
@@ -76,75 +166,191 @@ export default function Overview() {
       </div>
 
       <SectionHeader
-        title="Business overview"
-        description="A snapshot of your store's performance"
+        title="Business performance"
+        description="Sales and profit from uniquely matched bills and recorded item values"
       />
 
-      <div className="metrics-grid">
-        <MetricCard
-          label="Total sales"
-          value="—"
-          detail="Sales data integration pending"
-          trend="Not connected"
-        />
+      {overviewResource.loading && (
+        <p className="data-message" role="status">Loading sales analytics...</p>
+      )}
+      {overviewResource.error && (
+        <div className="data-error" role="alert">
+          <p>Sales analytics could not be loaded.</p>
+          <p>{overviewResource.error}</p>
+        </div>
+      )}
 
-        <MetricCard
-          label="Total profit"
-          value="—"
-          detail="Profitability data integration pending"
-        />
+      {overview && (
+        <>
+          <div className="metrics-grid">
+            <MetricCard
+              label="Collected revenue"
+              value={formatCurrency(overview.metrics.collected_revenue)}
+              detail="Bills.Final Total"
+            />
+            <MetricCard
+              label="Matched product revenue"
+              value={formatCurrency(overview.metrics.matched_product_revenue)}
+              detail="Recorded BillItems.Total"
+            />
+            <MetricCard
+              label="Recorded item profit"
+              value={formatCurrency(overview.metrics.recorded_item_profit)}
+              detail="BillItems.Profit; historical values"
+            />
+            <MetricCard
+              label="Bills"
+              value={formatCount(overview.metrics.bill_count)}
+              detail="Within selected date range"
+            />
+            <MetricCard
+              label="Average collected bill"
+              value={formatCurrency(overview.metrics.average_collected_bill_value)}
+              detail="Collected revenue per bill"
+            />
+            <MetricCard
+              label="Product records"
+              value={catalogueLoading ? "—" : formatCount(products.length)}
+              detail="Registered Hooks catalogue"
+            />
+            <MetricCard
+              label="Stock alerts"
+              value={
+                restockingResource.loading
+                  ? "—"
+                  : formatCount(restockingResource.data?.total)
+              }
+              detail="Products with an Alerts value"
+            />
+          </div>
 
-        <MetricCard
-          label="Product records"
-          value={loading ? "—" : products.length.toLocaleString("en-IN")}
-          detail="Registered Hooks catalogue"
-        />
+          {restockingResource.error && (
+            <div className="data-error" role="alert">
+              <p>Stock alert count could not be loaded.</p>
+              <p>{restockingResource.error}</p>
+            </div>
+          )}
+          <DataQualityNotice
+            warnings={analyticsQualityWarnings(overview.data_quality)}
+          />
 
-        <MetricCard
-          label="Stock alerts"
-          value={loading ? "—" : stockAlerts.toLocaleString("en-IN")}
-          detail="Products with an Alerts value"
-        />
-      </div>
+          <section className="overview-table-section">
+            <SectionHeader
+              title="Daily performance"
+              description="Collected revenue and recorded item profit"
+            />
+            {chartData.length > 0 ? (
+              <div className="analytics-chart">
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart data={chartData}>
+                    <CartesianGrid
+                      stroke="var(--border-subtle)"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="date"
+                      tickFormatter={dateLabel}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      tickFormatter={(value: number) =>
+                        `₹${value.toLocaleString("en-IN")}`
+                      }
+                      tickLine={false}
+                      axisLine={false}
+                      width={86}
+                    />
+                    <Tooltip
+                      labelFormatter={(value) => dateLabel(String(value))}
+                      formatter={(value) => [
+                        formatCurrency(
+                          typeof value === "number" ? value : String(value)
+                        ),
+                      ]}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="collected_revenue"
+                      name="Collected revenue"
+                      stroke="var(--chart-1)"
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="recorded_item_profit"
+                      name="Recorded item profit"
+                      stroke="var(--color-amber)"
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="data-message">
+                No sales data is available for this date range.
+              </p>
+            )}
+          </section>
+
+          <section className="overview-table-section">
+            <SectionHeader title="Category breakdown" />
+            <DataTable
+              columns={categoryColumns}
+              data={overview.category_breakdown}
+              rowKey={(row) => row.category}
+              emptyMessage="No category sales are available for this date range."
+            />
+          </section>
+
+          <section className="overview-table-section">
+            <SectionHeader
+              title="Top-performing products"
+              description="Ranked by recorded product revenue"
+            />
+            <DataTable
+              columns={topProductColumns}
+              data={overview.top_products}
+              rowKey={(row) => `${row.category}-${row.item}-${row.shade}`}
+              emptyMessage="No matched product sales are available for this date range."
+            />
+          </section>
+        </>
+      )}
 
       <section className="overview-table-section">
         <SectionHeader
           title="Stock snapshot"
           description="Live inventory data from the Hooks workbook"
         />
-
         <FilterToolbar
           searchValue={search}
           onSearchChange={setSearch}
           searchPlaceholder="Search items, shades or barcodes..."
         />
-
-        {loading && (
-          <p className="data-message">Loading inventory...</p>
+        {catalogueLoading && (
+          <p className="data-message" role="status">Loading inventory...</p>
         )}
-
-        {!loading && error && (
-          <div className="data-error">
+        {catalogueError && (
+          <div className="data-error" role="alert">
             <p>Couldn't load inventory data.</p>
-            <p>{error}</p>
+            <p>{catalogueError}</p>
           </div>
         )}
-
-        {!loading && !error && (
+        {!catalogueLoading && !catalogueError && (
           <DataTable
-            columns={productColumns}
+            columns={stockColumns}
             data={filteredProducts}
-            rowKey={(product) =>
-              `${product.item}-${product.shade}`
-            }
+            rowKey={(product) => `${product.item}-${product.shade}`}
             emptyMessage="No matching products"
           />
         )}
-
-        {!loading && !error && (
+        {!catalogueLoading && !catalogueError && (
           <p className="data-message">
-            Showing {filteredProducts.length.toLocaleString("en-IN")} of{" "}
-            {products.length.toLocaleString("en-IN")} product records
+            Showing {formatCount(filteredProducts.length)} of{" "}
+            {formatCount(products.length)} product records
           </p>
         )}
       </section>

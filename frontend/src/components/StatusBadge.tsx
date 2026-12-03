@@ -27,7 +27,7 @@ export default function StatusBadge({
 }: StatusBadgeProps) {
   return (
     <span className={`status-badge status-${status}`}>
-      <span className="status-badge-dot" />
+      <span className="status-badge-dot" aria-hidden="true" />
       {label ?? defaultLabels[status]}
     </span>
   );

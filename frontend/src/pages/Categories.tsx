@@ -1,131 +1,123 @@
-
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterToolbar from "../components/FilterToolbar";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
+import { Button } from "../components/ui/button";
+import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useCatalogue } from "../context/CatalogueContext";
-import type { Product } from "../services/api";
+import { useApiResource } from "../hooks/useApiResource";
+import {
+  analyticsQualityWarnings,
+  formatCount,
+  formatCurrency,
+} from "../lib/format";
+import {
+  getCategoryAnalytics,
+  type CategoryAnalytics,
+} from "../services/api";
 
-interface CategorySummary {
-  category: string;
+type CategoryRow = CategoryAnalytics["categories"][number] & {
   sub_categories: string;
-  sub_category_count: number;
-  product_count: number;
-  variant_count: number;
-}
-
-function formatNumber(value: number): string {
-  return value.toLocaleString("en-IN");
-}
+};
 
 export default function Categories() {
-  const { products, loading, error, refresh } = useCatalogue();
   const [search, setSearch] = useState("");
+  const {
+    products,
+    loading: catalogueLoading,
+    error: catalogueError,
+  } = useCatalogue();
+  const { range, key: rangeKey } = useAnalyticsDateRange();
+  const fetchCategories = useCallback(
+    () => getCategoryAnalytics(range),
+    [range]
+  );
+  const resource = useApiResource(
+    `analytics-categories:${rangeKey}`,
+    fetchCategories
+  );
+  const result = resource.data;
 
-  const categorySummaries = useMemo(() => {
-    const groups = new Map<
-      string,
-      {
-        subCategories: Set<string>;
-        items: Set<string>;
-        variantCount: number;
-      }
-    >();
-
-    products.forEach((product: Product) => {
-      const category = product.category?.trim() || "Unassigned";
-      const subCategory = product.sub_category?.trim();
-
-      if (!groups.has(category)) {
-        groups.set(category, {
-          subCategories: new Set<string>(),
-          items: new Set<string>(),
-          variantCount: 0,
-        });
-      }
-
-      const group = groups.get(category)!;
-
-      if (subCategory) {
-        group.subCategories.add(subCategory);
-      }
-
-      group.items.add(product.item);
-      group.variantCount += 1;
-    });
-
-    return Array.from(groups.entries())
-      .map(([category, group]) => ({
-        category,
-        sub_categories: [...group.subCategories]
-          .sort((a, b) => a.localeCompare(b))
-          .join(", ") || "—",
-        sub_category_count: group.subCategories.size,
-        product_count: group.items.size,
-        variant_count: group.variantCount,
-      }))
-      .sort((a, b) => a.category.localeCompare(b.category));
-  }, [products]);
-
-  const filteredCategories = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    if (!query) return categorySummaries;
-
-    return categorySummaries.filter((category) =>
-      `${category.category} ${category.sub_categories}`
-        .toLowerCase()
-        .includes(query)
-    );
-  }, [categorySummaries, search]);
-
-  const totalSubCategories = useMemo(() => {
-    const uniquePairs = new Set<string>();
-
+  const subcategoriesByCategory = useMemo(() => {
+    const groups = new Map<string, Set<string>>();
     products.forEach((product) => {
       const category = product.category?.trim() || "Unassigned";
-      const subCategory = product.sub_category?.trim();
-
-      if (subCategory) {
-        uniquePairs.add(`${category}::${subCategory}`);
-      }
+      const subcategory = product.sub_category?.trim();
+      if (!subcategory) return;
+      const subcategories = groups.get(category) ?? new Set<string>();
+      subcategories.add(subcategory);
+      groups.set(category, subcategories);
     });
-
-    return uniquePairs.size;
+    return groups;
   }, [products]);
 
-  const totalProducts = useMemo(
-    () => new Set(products.map((product) => product.item)).size,
-    [products]
+  const categoryRows = useMemo(
+    () =>
+      (result?.categories ?? []).map((category) => ({
+        ...category,
+        sub_categories: [
+          ...(subcategoriesByCategory.get(category.category) ?? []),
+        ].sort((left, right) => left.localeCompare(right)).join(", ") || "—",
+      })),
+    [result, subcategoriesByCategory]
   );
 
-  const columns: TableColumn<CategorySummary>[] = [
-    {
-      key: "category",
-      label: "Category",
-    },
-    {
-      key: "sub_categories",
-      label: "Sub Categories",
-    },
+  const filteredCategories = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    if (!query) return categoryRows;
+    return categoryRows.filter((category) =>
+      `${category.category} ${category.sub_categories}`
+        .toLocaleLowerCase()
+        .includes(query)
+    );
+  }, [categoryRows, search]);
+
+  const columns: TableColumn<CategoryRow>[] = [
+    { key: "category", label: "Category" },
+    { key: "sub_categories", label: "Subcategories" },
     {
       key: "sub_category_count",
-      label: "Subcategory Count",
+      label: "Subcategories",
       align: "right",
-      render: (value) => formatNumber(Number(value)),
+      render: (value) => formatCount(value as number),
     },
     {
       key: "product_count",
       label: "Products",
       align: "right",
-      render: (value) => formatNumber(Number(value)),
+      render: (value) => formatCount(value as number),
     },
     {
       key: "variant_count",
-      label: "Shade / Variant Records",
+      label: "Shade / variant records",
       align: "right",
-      render: (value) => formatNumber(Number(value)),
+      render: (value) => formatCount(value as number),
+    },
+    {
+      key: "matched_product_revenue",
+      label: "Recorded product revenue",
+      align: "right",
+      render: (value) => formatCurrency(value as string),
+    },
+    {
+      key: "recorded_item_profit",
+      label: "Recorded item profit",
+      align: "right",
+      render: (value) => formatCurrency(value as string),
+    },
+    {
+      key: "quantity_sold",
+      label: "Qty sold",
+      align: "right",
+      render: (value) => formatCount(value as string),
+    },
+    {
+      key: "bill_count",
+      label: "Bills",
+      align: "right",
+      render: (value) => formatCount(value as number),
     },
   ];
 
@@ -133,92 +125,89 @@ export default function Categories() {
     <div className="overview-page">
       <div className="page-intro">
         <div>
-          <p className="eyebrow">CATALOGUE / ORGANISATION</p>
+          <p className="eyebrow">CATALOGUE / PERFORMANCE</p>
           <h2>Categories</h2>
-          <p>
-            Explore your product catalogue by category and subcategory.
-          </p>
+          <p>Catalogue structure and recorded sales performance by category.</p>
         </div>
-
-        <button
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
-          onClick={() => void refresh()}
-          disabled={loading}
+          onClick={() => void resource.refresh()}
+          disabled={resource.loading}
         >
-          {loading ? "Loading..." : "Refresh data"}
-        </button>
+          {resource.loading ? "Loading..." : "Refresh data"}
+        </Button>
       </div>
 
       <SectionHeader
-        title="Category overview"
-        description="A breakdown of your registered catalogue structure"
+        title="Category analytics"
+        description="Product revenue and profit use recorded BillItems values for uniquely matched bills"
       />
 
-      <div className="metrics-grid">
-        <MetricCard
-          label="Categories"
-          value={loading ? "—" : formatNumber(categorySummaries.length)}
-          detail="Including unassigned records"
-        />
+      {resource.loading && (
+        <p className="data-message" role="status">Loading category analytics...</p>
+      )}
+      {resource.error && (
+        <div className="data-error" role="alert">
+          <p>Category analytics could not be loaded.</p>
+          <p>{resource.error}</p>
+        </div>
+      )}
 
-        <MetricCard
-          label="Subcategories"
-          value={loading ? "—" : formatNumber(totalSubCategories)}
-          detail="Unique category and subcategory combinations"
-        />
-
-        <MetricCard
-          label="Products"
-          value={loading ? "—" : formatNumber(totalProducts)}
-          detail="Distinct registered items"
-        />
-
-        <MetricCard
-          label="Shade / variant records"
-          value={loading ? "—" : formatNumber(products.length)}
-          detail="Records across the catalogue"
-        />
-      </div>
-
-      <section className="overview-table-section">
-        <SectionHeader
-          title="All categories"
-          description="Category and subcategory information from the Hooks Registry"
-        />
-
-        <FilterToolbar
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Search categories or subcategories..."
-        />
-
-        {loading && (
-          <p className="data-message">Loading categories...</p>
-        )}
-
-        {!loading && error && (
-          <div className="data-error" role="alert">
-            <p>Couldn't load category data.</p>
-            <p>{error}</p>
-          </div>
-        )}
-
-        {!loading && !error && (
-          <DataTable
-            columns={columns}
-            data={filteredCategories}
-            rowKey={(row) => row.category}
-            emptyMessage="No matching categories found."
+      {result && (
+        <>
+          <DataQualityNotice
+            warnings={analyticsQualityWarnings(result.data_quality)}
           />
-        )}
+          {catalogueLoading && (
+            <p className="data-message" role="status">
+              Loading catalogue subcategory labels...
+            </p>
+          )}
+          {catalogueError && (
+            <div className="data-error" role="alert">
+              <p>Catalogue subcategory labels could not be loaded.</p>
+              <p>{catalogueError}</p>
+            </div>
+          )}
+          <div className="metrics-grid">
+            <MetricCard
+              label="Categories"
+              value={formatCount(result.summary.category_count)}
+              detail="From the registered catalogue"
+            />
+            <MetricCard
+              label="Products"
+              value={formatCount(result.summary.product_count)}
+              detail="Distinct registered articles"
+            />
+            <MetricCard
+              label="Shade / variant records"
+              value={formatCount(result.summary.variant_count)}
+              detail="Across registered products"
+            />
+          </div>
 
-        {!loading && !error && (
-          <p className="data-message">
-            Showing {formatNumber(filteredCategories.length)} of{" "}
-            {formatNumber(categorySummaries.length)} categories
-          </p>
-        )}
-      </section>
+          <section className="overview-table-section">
+            <SectionHeader
+              title="Category performance"
+              description="Use the date range selector above to change the sales period"
+            />
+            <FilterToolbar
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search categories..."
+            />
+            <DataTable
+              columns={columns}
+              data={filteredCategories}
+              rowKey={(row) => row.category}
+              emptyMessage="No categories match this search."
+            />
+          </section>
+        </>
+      )}
     </div>
   );
 }

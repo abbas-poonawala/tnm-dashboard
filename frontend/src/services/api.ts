@@ -1,5 +1,6 @@
-
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
 
 export interface BackendHealth {
   status: string;
@@ -38,8 +39,8 @@ export interface ProductsResponse {
     missing_hooks_tabs: string[];
     unregistered_hooks_tabs: string[];
   };
-  header_issues: unknown[];
-  invalid_data_types: unknown[];
+  header_issues: Array<Record<string, unknown>>;
+  invalid_data_types: Array<Record<string, unknown>>;
   data_quality_warnings: string[];
   products: Product[];
 }
@@ -60,32 +61,486 @@ export interface CatalogAudit {
     dewdrop_original_numbers_missing: number;
   };
   duplicates: {
-    shades: unknown[];
-    barcodes: unknown[];
+    shades: Array<Record<string, unknown>>;
+    barcodes: Array<Record<string, unknown>>;
   };
   missing_fields: {
-    cash_price: unknown[];
-    hook_stock: unknown[];
-    packet_size: unknown[];
+    cash_price: Array<Record<string, unknown>>;
+    hook_stock: Array<Record<string, unknown>>;
+    packet_size: Array<Record<string, unknown>>;
   };
   source_fields: Record<string, unknown>;
-  invalid_headers: unknown[];
-  invalid_data_types: unknown[];
+  invalid_headers: Array<Record<string, unknown>>;
+  invalid_data_types: Array<Record<string, unknown>>;
   dewdrop_original_shade_numbers: {
     records: number;
     available: number;
-    missing: unknown[];
+    missing: Array<Record<string, unknown>>;
     warnings: string[];
   };
   catalogue_issues: Record<string, unknown>;
 }
 
-async function request<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`);
+export interface SalesSummary {
+  status: string;
+  read_only: boolean;
+  record_counts: Record<string, number>;
+  issue_count: number;
+  severity_counts: Record<string, number>;
+  issue_type_counts: Record<string, number>;
+  sales: {
+    collected_revenue: string | null;
+    product_revenue_all_item_rows: string | null;
+    product_revenue_matched_bills: string | null;
+    recorded_item_profit: string | null;
+    bills_with_valid_final_totals: number;
+  };
+  reconciliation: {
+    checked: number;
+    matched: number;
+    with_residual: number;
+    not_comparable: number;
+    total_absolute_residual: string | null;
+    maximum_absolute_residual: string | null;
+    status_counts: Record<string, number>;
+  };
+  profit_reconciliation: {
+    checked: number;
+    mismatch_count: number;
+    missing_bill_profit: number;
+    missing_item_profit: number;
+  };
+  other_checks: Record<string, number>;
+  headers: Record<string, HeaderCheck>;
+}
+
+export interface HeaderCheck {
+  valid: boolean;
+  actual: string[];
+  missing_expected: string[];
+}
+
+export interface SalesIssue {
+  id: string;
+  type: string;
+  severity: string;
+  source_sheet: string;
+  source_row: number | null;
+  bill_no: string | null;
+  message: string;
+  expected: unknown;
+  actual: unknown;
+  difference: string | null;
+  details?: Record<string, unknown>;
+}
+
+export interface SalesIssuesResponse {
+  status: string;
+  count: number;
+  issues: SalesIssue[];
+}
+
+export interface SalesAudit {
+  status: string;
+  read_only: boolean;
+  privacy: {
+    customer_names_returned: boolean;
+    customer_phone_numbers_returned: boolean;
+    customer_ids_returned: boolean;
+    raw_sheet_rows_returned: boolean;
+  };
+  record_counts: Record<string, number>;
+  headers: Record<string, HeaderCheck>;
+  bills: {
+    duplicate_bill_numbers: number;
+    rows_missing_bill_number: number;
+    payment_mode_distribution: Record<string, number>;
+    distinct_dates: number;
+    date_samples: string[];
+    numeric_errors: Record<string, number>;
+  };
+  bill_items: {
+    orphan_or_missing_bill_reference_rows: number;
+    orphan_rows: Array<Record<string, unknown>>;
+    line_total_mismatches: number;
+    numeric_errors: Record<string, number>;
+  };
+  bill_reconciliation: {
+    checked: number;
+    matched: number;
+    with_residual: number;
+    not_comparable: number;
+    total_absolute_residual: string | null;
+    maximum_absolute_residual: string | null;
+    status_counts: Record<string, number>;
+    missing_item_bill_details: Array<Record<string, unknown>>;
+  };
+  bill_profit_reconciliation: {
+    checked: number;
+    mismatch_count: number;
+    missing_bill_profit: number;
+    missing_item_profit: number;
+  };
+  customers: Record<string, number>;
+  profit_reference: {
+    duplicate_item_shade_combinations: number;
+    numeric_errors: Record<string, number>;
+  };
+  issue_count: number;
+  issues: SalesIssue[];
+  notes: string[];
+}
+
+export interface TransactionItem {
+  sheet_row: number;
+  item: string;
+  shade: string;
+  quantity: string;
+  price: string;
+  profit: string;
+  total: string;
+}
+
+export interface Transaction {
+  sheet_row: number;
+  bill_no: string | null;
+  customer_id: string | null;
+  date: string;
+  time: string;
+  payment_mode: string;
+  courier_charges: string | null;
+  gpay_charges: string | null;
+  final_total: string | null;
+  total_profit: string | null;
+  items: TransactionItem[];
+  item_count: number;
+  duplicate_bill_number: boolean;
+}
+
+export interface TransactionsResponse {
+  status: string;
+  total: number;
+  overall_total: number;
+  limit: number;
+  offset: number;
+  available_payment_modes: string[];
+  transactions: Transaction[];
+}
+
+export interface TransactionDetail {
+  status: string;
+  bill_no: string;
+  duplicate_bill_number: boolean;
+  records: Transaction[];
+}
+
+export interface Customer {
+  sheet_row: number;
+  customer_id: string | null;
+  customer_name: string | null;
+  phone1: string | null;
+  phone2: string | null;
+  first_visit: string | null;
+  last_visit: string | null;
+  expenditure: string | null;
+  total_bills: string | null;
+  points: string | null;
+  duplicate_customer_id: boolean;
+  transaction_count: number | null;
+}
+
+export interface CustomersResponse {
+  status: string;
+  summary: {
+    customer_count: number;
+    duplicate_customer_ids: number;
+    rows_missing_customer_id: number;
+  };
+  total: number;
+  limit: number;
+  offset: number;
+  customers: Customer[];
+}
+
+export interface CustomerDetail {
+  status: string;
+  customer: Customer;
+  transactions: Transaction[];
+}
+
+export interface RegistryResponse {
+  status: string;
+  count: number;
+  items: Array<{
+    item: string;
+    tab_name: string;
+    packet_size: string;
+  }>;
+}
+
+export interface Supplier {
+  sheet_row: number;
+  supplier_name: string;
+  contact_person: string;
+  whatsapp_number: string;
+  city: string;
+  typical_lead_time_days: number | null;
+  minimum_order_value: number | null;
+  delivery_terms: string;
+  status: string;
+  notes: string;
+}
+
+export interface SupplierCandidate {
+  slot: string;
+  supplier_name: string;
+  priority: number | null;
+  priority_missing: boolean;
+}
+
+export interface SupplierArticleMapping {
+  sheet_row: number;
+  category: string;
+  sub_category: string;
+  article_name: string;
+  shade_variants: string;
+  candidates: SupplierCandidate[];
+  selected_supplier: string | null;
+  duplicate: boolean;
+}
+
+export interface SupplierIssue {
+  type: string;
+  source_sheet: string;
+  source_row?: number | null;
+  source_rows?: number[];
+  field?: string;
+  value?: string;
+  message?: string;
+  priority?: number | null;
+  supplier_names?: string[];
+  key?: {
+    category?: string;
+    sub_category?: string;
+    article_name?: string;
+    shade_variants?: string;
+  };
+}
+
+export interface SupplierData {
+  status: string;
+  summary: {
+    supplier_count: number;
+    article_mapping_count: number;
+    duplicate_mapping_groups: number;
+    issue_count: number;
+  };
+  suppliers: Supplier[];
+  article_mappings: SupplierArticleMapping[];
+  issues: SupplierIssue[];
+}
+
+export interface DateRangeQuery {
+  start_date?: string;
+  end_date?: string;
+}
+
+export interface AnalyticsDataQuality {
+  duplicate_bill_numbers: number;
+  orphan_bill_item_rows: number;
+  reconciliation_warning_count: number;
+  unmatched_catalog_item_rows: number;
+  unparseable_bill_date_rows: number;
+  unparseable_matched_item_date_rows: number;
+  invalid_product_total_rows: number;
+  invalid_recorded_profit_rows: number;
+  invalid_quantity_rows: number;
+}
+
+export interface OverviewAnalytics {
+  status: string;
+  date_range: { start_date: string | null; end_date: string | null };
+  metrics: {
+    collected_revenue: string;
+    matched_product_revenue: string;
+    recorded_item_profit: string;
+    bill_count: number;
+    average_collected_bill_value: string | null;
+  };
+  daily_trend: Array<{
+    date: string;
+    bill_count: number;
+    collected_revenue: string;
+    matched_product_revenue: string;
+    recorded_item_profit: string;
+  }>;
+  category_breakdown: Array<{
+    category: string;
+    matched_product_revenue: string;
+    recorded_item_profit: string;
+    quantity_sold: string;
+    bill_count: number;
+  }>;
+  top_products: Array<{
+    category: string;
+    sub_category: string | null;
+    item: string;
+    shade: string;
+    matched_product_revenue: string;
+    recorded_item_profit: string;
+    recorded_margin_percent: string | null;
+    quantity_sold: string;
+    bill_count: number;
+  }>;
+  data_quality: AnalyticsDataQuality;
+}
+
+export interface CategoryAnalytics {
+  status: string;
+  date_range: { start_date: string | null; end_date: string | null };
+  summary: {
+    category_count: number;
+    product_count: number;
+    variant_count: number;
+  };
+  categories: Array<{
+    category: string;
+    sub_category_count: number;
+    product_count: number;
+    variant_count: number;
+    matched_product_revenue: string;
+    recorded_item_profit: string;
+    quantity_sold: string;
+    bill_count: number;
+  }>;
+  data_quality: AnalyticsDataQuality;
+}
+
+export interface ProductAnalyticsRow {
+  category: string;
+  sub_category: string | null;
+  item: string;
+  shade: string;
+  barcode: string | null;
+  hook_stock: number | null;
+  cash_price: number | null;
+  gpay_price: number | null;
+  matched_product_revenue: string;
+  recorded_item_profit: string;
+  recorded_margin_percent: string | null;
+  quantity_sold: string;
+  bill_count: number;
+}
+
+export interface ProductAnalytics {
+  status: string;
+  date_range: { start_date: string | null; end_date: string | null };
+  total: number;
+  limit: number;
+  offset: number;
+  available_categories: string[];
+  available_items: string[];
+  products: ProductAnalyticsRow[];
+  data_quality: AnalyticsDataQuality;
+}
+
+export interface ProfitabilityAnalytics {
+  status: string;
+  date_range: { start_date: string | null; end_date: string | null };
+  summary: {
+    matched_product_revenue: string;
+    recorded_item_profit: string;
+    recorded_margin_percent: string | null;
+    line_count: number;
+    profitable_line_count: number;
+    loss_line_count: number;
+  };
+  total: number;
+  limit: number;
+  offset: number;
+  products: Array<{
+    category: string;
+    sub_category: string | null;
+    item: string;
+    shade: string;
+    matched_product_revenue: string;
+    recorded_item_profit: string;
+    recorded_margin_percent: string | null;
+    quantity_sold: string;
+    bill_count: number;
+  }>;
+  data_quality: AnalyticsDataQuality;
+}
+
+export interface RestockingData {
+  status: string;
+  total: number;
+  limit: number;
+  offset: number;
+  items: Array<{
+    category: string;
+    sub_category: string | null;
+    item: string;
+    shade: string;
+    alerts: string;
+    hook_stock: number | null;
+    upind: number | null;
+    uppack: number | null;
+    hook_bhiwandi: number | null;
+    supplier: string | null;
+  }>;
+  data_quality_warnings: string[];
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+function queryString(params: object): string {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (
+      (typeof value === "string" && value !== "") ||
+      typeof value === "number"
+    ) {
+      search.set(key, String(value));
+    }
+  });
+  const query = search.toString();
+  return query ? `?${query}` : "";
+}
+
+async function request<T>(
+  path: string,
+  init?: RequestInit
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, init);
+  } catch (error) {
+    const message = error instanceof Error
+      ? error.message
+      : "Network request failed.";
+    throw new ApiError(`TNM API is unreachable: ${message}`, 0);
+  }
 
   if (!response.ok) {
-    throw new Error(
-      `TNM API error (${response.status}): ${response.statusText}`
+    let detail = response.statusText;
+    try {
+      const body = await response.json() as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // Some HTTP errors have no JSON body.
+    }
+    throw new ApiError(
+      `TNM API error (${response.status}): ${detail}`,
+      response.status
     );
   }
 
@@ -102,4 +557,129 @@ export async function getProducts(): Promise<ProductsResponse> {
 
 export async function getCatalogAudit(): Promise<CatalogAudit> {
   return request<CatalogAudit>("/api/sources/audit");
+}
+
+export async function getRegistry(): Promise<RegistryResponse> {
+  return request<RegistryResponse>("/api/sources/registry");
+}
+
+export async function getSalesSummary(): Promise<SalesSummary> {
+  return request<SalesSummary>("/api/sales/summary");
+}
+
+export async function getSalesAudit(): Promise<SalesAudit> {
+  return request<SalesAudit>("/api/sales/audit");
+}
+
+export async function getSalesIssues(
+  filters: {
+    issue_type?: string;
+    severity?: string;
+    source_sheet?: string;
+  } = {}
+): Promise<SalesIssuesResponse> {
+  return request<SalesIssuesResponse>(
+    `/api/sales/issues${queryString(filters)}`
+  );
+}
+
+export async function getTransactions(
+  limit = 25,
+  offset = 0,
+  search?: string,
+  paymentMode?: string
+): Promise<TransactionsResponse> {
+  return request<TransactionsResponse>(
+    `/api/sales/transactions${queryString({
+      limit,
+      offset,
+      search,
+      payment_mode: paymentMode,
+    })}`
+  );
+}
+
+export async function getTransaction(
+  billNo: string
+): Promise<TransactionDetail> {
+  return request<TransactionDetail>(
+    `/api/sales/transactions/${encodeURIComponent(billNo)}`
+  );
+}
+
+export async function getCustomers(
+  search?: string,
+  limit = 100,
+  offset = 0
+): Promise<CustomersResponse> {
+  return request<CustomersResponse>(
+    `/api/customers${queryString({ search, limit, offset })}`
+  );
+}
+
+export async function getCustomer(
+  customerId: string
+): Promise<CustomerDetail> {
+  return request<CustomerDetail>(
+    `/api/customers/${encodeURIComponent(customerId)}`
+  );
+}
+
+export async function getSuppliers(): Promise<SupplierData> {
+  return request<SupplierData>("/api/suppliers");
+}
+
+export async function getOverviewAnalytics(
+  range: DateRangeQuery = {}
+): Promise<OverviewAnalytics> {
+  return request<OverviewAnalytics>(
+    `/api/analytics/overview${queryString(range)}`
+  );
+}
+
+export async function getCategoryAnalytics(
+  range: DateRangeQuery = {}
+): Promise<CategoryAnalytics> {
+  return request<CategoryAnalytics>(
+    `/api/analytics/categories${queryString(range)}`
+  );
+}
+
+export async function getProductAnalytics(
+  params: DateRangeQuery & {
+    category?: string;
+    item?: string;
+    limit?: number;
+    offset?: number;
+  } = {}
+): Promise<ProductAnalytics> {
+  return request<ProductAnalytics>(
+    `/api/analytics/products${queryString(params)}`
+  );
+}
+
+export async function getProfitabilityAnalytics(
+  params: DateRangeQuery & {
+    category?: string;
+    item?: string;
+    limit?: number;
+    offset?: number;
+  } = {}
+): Promise<ProfitabilityAnalytics> {
+  return request<ProfitabilityAnalytics>(
+    `/api/analytics/profitability${queryString(params)}`
+  );
+}
+
+export async function getRestockingData(
+  params: {
+    category?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  } = {}
+): Promise<RestockingData> {
+  return request<RestockingData>(
+    `/api/analytics/restocking${queryString(params)}`
+  );
 }

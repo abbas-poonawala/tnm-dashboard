@@ -1,5 +1,6 @@
 
 import type { ReactNode } from "react";
+import { Search } from "lucide-react";
 import "./FilterToolbar.css";
 
 type FilterToolbarProps = {
@@ -21,15 +22,14 @@ export default function FilterToolbar({
     <div className="filter-toolbar">
       <div className="filter-toolbar-main">
         <label className="filter-search">
-          <span className="filter-search-icon" aria-hidden="true">
-            ⌕
-          </span>
+          <Search className="filter-search-icon" size={16} aria-hidden="true" />
 
           <input
             type="search"
             value={searchValue}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
           />
         </label>
 

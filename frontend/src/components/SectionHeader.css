@@ -37,5 +37,11 @@
 @media (max-width: 600px) {
   .section-header {
     align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .section-header-action {
+    width: 100%;
   }
 }

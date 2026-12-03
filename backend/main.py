@@ -1,8 +1,12 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from app.api.analytics import router as analytics_router
+from app.api.customers import router as customers_router
+from app.api.data import router as data_router
 from app.api.sources import router as sources_router
+from app.api.sales import router as sales_router
+from app.api.suppliers import router as suppliers_router
 
 app = FastAPI(
     title="TNM Retail Intelligence API",
@@ -19,6 +23,11 @@ app.add_middleware(
 )
 
 app.include_router(sources_router)
+app.include_router(sales_router)
+app.include_router(data_router)
+app.include_router(suppliers_router)
+app.include_router(analytics_router)
+app.include_router(customers_router)
 
 
 @app.get("/")

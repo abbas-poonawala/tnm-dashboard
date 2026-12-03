@@ -1,9 +1,14 @@
 
 import { useLocation } from "react-router-dom";
+import { CalendarDays } from "lucide-react";
+import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
+import { getBackendHealth } from "../services/api";
+import { useApiResource } from "../hooks/useApiResource";
 import "./Topbar.css";
 
 const pageNames: Record<string, string> = {
   "/": "Overview",
+  "/transactions": "Transactions",
   "/categories": "Category Analytics",
   "/products": "Product Analytics",
   "/inventory": "Inventory",
@@ -16,6 +21,18 @@ const pageNames: Record<string, string> = {
 export default function Topbar() {
   const location = useLocation();
   const title = pageNames[location.pathname] ?? "TNM Dashboard";
+  const { preset, setPreset } = useAnalyticsDateRange();
+  const health = useApiResource("backend-health", getBackendHealth);
+  const connectionLabel = health.loading
+    ? "Checking API..."
+    : health.error
+      ? "API unavailable"
+      : "API connected";
+  const connectionState = health.loading
+    ? "is-pending"
+    : health.error
+      ? "is-error"
+      : "is-connected";
 
   return (
     <header className="topbar">
@@ -25,16 +42,31 @@ export default function Topbar() {
       </div>
 
       <div className="topbar-actions">
-        <div className="sync-status">
+        <div
+          className={`sync-status ${connectionState}`}
+          role="status"
+          aria-live="polite"
+          title={health.error ?? undefined}
+        >
           <span className="sync-dot" />
-          <span>API connected</span>
+          <span>{connectionLabel}</span>
         </div>
 
-        <div className="topbar-date">
-          <span className="date-icon">◷</span>
-          <span>Last 30 days</span>
-          <span className="date-chevron">⌄</span>
-        </div>
+        <label className="topbar-date">
+          <CalendarDays className="date-icon" size={15} aria-hidden="true" />
+          <select
+            value={preset}
+            onChange={(event) =>
+              setPreset(event.target.value as typeof preset)
+            }
+            aria-label="Analytics date range"
+          >
+            <option value="30d">Last 30 days</option>
+            <option value="90d">Last 90 days</option>
+            <option value="365d">Last 365 days</option>
+            <option value="all">All time</option>
+          </select>
+        </label>
       </div>
     </header>
   );

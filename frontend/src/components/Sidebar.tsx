@@ -1,29 +1,41 @@
 
 import { NavLink } from "react-router-dom";
+import {
+  BarChart3,
+  Boxes,
+  LayoutDashboard,
+  Package,
+  Receipt,
+  RefreshCw,
+  Tags,
+  Truck,
+  Users,
+} from "lucide-react";
 import "./Sidebar.css";
 
 const sections = [
   {
     label: "WORKSPACE",
     items: [
-      { name: "Overview", path: "/", icon: "◫" },
-      { name: "Categories", path: "/categories", icon: "▦" },
-      { name: "Products", path: "/products", icon: "◇" },
+      { name: "Overview", path: "/", icon: LayoutDashboard },
+      { name: "Transactions", path: "/transactions", icon: Receipt },
+      { name: "Categories", path: "/categories", icon: Tags },
+      { name: "Products", path: "/products", icon: Package },
     ],
   },
   {
     label: "OPERATIONS",
     items: [
-      { name: "Inventory", path: "/inventory", icon: "▤" },
-      { name: "Restocking", path: "/restocking", icon: "↗" },
-      { name: "Suppliers", path: "/suppliers", icon: "⌑" },
+      { name: "Inventory", path: "/inventory", icon: Boxes },
+      { name: "Restocking", path: "/restocking", icon: RefreshCw },
+      { name: "Suppliers", path: "/suppliers", icon: Truck },
     ],
   },
   {
     label: "BUSINESS",
     items: [
-      { name: "Customers", path: "/customers", icon: "♙" },
-      { name: "Profitability", path: "/profitability", icon: "◷" },
+      { name: "Customers", path: "/customers", icon: Users },
+      { name: "Profitability", path: "/profitability", icon: BarChart3 },
     ],
   },
 ];
@@ -52,8 +64,9 @@ export default function Sidebar() {
                 className={({ isActive }) =>
                   `nav-link ${isActive ? "active" : ""}`
                 }
+                aria-label={item.name}
               >
-                <span className="nav-icon">{item.icon}</span>
+                <item.icon className="nav-icon" size={17} aria-hidden="true" />
                 <span>{item.name}</span>
               </NavLink>
             ))}

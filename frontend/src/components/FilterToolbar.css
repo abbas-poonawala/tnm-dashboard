@@ -30,12 +30,12 @@
 
 .filter-search:focus-within {
   border-color: var(--color-green);
+  box-shadow: 0 0 0 3px rgb(82 107 88 / 12%);
 }
 
 .filter-search-icon {
   color: var(--color-muted);
-  font-size: 18px;
-  line-height: 1;
+  flex-shrink: 0;
 }
 
 .filter-search input {
@@ -65,6 +65,23 @@
   flex-shrink: 0;
 }
 
+.filter-toolbar select {
+  min-width: 140px;
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: 10px;
+}
+
+.filter-toolbar select:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 2px;
+}
+
 @media (max-width: 750px) {
   .filter-toolbar {
     align-items: stretch;
@@ -76,6 +93,12 @@
   }
 
   .filter-search {
+    width: 100%;
+  }
+
+  .filter-toolbar-filters,
+  .filter-toolbar-filters select,
+  .filter-toolbar-actions {
     width: 100%;
   }
 }

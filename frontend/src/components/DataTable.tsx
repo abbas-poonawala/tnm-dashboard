@@ -1,5 +1,25 @@
 
+import { useMemo, useState } from "react";
+import {
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type SortingState,
+} from "@tanstack/react-table";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+} from "lucide-react";
 import type { ReactNode } from "react";
+import { Button } from "./ui/button";
 import "./DataTable.css";
 
 export type TableColumn<T> = {
@@ -7,6 +27,7 @@ export type TableColumn<T> = {
   label: string;
   render?: (value: T[keyof T], row: T) => ReactNode;
   align?: "left" | "center" | "right";
+  sortable?: boolean;
 };
 
 type DataTableProps<T> = {
@@ -14,6 +35,8 @@ type DataTableProps<T> = {
   data: T[];
   rowKey: (row: T) => string | number;
   emptyMessage?: string;
+  pagination?: boolean;
+  initialPageSize?: number;
 };
 
 export default function DataTable<T>({
@@ -21,39 +44,111 @@ export default function DataTable<T>({
   data,
   rowKey,
   emptyMessage = "No records found",
+  pagination = true,
+  initialPageSize = 25,
 }: DataTableProps<T>) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+
+  const tableColumns = useMemo<ColumnDef<T, T[keyof T]>[]>(
+    () =>
+      columns.map((column) => ({
+        id: String(column.key),
+        accessorFn: (row) => row[column.key],
+        enableSorting: column.sortable !== false,
+        header: ({ column: tableColumn }) => {
+          const sorted = tableColumn.getIsSorted();
+          const SortIcon =
+            sorted === "asc"
+              ? ArrowUp
+              : sorted === "desc"
+                ? ArrowDown
+                : ArrowUpDown;
+
+          return (
+            <div className={`data-table-heading align-${column.align ?? "left"}`}>
+              {tableColumn.getCanSort() ? (
+                <button
+                  type="button"
+                  className="data-table-sort-button"
+                  onClick={tableColumn.getToggleSortingHandler()}
+                  aria-label={`Sort by ${column.label}`}
+                >
+                  {column.label}
+                  <SortIcon
+                    className={sorted ? undefined : "data-table-sort-idle"}
+                    size={14}
+                    aria-hidden="true"
+                  />
+                </button>
+              ) : (
+                column.label
+              )}
+            </div>
+          );
+        },
+        cell: ({ row }) => {
+          const value = row.original[column.key];
+          return column.render
+            ? column.render(value, row.original)
+            : String(value ?? "—");
+        },
+      })),
+    [columns]
+  );
+
+  const table = useReactTable({
+    data,
+    columns: tableColumns,
+    state: { sorting },
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize: initialPageSize } },
+  });
+
+  const pageRows = table.getRowModel().rows;
+  const pageCount = Math.max(table.getPageCount(), 1);
+
   return (
     <div className="data-table-wrapper">
       <div className="data-table-scroll">
         <table className="data-table">
           <thead>
-            <tr>
-              {columns.map((column) => (
-                <th
-                  key={String(column.key)}
-                  className={`align-${column.align ?? "left"}`}
-                >
-                  {column.label}
-                </th>
-              ))}
-            </tr>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => (
+                  <th key={header.id}>
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(
+                          header.column.columnDef.header,
+                          header.getContext()
+                        )}
+                  </th>
+                ))}
+              </tr>
+            ))}
           </thead>
 
           <tbody>
-            {data.length > 0 ? (
-              data.map((row) => (
-                <tr key={rowKey(row)}>
-                  {columns.map((column) => {
-                    const value = row[column.key];
+            {pageRows.length > 0 ? (
+              pageRows.map((row) => (
+                <tr key={rowKey(row.original)}>
+                  {row.getVisibleCells().map((cell) => {
+                    const column = columns.find(
+                      (candidate) => String(candidate.key) === cell.column.id
+                    );
 
                     return (
                       <td
-                        key={String(column.key)}
-                        className={`align-${column.align ?? "left"}`}
+                        key={cell.id}
+                        className={`align-${column?.align ?? "left"}`}
                       >
-                        {column.render
-                          ? column.render(value, row)
-                          : String(value ?? "—")}
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext()
+                        )}
                       </td>
                     );
                   })}
@@ -72,6 +167,84 @@ export default function DataTable<T>({
           </tbody>
         </table>
       </div>
+
+      {pagination && data.length > 0 && (
+        <div className="data-table-footer">
+          <div className="data-table-page-info">
+            Showing{" "}
+            {table.getState().pagination.pageIndex * table.getState().pagination.pageSize + 1}
+            {"–"}
+            {Math.min(
+              (table.getState().pagination.pageIndex + 1) *
+                table.getState().pagination.pageSize,
+              table.getFilteredRowModel().rows.length
+            )}{" "}
+            of {table.getFilteredRowModel().rows.length.toLocaleString("en-IN")}
+          </div>
+
+          <div className="data-table-pagination">
+            <label className="data-table-page-size">
+              <span>Rows</span>
+              <select
+                aria-label="Rows per page"
+                value={table.getState().pagination.pageSize}
+                onChange={(event) => table.setPageSize(Number(event.target.value))}
+              >
+                {[10, 25, 50, 100].map((pageSize) => (
+                  <option key={pageSize} value={pageSize}>
+                    {pageSize}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <span className="data-table-page-count">
+              Page {table.getState().pagination.pageIndex + 1} of {pageCount}
+            </span>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label="First page"
+              onClick={() => table.setPageIndex(0)}
+              disabled={!table.getCanPreviousPage()}
+            >
+              <ChevronsLeft aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label="Previous page"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label="Next page"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+            >
+              <ChevronRight aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label="Last page"
+              onClick={() => table.setPageIndex(pageCount - 1)}
+              disabled={!table.getCanNextPage()}
+            >
+              <ChevronsRight aria-hidden="true" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

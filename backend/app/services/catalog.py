@@ -1,14 +1,5 @@
-
 import re
 from typing import Any
-
-from app.integrations.google_sheets import (
-    get_dewdrop_original_numbers,
-    get_sheets_service,
-    get_workbook_id,
-    get_workbook_metadata,
-)
-
 
 OPERATIONAL_HOOKS_TABS = {
     "bill", "dashboard", "customers", "alternate shades", "profit",
@@ -17,7 +8,7 @@ OPERATIONAL_HOOKS_TABS = {
     "incoming log", "registry", "restock requests",
 }
 
-# Only currently active inventory and pricing fields.
+# only currently active inventory and pricing fields.
 STOCK_FIELDS = {
     "hook_stock": ("Hook Stock",),
     "upind": ("UpIND",),
@@ -31,16 +22,13 @@ NUMERIC_FIELDS = {
     **STOCK_FIELDS,
 }
 
-
 def normalise(value: Any) -> str:
     """Normalise names for matching tabs and headers."""
     return re.sub(r"[^a-z0-9]", "", str(value or "").casefold())
 
-
 def shade_key(value: Any) -> str:
     """Match shade identifiers without removing punctuation or suffixes."""
     return str(value or "").strip().casefold()
-
 
 def number_or_none(value: Any) -> float | int | None:
     if value is None or str(value).strip() == "":
@@ -54,7 +42,6 @@ def number_or_none(value: Any) -> float | int | None:
     except (ValueError, TypeError):
         return None
 
-
 def find_header(headers: list, *candidates: str) -> int | None:
     wanted = {normalise(candidate) for candidate in candidates}
 
@@ -64,37 +51,12 @@ def find_header(headers: list, *candidates: str) -> int | None:
 
     return None
 
-
 def cell(row: list, index: int | None) -> Any:
     if index is None or index >= len(row):
         return None
 
     value = row[index]
     return value if str(value).strip() else None
-
-
-def read_ranges(workbook: str, ranges: list[str]) -> list[list]:
-    if not ranges:
-        return []
-
-    service = get_sheets_service()
-
-    response = (
-        service.spreadsheets()
-        .values()
-        .batchGet(
-            spreadsheetId=get_workbook_id(workbook),
-            ranges=ranges,
-            majorDimension="ROWS",
-            valueRenderOption="FORMATTED_VALUE",
-        )
-        .execute()
-    )
-
-    return [
-        result.get("values", [])
-        for result in response.get("valueRanges", [])
-    ]
 
 
 def escaped_tab_range(
@@ -106,107 +68,42 @@ def escaped_tab_range(
     return f"'{safe_name}'!A{start_row}:{end_col}"
 
 
-def read_item_workbook(workbook: str, tab_names: list[str]) -> dict:
-    """Read registered item tabs in one batch."""
-    metadata = get_workbook_metadata(workbook)
-
-    available = {
-        normalise(name): name
-        for name in metadata["sheets"]
-    }
-
-    matched_tabs = []
-    ranges = []
-
-    for requested_name in tab_names:
-        actual_name = available.get(normalise(requested_name))
-
-        if actual_name is None:
-            continue
-
-        matched_tabs.append(actual_name)
-        ranges.append(escaped_tab_range(actual_name, 1))
-
-    results = read_ranges(workbook, ranges)
-
-    return {
-        normalise(name): {
-            "tab_name": name,
-            "rows": rows,
-        }
-        for name, rows in zip(matched_tabs, results)
-    }
-
-
-def _get_original_number_map(original_data: dict) -> dict:
-    """
-    Map exact operational shade identifiers to original identifiers.
-    Original numbers are kept as strings, never converted to numbers.
-    """
-    result = {}
-
-    for entry in original_data.get("values", []):
-        if not isinstance(entry, dict):
-            continue
-
-        shade = entry.get("shade")
-        original_number = entry.get("original_number")
-
-        if shade is None or original_number is None:
-            continue
-
-        key = shade_key(shade)
-        original_value = str(original_number).strip()
-
-        if key and original_value:
-            result[key] = original_value
-
-    return result
-
-
-def build_catalog() -> dict:
-    # 1. Read the complete Hooks Registry.
-    # Registry columns: Category, Sub Category, Item, Tab Name, Packet Size.
-    registry_values = read_ranges("hooks", ["'Registry'!A1:E"])
-    registry_rows = registry_values[0] if registry_values else []
-
+def parse_registry_rows(
+    registry_rows: list[list[Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     if not registry_rows:
         raise ValueError("The Hooks Registry sheet is empty")
 
-    registry_headers = registry_rows[0]
-
-    category_index = find_header(registry_headers, "Category")
+    headers = registry_rows[0]
+    category_index = find_header(headers, "Category")
     sub_category_index = find_header(
-        registry_headers,
+        headers,
         "Sub Category",
         "Subcategory",
     )
-    item_index = find_header(registry_headers, "Item")
-    tab_index = find_header(registry_headers, "Tab Name")
-    packet_index = find_header(registry_headers, "Packet Size")
+    item_index = find_header(headers, "Item")
+    tab_index = find_header(headers, "Tab Name")
+    packet_index = find_header(headers, "Packet Size")
 
-    header_issues = []
-    invalid_data_types = []
-    dewdrop_warnings = []
-
-    required_registry_headers = {
+    required_headers = {
         "Category": category_index,
         "Sub Category": sub_category_index,
         "Item": item_index,
         "Tab Name": tab_index,
     }
-
-    missing_registry_headers = [
-        header
-        for header, index in required_registry_headers.items()
+    missing_headers = [
+        name for name, index in required_headers.items()
         if index is None
     ]
 
-    if missing_registry_headers:
+    if missing_headers:
         raise ValueError(
             "Registry is missing required columns: "
-            + ", ".join(missing_registry_headers)
+            + ", ".join(missing_headers)
         )
+
+    header_issues = []
+    invalid_data_types = []
 
     if packet_index is None:
         header_issues.append({
@@ -215,20 +112,18 @@ def build_catalog() -> dict:
             "issue": "Packet Size header is missing.",
         })
 
-    normalised_registry_headers = [
+    normalised_headers = [
         normalise(value)
-        for value in registry_headers
+        for value in headers
         if normalise(value)
     ]
-
-    if len(normalised_registry_headers) != len(set(normalised_registry_headers)):
+    if len(normalised_headers) != len(set(normalised_headers)):
         header_issues.append({
             "tab_name": "Registry",
             "issue": "Duplicate header.",
         })
 
     registry = []
-
     for row_number, row in enumerate(registry_rows[1:], start=2):
         category = cell(row, category_index)
         sub_category = cell(row, sub_category_index)
@@ -259,33 +154,78 @@ def build_catalog() -> dict:
             "item": str(item).strip(),
             "tab_name": str(tab_name).strip(),
             "packet_size": packet_size,
+            "_packet_size_raw": packet_value,
         })
 
-    # 2. Read registered Hooks tabs only.
-    tab_names = [entry["tab_name"] for entry in registry]
-    hooks_tabs = read_item_workbook("hooks", tab_names)
+    return registry, header_issues, invalid_data_types
 
-    # 3. Retrieve Dewdrop original shade numbers separately.
-    original_number_map = {}
-    original_numbers_available = False
+
+def legacy_registry_records(
+    registry: list[dict[str, Any]],
+) -> list[dict[str, str]]:
+    return [
+        {
+            "item": entry["item"],
+            "tab_name": entry["tab_name"],
+            "packet_size": (
+                str(entry["_packet_size_raw"]).strip()
+                if entry["_packet_size_raw"] is not None
+                else ""
+            ),
+        }
+        for entry in registry
+    ]
+
+
+def _get_original_number_map(original_data: dict) -> dict:
+    """
+    Map exact operational shade identifiers to original identifiers.
+    Original numbers are kept as strings, never converted to numbers.
+    """
+    result = {}
+
+    for entry in original_data.get("values", []):
+        if not isinstance(entry, dict):
+            continue
+
+        shade = entry.get("shade")
+        original_number = entry.get("original_number")
+
+        if shade is None or original_number is None:
+            continue
+
+        key = shade_key(shade)
+        original_value = str(original_number).strip()
+
+        if key and original_value:
+            result[key] = original_value
+
+    return result
+
+
+def build_catalog_from_sheets(
+    registry: list[dict[str, Any]],
+    header_issues: list[dict[str, Any]],
+    invalid_data_types: list[dict[str, Any]],
+    hooks_tabs: dict[str, dict[str, Any]],
+    original_data: dict[str, Any],
+    hooks_sheet_names: list[str],
+) -> dict:
+    dewdrop_warnings = []
+
+    tab_names = [entry["tab_name"] for entry in registry]
+
+    original_number_map = _get_original_number_map(original_data)
+    original_numbers_available = original_data.get("available", False)
+    if original_data.get("warning"):
+        dewdrop_warnings.append(original_data["warning"])
 
     if any(
         normalise(entry["item"]) == "dewdrop"
         or normalise(entry["tab_name"]) == "dewdrop"
         for entry in registry
     ):
-        try:
-            original_data = get_dewdrop_original_numbers()
-            original_number_map = _get_original_number_map(original_data)
-            original_numbers_available = original_data.get("available", False)
-
-            if original_data.get("warning"):
-                dewdrop_warnings.append(original_data["warning"])
-
-        except Exception:
-            import logging
-            logging.exception("Dewdrop original-number lookup failed")
-
+        if not original_numbers_available and not dewdrop_warnings:
             dewdrop_warnings.append(
                 "Could not retrieve Dewdrop original shade numbers."
             )
@@ -472,12 +412,11 @@ def build_catalog() -> dict:
         )
 
     # 6. Identify unregistered Hooks tabs.
-    hooks_metadata = get_workbook_metadata("hooks")
     registered_keys = {normalise(name) for name in tab_names}
 
     unregistered_tabs = [
         name
-        for name in hooks_metadata["sheets"]
+        for name in hooks_sheet_names
         if normalise(name) not in registered_keys
         and name.strip().casefold() not in OPERATIONAL_HOOKS_TABS
     ]
@@ -499,3 +438,9 @@ def build_catalog() -> dict:
         "data_quality_warnings": dewdrop_warnings,
         "products": products,
     }
+
+
+def build_catalog() -> dict:
+    from app.data.cache import get_data_cache
+
+    return get_data_cache().get().catalog

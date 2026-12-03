@@ -65,6 +65,14 @@
   background: var(--color-green);
 }
 
+.sync-status.is-pending .sync-dot {
+  background: var(--color-amber);
+}
+
+.sync-status.is-error .sync-dot {
+  background: var(--color-red);
+}
+
 .topbar-date {
   display: flex;
   align-items: center;
@@ -80,9 +88,21 @@
   letter-spacing: 0;
 }
 
+.topbar-date select {
+  min-width: 108px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .date-icon,
 .date-chevron {
   color: var(--color-muted);
+  flex-shrink: 0;
 }
 
 @media (max-width: 650px) {

@@ -1,9 +1,11 @@
 
 import { useMemo, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterToolbar from "../components/FilterToolbar";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
+import { Button } from "../components/ui/button";
 import { useCatalogue } from "../context/CatalogueContext";
 import type { Product } from "../services/api";
 
@@ -118,14 +120,16 @@ export default function Inventory() {
           </p>
         </div>
 
-        <button
-          className="button button-secondary"
+        <Button
+          variant="outline"
+          size="sm"
           type="button"
           onClick={() => void refresh()}
           disabled={loading}
         >
+          <RefreshCw size={14} aria-hidden="true" />
           {loading ? "Loading..." : "Refresh data"}
-        </button>
+        </Button>
       </div>
 
       <SectionHeader
@@ -169,35 +173,36 @@ export default function Inventory() {
           searchValue={search}
           onSearchChange={setSearch}
           searchPlaceholder="Search item, shade or barcode..."
+          filters={
+            <>
+              <select
+                value={selectedItem}
+                onChange={(event) => setSelectedItem(event.target.value)}
+                aria-label="Filter by item"
+              >
+                <option value="all">All items</option>
+                {items.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={stockFilter}
+                onChange={(event) =>
+                  setStockFilter(event.target.value as StockFilter)
+                }
+                aria-label="Filter by Hook stock"
+              >
+                <option value="all">All stock statuses</option>
+                <option value="in-stock">In stock</option>
+                <option value="zero-stock">Zero stock</option>
+                <option value="unavailable">Unavailable</option>
+              </select>
+            </>
+          }
         />
-
-        <div className="filter-toolbar">
-          <select
-            value={selectedItem}
-            onChange={(event) => setSelectedItem(event.target.value)}
-            aria-label="Filter by item"
-          >
-            <option value="all">All items</option>
-            {items.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={stockFilter}
-            onChange={(event) =>
-              setStockFilter(event.target.value as StockFilter)
-            }
-            aria-label="Filter by Hook stock"
-          >
-            <option value="all">All stock statuses</option>
-            <option value="in-stock">In stock</option>
-            <option value="zero-stock">Zero stock</option>
-            <option value="unavailable">Unavailable</option>
-          </select>
-        </div>
 
         {loading && (
           <p className="data-message">Loading inventory...</p>

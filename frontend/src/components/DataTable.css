@@ -21,7 +21,7 @@
 }
 
 .data-table th {
-  padding: 14px 16px;
+  padding: 0;
   background: var(--color-canvas);
   color: var(--color-muted);
   font-size: 9px;
@@ -30,6 +30,47 @@
   text-transform: uppercase;
   white-space: nowrap;
   border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+}
+
+.data-table-heading {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+}
+
+.data-table-heading.align-center {
+  justify-content: center;
+}
+
+.data-table-heading.align-right {
+  justify-content: flex-end;
+}
+
+.data-table-sort-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: inherit;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.data-table-sort-button:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.data-table-sort-idle {
+  opacity: 0.45;
 }
 
 .data-table td {
@@ -49,6 +90,19 @@
   background: #FAF9F6;
 }
 
+.data-table tbody tr.data-table-variant-row {
+  background: #FCFBF8;
+}
+
+.data-table tbody tr.data-table-variant-row td:first-child {
+  padding-left: 50px;
+  color: var(--color-muted);
+}
+
+.data-table tbody tr.data-table-variant-row:hover {
+  background: #FAF9F6;
+}
+
 .data-table .align-left {
   text-align: left;
 }
@@ -65,4 +119,60 @@
   height: 110px;
   text-align: center !important;
   color: var(--color-muted) !important;
+}
+
+.data-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 14px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 10px;
+}
+
+.data-table-pagination {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.data-table-page-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+.data-table-page-size select {
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.data-table-page-count {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 7px;
+}
+
+@media (max-width: 650px) {
+  .data-table-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .data-table-pagination {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }

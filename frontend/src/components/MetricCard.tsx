@@ -1,5 +1,6 @@
 
 import "./MetricCard.css";
+import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 
 type MetricCardProps = {
   label: string;
@@ -23,6 +24,13 @@ export default function MetricCard({
 
         {trend && (
           <span className={`metric-trend ${trendDirection}`}>
+            {trendDirection === "up" ? (
+              <ArrowUpRight size={13} aria-hidden="true" />
+            ) : trendDirection === "down" ? (
+              <ArrowDownRight size={13} aria-hidden="true" />
+            ) : (
+              <Minus size={13} aria-hidden="true" />
+            )}
             {trend}
           </span>
         )}
