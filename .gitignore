@@ -2,6 +2,7 @@
 .env*
 .env.*
 !.env.example
+node_modules/
 backend/credentials
 .otf
 .ttf
