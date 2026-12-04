@@ -7,6 +7,7 @@ from app.api.data import router as data_router
 from app.api.sources import router as sources_router
 from app.api.sales import router as sales_router
 from app.api.suppliers import router as suppliers_router
+from app.security import AuthMiddleware
 
 app = FastAPI(
     title="TNM Retail Intelligence API",
@@ -21,6 +22,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(AuthMiddleware)
 
 app.include_router(sources_router)
 app.include_router(sales_router)

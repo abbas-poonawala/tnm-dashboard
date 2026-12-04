@@ -58,8 +58,8 @@ def categories(
 def products(
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
-    category: str | None = Query(default=None),
-    item: str | None = Query(default=None),
+    category: str | None = Query(default=None, max_length=200),
+    item: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ):
@@ -86,8 +86,8 @@ def products(
 def profitability(
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
-    category: str | None = Query(default=None),
-    item: str | None = Query(default=None),
+    category: str | None = Query(default=None, max_length=200),
+    item: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ):
@@ -112,8 +112,8 @@ def profitability(
 
 @router.get("/restocking")
 def restocking(
-    category: str | None = Query(default=None),
-    search: str | None = Query(default=None),
+    category: str | None = Query(default=None, max_length=200),
+    search: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ):

@@ -1,4 +1,6 @@
 import logging
+from time import monotonic
+
 from fastapi import APIRouter, HTTPException
 from app.data.cache import get_data_cache
 from app.integrations.google_sheets import (
@@ -12,6 +14,21 @@ router = APIRouter(prefix="/api/sources", tags=["Sources"])
 
 # Routine source checks must never access Loft or Godown.
 SOURCE_WORKBOOKS = ("hooks", "supplier")
+_PROBE_TTL_SECONDS = 60
+_probe_cache: dict[str, tuple[float, dict]] = {}
+
+
+def _cached_probe(name: str, build) -> dict:
+    """Cache source probes briefly so they cannot be used to burn quota."""
+    now = monotonic()
+    entry = _probe_cache.get(name)
+    if entry and now - entry[0] < _PROBE_TTL_SECONDS:
+        return entry[1]
+    result = build()
+    _probe_cache[name] = (now, result)
+    return result
+
+
 def _source_error(exc: Exception) -> dict:
     """Return a useful but safe source connection error."""
     error_message = str(exc)
@@ -19,13 +36,13 @@ def _source_error(exc: Exception) -> dict:
     if "not configured" in error_message:
         return {
             "status": "not_configured",
-            "message": error_message,
+            "message": "This workbook is not configured on the server.",
         }
 
     if "valid JSON" in error_message:
         return {
             "status": "invalid_credentials",
-            "message": error_message,
+            "message": "The Google credentials on the server are invalid.",
         }
 
     return {
@@ -38,6 +55,10 @@ def _source_error(exc: Exception) -> dict:
 
 @router.get("/check")
 def check_sources():
+    return _cached_probe("check", _check_sources)
+
+
+def _check_sources():
     results = {}
     for workbook in SOURCE_WORKBOOKS:
         try:
@@ -67,6 +88,10 @@ def check_sources():
 
 @router.get("/scan")
 def scan_sources():
+    return _cached_probe("scan", _scan_sources)
+
+
+def _scan_sources():
     results = {}
     for workbook in SOURCE_WORKBOOKS:
         try:

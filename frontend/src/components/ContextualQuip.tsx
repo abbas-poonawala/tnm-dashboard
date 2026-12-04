@@ -51,17 +51,26 @@ export default function ContextualQuip({
       .map((option) => encodeURIComponent(option))
       .join(":");
     const storageKey = `${STORAGE_KEY_PREFIX}:${trigger}:${catalogKey}`;
-    const storedCount = Number.parseInt(
-      window.localStorage.getItem(storageKey) ?? "0",
-      10
-    );
+    let storedCount = 0;
+    try {
+      storedCount = Number.parseInt(
+        window.localStorage.getItem(storageKey) ?? "0",
+        10
+      );
+    } catch {
+      // Storage can be blocked (private mode); treat as a first view.
+    }
     const displayCount = Number.isFinite(storedCount) ? storedCount : 0;
     if (displayCount >= MAX_DISPLAYS_PER_TRIGGER) return;
 
     const message = chooseQuip(trigger, routeKey, displayCount);
     if (!message) return;
 
-    window.localStorage.setItem(storageKey, String(displayCount + 1));
+    try {
+      window.localStorage.setItem(storageKey, String(displayCount + 1));
+    } catch {
+      // Ignore storage failures; the quip still shows.
+    }
     setDisplayed({ routeKey, trigger, message });
   }, [active, displayToken, routeKey, trigger]);
 

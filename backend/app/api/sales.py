@@ -42,9 +42,9 @@ def get_sales_summary_endpoint():
 
 @router.get("/issues")
 def get_sales_issues_endpoint(
-    issue_type: str | None = Query(default=None),
-    severity: str | None = Query(default=None),
-    source_sheet: str | None = Query(default=None),
+    issue_type: str | None = Query(default=None, max_length=100),
+    severity: str | None = Query(default=None, max_length=50),
+    source_sheet: str | None = Query(default=None, max_length=100),
 ):
     try:
         return get_sales_issues(

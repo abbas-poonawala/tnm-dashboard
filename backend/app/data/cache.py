@@ -24,12 +24,15 @@ class DatasetCache:
         self,
         loader: Callable[[], DataSnapshot],
         ttl_seconds: float = 300,
+        failure_backoff_seconds: float = 30,
     ) -> None:
         if ttl_seconds <= 0:
             raise ValueError("Cache TTL must be greater than zero.")
 
         self._loader = loader
         self._ttl_seconds = ttl_seconds
+        self._failure_backoff_seconds = failure_backoff_seconds
+        self._retry_after = 0.0
         self._condition = Condition()
         self._snapshot: DataSnapshot | None = None
         self._expires_at = 0.0
@@ -43,6 +46,15 @@ class DatasetCache:
                 not force_refresh
                 and self._snapshot is not None
                 and monotonic() < self._expires_at
+            ):
+                return self._snapshot
+
+            # After a failed refresh, keep serving the previous snapshot
+            # instead of retrying the source on every request.
+            if (
+                not force_refresh
+                and self._snapshot is not None
+                and monotonic() < self._retry_after
             ):
                 return self._snapshot
 
@@ -66,6 +78,7 @@ class DatasetCache:
             logger.exception("Shared data refresh failed")
             with self._condition:
                 self._last_attempt_succeeded = False
+                self._retry_after = monotonic() + self._failure_backoff_seconds
                 self._last_error = (
                     "Data refresh failed; the previous cache was retained."
                 )
@@ -83,6 +96,7 @@ class DatasetCache:
             self._snapshot = candidate
             self._expires_at = monotonic() + self._ttl_seconds
             self._last_attempt_succeeded = True
+            self._retry_after = 0.0
             self._last_error = None
             self._refreshing = False
             self._condition.notify_all()
@@ -91,6 +105,7 @@ class DatasetCache:
     def invalidate(self) -> None:
         with self._condition:
             self._expires_at = 0.0
+            self._retry_after = 0.0
 
     def status(self) -> dict[str, object]:
         with self._condition:

@@ -127,6 +127,25 @@ class DatasetCacheTests(unittest.TestCase):
         self.assertTrue(status["loaded"])
         self.assertIsNotNone(status["last_error"])
 
+    def test_failed_refresh_backs_off_instead_of_retrying_every_request(self) -> None:
+        calls = 0
+
+        def loader() -> DataSnapshot:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return snapshot(calls)
+            raise RuntimeError("simulated source failure")
+
+        cache = DatasetCache(loader, ttl_seconds=60, failure_backoff_seconds=60)
+        original = cache.get()
+        cache.invalidate()
+
+        self.assertIs(cache.get(), original)  # attempt 2 fails, stale served
+        self.assertIs(cache.get(), original)  # inside backoff: no new attempt
+        self.assertIs(cache.get(), original)
+        self.assertEqual(calls, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
