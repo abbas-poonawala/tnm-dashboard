@@ -6,8 +6,6 @@ def audit_catalog(catalog: dict) -> dict:
     products = catalog.get("products", [])
 
     def shade_key(value):
-        # Ignore capitalisation and surrounding whitespace only.
-        # Preserve punctuation and leading zeros.
         return str(value or "").strip().casefold()
 
     def normalise(value):
@@ -59,9 +57,6 @@ def audit_catalog(catalog: dict) -> dict:
         for rows in barcode_groups.values()
         if len(rows) > 1
     ]
-
-    def missing_count(field):
-        return sum(row.get(field) is None for row in products)
 
     def fields_report(fields):
         return {
@@ -127,6 +122,49 @@ def audit_catalog(catalog: dict) -> dict:
         if row.get("hook_stock") is None
     ]
 
+    valuation_issues = catalog.get("valuation_issues", {})
+
+    missing_cost_matches = valuation_issues.get(
+        "missing_cost_matches", []
+    )
+    ambiguous_profit_matches = valuation_issues.get(
+        "ambiguous_profit_matches", []
+    )
+    invalid_cost_values = valuation_issues.get(
+        "invalid_cost_values", []
+    )
+    invalid_profit_values = valuation_issues.get(
+        "invalid_profit_values", []
+    )
+    unmatched_profit_records = valuation_issues.get(
+        "unmatched_profit_records", []
+    )
+    valuation_summary = catalog.get("valuation_summary", {})
+    missing_cash_valuation = [
+        {
+            "item": row.get("item"),
+            "shade": row.get("shade"),
+        }
+        for row in products
+        if row.get("stock_value_at_cash_retail") is None
+    ]
+    missing_gpay_valuation = [
+        {
+            "item": row.get("item"),
+            "shade": row.get("shade"),
+        }
+        for row in products
+        if row.get("stock_value_at_gpay_retail") is None
+    ]
+    missing_cost_valuation = [
+        {
+            "item": row.get("item"),
+            "shade": row.get("shade"),
+        }
+        for row in products
+        if row.get("stock_value_at_cost") is None
+    ]
+
     return {
         "status": "complete",
         "summary": {
@@ -147,15 +185,26 @@ def audit_catalog(catalog: dict) -> dict:
             "invalid_headers": len(invalid_headers),
             "invalid_data_types": len(invalid_data_types),
             "dewdrop_original_numbers_missing": len(dewdrop_missing),
+            "missing_cost_matches": len(missing_cost_matches),
+            "ambiguous_profit_matches": len(ambiguous_profit_matches),
+            "invalid_cost_values": len(invalid_cost_values),
+            "invalid_profit_values": len(invalid_profit_values),
+            "unmatched_profit_records": len(unmatched_profit_records),
+            "missing_cost_valuations": len(missing_cost_valuation),
+            "missing_cash_retail_valuations": len(missing_cash_valuation),
+            "missing_gpay_retail_valuations": len(missing_gpay_valuation),
         },
         "duplicates": {
             "shades": duplicate_shades,
             "barcodes": duplicate_barcodes,
+            "profit_matches": ambiguous_profit_matches,
         },
+        "unmatched_profit_records": unmatched_profit_records,
         "missing_fields": {
             "cash_price": missing_cash_prices,
             "hook_stock": missing_hook_stock,
             "packet_size": missing_packet_sizes,
+            "cost_price": missing_cost_matches,
         },
         "source_fields": {
             "hooks": fields_report([
@@ -165,6 +214,15 @@ def audit_catalog(catalog: dict) -> dict:
                 "hook_bhiwandi",
             ]),
         },
+        "valuation": {
+            "missing_cost": missing_cost_valuation,
+            "missing_cash_retail": missing_cash_valuation,
+            "missing_gpay_retail": missing_gpay_valuation,
+            "invalid_cost_values": invalid_cost_values,
+            "invalid_profit_values": invalid_profit_values,
+            "coverage": valuation_summary,
+        },
+        "valuation_summary": valuation_summary,
         "invalid_headers": invalid_headers,
         "invalid_data_types": invalid_data_types,
         "dewdrop_original_shade_numbers": {

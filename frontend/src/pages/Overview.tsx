@@ -1,14 +1,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import DataQualityNotice from "../components/DataQualityNotice";
 import ContextualQuip from "../components/ContextualQuip";
 import DataTable, { type TableColumn } from "../components/DataTable";
@@ -18,23 +10,10 @@ import SectionHeader from "../components/SectionHeader";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useCatalogue } from "../context/CatalogueContext";
 import { useApiResource } from "../hooks/useApiResource";
-import {
-  analyticsQualityWarnings,
-  dateLabel,
-  formatCount,
-  formatCurrency,
-} from "../lib/format";
-import {
-  getOverviewAnalytics,
-  getRestockingData,
-  type OverviewAnalytics,
-  type Product,
-} from "../services/api";
+import { analyticsQualityWarnings, dateLabel, formatCount, formatCurrency } from "../lib/format";
+import { getOverviewAnalytics, getRestockingData, type OverviewAnalytics, type Product, } from "../services/api";
 
-type Greeting = {
-  title: string;
-  subtitle: string;
-};
+type Greeting = { title: string; subtitle: string; };
 
 function getGreeting(hour: number): Greeting {
   if (hour >= 5 && hour < 9) {

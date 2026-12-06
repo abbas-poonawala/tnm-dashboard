@@ -27,7 +27,8 @@ function formatMoney(value: number | string | null): string {
 }
 
 export default function Inventory() {
-  const { products, loading, error, refresh } = useCatalogue();
+  const { products, response, loading, error, refresh } = useCatalogue();
+  const valuation = response?.valuation_summary;
   const { range, key: rangeKey } = useAnalyticsDateRange();
   const fetchIncoming = useCallback(() => getIncomingStock(range), [range]);
   const incoming = useApiResource(`incoming-stock:${rangeKey}`, fetchIncoming);
@@ -66,11 +67,6 @@ export default function Inventory() {
     });
   }, [products, search, selectedItem, stockFilter]);
 
-  const totalHookStock = products.reduce((total, product) => total + (product.hook_stock ?? 0), 0);
-  const totalStockUnits = products.reduce((total, product) => total + (product.total_stock_units ?? 0), 0);
-  const stockValueAtCost = products.reduce((total, product) => total + Number(product.stock_value_at_cost ?? 0), 0);
-  const unvaluedStockRecords = products.filter((product) => product.stock_value_at_cost == null).length;
-  const unknownStockRecords = products.filter((product) => product.total_stock_units == null).length;
   const incomingColumns: TableColumn<IncomingStockResponse["records"][number]>[] = [
     { key: "date", label: "Received at" },
     { key: "item", label: "Item" },
@@ -79,14 +75,6 @@ export default function Inventory() {
     { key: "stock_before", label: "Stock before", align: "right", render: (value) => String(value ?? "—") },
     { key: "stock_after", label: "Stock after", align: "right", render: (value) => String(value ?? "—") },
   ];
-
-  const zeroStockCount = products.filter(
-    (product) => product.hook_stock === 0
-  ).length;
-
-  const alertCount = products.filter(
-    (product) => Boolean(product.alerts?.trim())
-  ).length;
 
   const columns: TableColumn<Product>[] = [
     {
@@ -187,23 +175,25 @@ export default function Inventory() {
 
         <MetricCard
           label="Total Hook stock"
-          value={loading ? "—" : formatNumber(totalHookStock)}
+          value={loading ? "—" : formatNumber(valuation?.hook_stock_units ?? null)}
           detail="Combined available Hook stock"
         />
 
-        <MetricCard label="Known total stock units" value={loading ? "—" : formatNumber(totalStockUnits)} detail={`${unknownStockRecords} records excluded because packet stock exists but the item has no packet size`} />
-        <MetricCard label="Known stock value at cost" value={loading ? "—" : formatMoney(stockValueAtCost)} detail={`${unvaluedStockRecords} records excluded because the cost price is missing or duplicated, or the stock is unknown`} />
+        <MetricCard label="Known total stock units" value={loading ? "—" : formatNumber(valuation?.known_total_stock_units ?? null)} detail={`${valuation?.unknown_stock_records ?? 0} records unavailable because packet stock exists without a packet size`} />
+        <MetricCard label="Known stock value at cost" value={loading ? "—" : formatMoney(valuation?.known_stock_value_at_cost ?? null)} detail={`${valuation?.unvalued_stock_records ?? 0} records lack complete stock or cost data`} />
+        <MetricCard label="Known cash retail value" value={loading ? "—" : formatMoney(valuation?.known_stock_value_at_cash_retail ?? null)} detail={`${valuation?.cash_retail_unvalued_records ?? 0} records lack complete cash pricing`} />
+        <MetricCard label="Known GPay retail value" value={loading ? "—" : formatMoney(valuation?.known_stock_value_at_gpay_retail ?? null)} detail={`${valuation?.gpay_retail_unvalued_records ?? 0} records lack complete GPay pricing`} />
         <MetricCard label="Incoming units" value={incoming.loading ? "—" : formatNumber(incoming.data?.summary.received_units ?? 0)} detail="Received stock in the selected date range" />
 
         <MetricCard
           label="Zero Hook stock"
-          value={loading ? "—" : formatNumber(zeroStockCount)}
+          value={loading ? "—" : formatNumber(valuation?.zero_hook_stock_records ?? null)}
           detail="Records with zero stock"
         />
 
         <MetricCard
           label="Records with Hooks alerts"
-          value={loading ? "—" : formatNumber(alertCount)}
+          value={loading ? "—" : formatNumber(valuation?.alert_records ?? null)}
           detail="Products with an Alerts value"
         />
       </div>

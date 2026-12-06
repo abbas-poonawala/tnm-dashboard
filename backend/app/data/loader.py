@@ -4,16 +4,25 @@ from typing import Any
 
 from app.data.schemas import DataSnapshot
 from app.integrations.google_sheets import get_sheets_service, get_workbook_id
+from app.services.analytics import build_analytics_precomputation
 from app.services.catalog import (
     OPERATIONAL_HOOKS_TABS,
     build_catalog_from_sheets,
+    enrich_catalog_valuation,
     legacy_registry_records,
     normalise as normalise_catalog_name,
     parse_registry_rows,
 )
+from app.services.catalog_audit import audit_catalog
 from app.data.parser import normalise_header, rows_to_records
-from app.services.sales import SHEET_RANGES, build_sales_workspace
+from app.services.sales import (
+    SHEET_RANGES,
+    build_customer_transactions,
+    build_sales_transactions,
+    build_sales_workspace,
+)
 from app.services.suppliers import build_supplier_dataset
+
 
 INCOMING_LOG_COLUMNS = "A1:I"
 
@@ -119,7 +128,10 @@ def _load_dewdrop_original_numbers(
     try:
         sheet_names = reader.sheet_names("godown")
         tab_name = next(
-            (name for name in sheet_names if normalise_catalog_name(name) == "dewdrop"),
+            (
+                name for name in sheet_names
+                if normalise_catalog_name(name) == "dewdrop"
+            ),
             None,
         )
         if tab_name is None:
@@ -136,7 +148,12 @@ def _load_dewdrop_original_numbers(
                 _quoted_range(tab_name, "F2:F"),
             ],
         )
-        shade_header = shade_rows[0][0].strip() if shade_rows and shade_rows[0] else ""
+
+        shade_header = (
+            shade_rows[0][0].strip()
+            if shade_rows and shade_rows[0]
+            else ""
+        )
         original_header = (
             original_rows[0][0].strip()
             if original_rows and original_rows[0]
@@ -169,10 +186,13 @@ def _load_dewdrop_original_numbers(
         values = []
 
         for index in range(row_count):
-            shade_row = shade_data[index] if index < len(shade_data) else []
+            shade_row = (
+                shade_data[index] if index < len(shade_data) else []
+            )
             original_row = (
                 original_data[index] if index < len(original_data) else []
             )
+
             shade = (
                 str(shade_row[0]).strip()
                 if shade_row and str(shade_row[0]).strip()
@@ -183,13 +203,19 @@ def _load_dewdrop_original_numbers(
                 if original_row and str(original_row[0]).strip()
                 else None
             )
+
             if shade is not None:
                 values.append({
                     "shade": shade,
                     "original_number": original_number,
                 })
 
-        return {"available": True, "values": values, "warning": None}
+        return {
+            "available": True,
+            "values": values,
+            "warning": None,
+        }
+
     except Exception as exc:
         return {
             "available": False,
@@ -203,41 +229,52 @@ def _load_dewdrop_original_numbers(
 
 def load_dataset() -> DataSnapshot:
     reader = _SheetsReader()
+
     hooks_sheet_names = reader.sheet_names("hooks")
+
     registry_rows = reader.batch_get(
         "hooks",
         [_quoted_range("Registry", "A1:E")],
     )[0]
-    registry, registry_header_issues, registry_invalid_data_types = (
-        parse_registry_rows(registry_rows)
-    )
+
+    (
+        registry,
+        registry_header_issues,
+        registry_invalid_data_types,
+    ) = parse_registry_rows(registry_rows)
 
     available_hooks_tabs = {
         normalise_catalog_name(name): name
         for name in hooks_sheet_names
     }
+
     tabs_to_read = []
     seen_tab_keys = set()
+
     operational_tab_keys = {
         normalise_catalog_name(name)
         for name in OPERATIONAL_HOOKS_TABS
     }
+
     for entry in registry:
         tab_name = entry["tab_name"]
         key = normalise_catalog_name(tab_name)
+
         if key in seen_tab_keys or key in operational_tab_keys:
             continue
+
         seen_tab_keys.add(key)
+
         if key in available_hooks_tabs:
             tabs_to_read.append(available_hooks_tabs[key])
 
     inventory_header_ranges = [
-        _quoted_range(name, "1:1")
+        _quoted_range(name, "A1:J1")
         for name in tabs_to_read
     ]
+
     sales_ranges = list(SHEET_RANGES.values())
-    # The Incoming Log rides in the same request as the other Hooks reads, and
-    # only its nine known columns (Timestamp to Restock Marked) are fetched.
+
     incoming_tab = next(
         (
             name for name in hooks_sheet_names
@@ -245,19 +282,31 @@ def load_dataset() -> DataSnapshot:
         ),
         None,
     )
+
     incoming_ranges = (
         [_quoted_range(incoming_tab, INCOMING_LOG_COLUMNS)]
         if incoming_tab
         else []
     )
-    combined_ranges = sales_ranges + inventory_header_ranges + incoming_ranges
+
+    combined_ranges = (
+        sales_ranges
+        + inventory_header_ranges
+        + incoming_ranges
+    )
+
     combined_values = reader.batch_get("hooks", combined_ranges)
+
     inventory_header_values = combined_values[
-        len(sales_ranges):len(sales_ranges) + len(inventory_header_ranges)
+        len(sales_ranges):
+        len(sales_ranges) + len(inventory_header_ranges)
     ]
+
     incoming_log: list[dict[str, Any]] = []
+
     if incoming_tab:
         _, incoming_log = rows_to_records(combined_values[-1])
+
     sales_values = combined_values[:len(sales_ranges)]
     sales_sheets = dict(zip(SHEET_RANGES, sales_values))
     sales = build_sales_workspace(sales_sheets)
@@ -269,6 +318,7 @@ def load_dataset() -> DataSnapshot:
             inventory_header_values,
         )
     }
+
     inventory_data_ranges = []
     inventory_columns: list[tuple[str, int]] = []
 
@@ -278,6 +328,7 @@ def load_dataset() -> DataSnapshot:
                 normalise_header(candidate)
                 for candidate in candidates
             }
+
             column_index = next(
                 (
                     index
@@ -286,8 +337,10 @@ def load_dataset() -> DataSnapshot:
                 ),
                 None,
             )
+
             if column_index is None:
                 continue
+
             inventory_columns.append((tab_name, column_index))
             inventory_data_ranges.append(
                 _quoted_range(
@@ -301,8 +354,9 @@ def load_dataset() -> DataSnapshot:
         "hooks",
         inventory_data_ranges,
     )
-    hooks_tabs: dict[str, dict[str, Any]] = {}
+
     rows_by_tab: dict[str, list[list[Any]]] = {}
+
     for tab_name, headers in inventory_headers.items():
         rows_by_tab[tab_name] = [list(headers)]
 
@@ -311,14 +365,19 @@ def load_dataset() -> DataSnapshot:
         inventory_columns_values,
     ):
         rows = rows_by_tab[tab_name]
+
         data_values = [
             row[0] if row else ""
             for row in column_values
         ]
+
         while len(rows) < len(data_values) + 1:
             rows.append([""] * len(inventory_headers[tab_name]))
+
         for row_index, value in enumerate(data_values, start=1):
             rows[row_index][column_index] = value
+
+    hooks_tabs: dict[str, dict[str, Any]] = {}
 
     for tab_name, rows in rows_by_tab.items():
         hooks_tabs[normalise_catalog_name(tab_name)] = {
@@ -333,9 +392,14 @@ def load_dataset() -> DataSnapshot:
             _quoted_range("Supplier Article Map", "A1:H"),
         ],
     )
-    suppliers = build_supplier_dataset(supplier_values, mapping_values)
+
+    suppliers = build_supplier_dataset(
+        supplier_values,
+        mapping_values,
+    )
 
     original_data = _load_dewdrop_original_numbers(reader, registry)
+
     catalog = build_catalog_from_sheets(
         registry=registry,
         header_issues=registry_header_issues,
@@ -345,9 +409,34 @@ def load_dataset() -> DataSnapshot:
         hooks_sheet_names=hooks_sheet_names,
     )
 
+    # Precompute valuation and audit from data already loaded above.
+    # This does not make any additional Google Sheets requests.
+    valued_catalog = enrich_catalog_valuation(
+        catalog,
+        sales["records"]["Profit"],
+    )
+
+    catalog_audit = audit_catalog(valued_catalog)
+    transactions = build_sales_transactions(sales)
+    derived_sales = {
+        "transactions": transactions,
+        "customer_transactions": build_customer_transactions(
+            sales,
+            transactions,
+        ),
+        "analytics": build_analytics_precomputation(
+            sales,
+            catalog["products"],
+        ),
+    }
+
     request_counts = dict(reader.request_counts)
+
     return DataSnapshot(
         catalog=catalog,
+        valued_catalog=valued_catalog,
+        catalog_audit=catalog_audit,
+        derived_sales=derived_sales,
         sales=sales,
         suppliers=suppliers,
         registry=legacy_registry_records(registry),

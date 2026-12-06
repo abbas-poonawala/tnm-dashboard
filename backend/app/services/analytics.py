@@ -61,6 +61,33 @@ def _filtered_sales(
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[tuple[dict[str, Any], dict[str, Any]]], dict[str, int]]:
     _validate_date_range(start_date, end_date)
     workspace = snapshot.sales
+    analytics_data = snapshot.derived_sales.get("analytics", {})
+    if "bills_by_date" in analytics_data:
+        bills = [
+            bill
+            for day in _selected_dates(
+                analytics_data["bills_by_date"],
+                start_date,
+                end_date,
+            )
+            for bill in analytics_data["bills_by_date"][day]
+        ]
+        matched_lines = [
+            line
+            for day in _selected_dates(
+                analytics_data["matched_lines_by_date"],
+                start_date,
+                end_date,
+            )
+            for line in analytics_data["matched_lines_by_date"][day]
+        ]
+        return (
+            workspace,
+            bills,
+            matched_lines,
+            dict(analytics_data["date_quality"]),
+        )
+
     bills = workspace["records"]["Bills"]
     matched_bill_lines = iter_matched_sales_lines(workspace)
     filtered_bills = []
@@ -166,6 +193,7 @@ def _data_quality(
 def _aggregate_lines(
     matched_lines: list[tuple[dict[str, Any], dict[str, Any]]],
     catalog_index: dict[tuple[str, str], dict[str, Any]],
+    line_order: dict[int, int] | None = None,
 ) -> tuple[dict[tuple[str, str, str], dict[str, Any]], int, dict[str, int]]:
     groups: dict[tuple[str, str, str], dict[str, Any]] = {}
     unmatched_count = 0
@@ -175,7 +203,12 @@ def _aggregate_lines(
         "invalid_quantity_rows": 0,
     }
 
-    for bill, item in matched_lines:
+    for index, (bill, item) in enumerate(matched_lines):
+        source_order = (
+            line_order.get(id(item), index)
+            if line_order is not None
+            else index
+        )
         item_name = str(sales_record_value(item, "Item") or "").strip()
         shade = str(
             sales_record_value(item, "Shade / Variant") or ""
@@ -212,9 +245,11 @@ def _aggregate_lines(
                 "line_count": 0,
                 "profitable_line_count": 0,
                 "loss_line_count": 0,
+                "_first_order": source_order,
             }
 
         group = groups[key]
+        group["_first_order"] = min(group["_first_order"], source_order)
         group["line_count"] += 1
         bill_key = str(sales_record_value(bill, "Bill No") or "").strip().casefold()
         if bill_key:
@@ -248,6 +283,223 @@ def _aggregate_lines(
     return groups, unmatched_count, invalid_numeric_rows
 
 
+def build_analytics_precomputation(
+    workspace: dict[str, Any],
+    catalog_products: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Build reusable date and product aggregates for one loaded snapshot."""
+    bills_by_date: dict[date | None, list[dict[str, Any]]] = defaultdict(list)
+    lines_by_date: dict[
+        date | None,
+        list[tuple[dict[str, Any], dict[str, Any]]],
+    ] = defaultdict(list)
+    daily_totals: dict[date | None, dict[str, Any]] = {}
+    date_quality = {
+        "unparseable_bill_date_rows": 0,
+        "unparseable_matched_item_date_rows": 0,
+    }
+
+    def daily_bucket(day: date | None) -> dict[str, Any]:
+        return daily_totals.setdefault(day, {
+            "bill_count": 0,
+            "collected_revenue": ZERO,
+            "matched_product_revenue": ZERO,
+            "recorded_item_profit": ZERO,
+            "valid_bill_total_count": 0,
+        })
+
+    for bill in workspace["records"]["Bills"]:
+        day = parse_indian_date(sales_record_value(bill, "Date"))
+        bills_by_date[day].append(bill)
+        if day is None:
+            date_quality["unparseable_bill_date_rows"] += 1
+        bucket = daily_bucket(day)
+        bucket["bill_count"] += 1
+        total = parse_decimal(sales_record_value(bill, "Final Total"))
+        if total is not None:
+            bucket["collected_revenue"] += total
+            bucket["valid_bill_total_count"] += 1
+
+    all_lines = workspace["matched_bill_lines"]
+    line_order = {
+        id(item): index
+        for index, (_, item) in enumerate(all_lines)
+    }
+    for bill, item in all_lines:
+        day = parse_indian_date(sales_record_value(bill, "Date"))
+        lines_by_date[day].append((bill, item))
+        if day is None:
+            date_quality["unparseable_matched_item_date_rows"] += 1
+        bucket = daily_bucket(day)
+        total = parse_decimal(sales_record_value(item, "Total"))
+        profit = parse_decimal(sales_record_value(item, "Profit"))
+        if total is not None:
+            bucket["matched_product_revenue"] += total
+        if profit is not None:
+            bucket["recorded_item_profit"] += profit
+
+    catalog_index, ambiguous_catalog_keys = _catalog_index(catalog_products)
+    product_groups_by_date = {}
+    for day, lines in lines_by_date.items():
+        groups, unmatched_count, invalid_numeric_rows = _aggregate_lines(
+            lines,
+            catalog_index,
+            line_order,
+        )
+        product_groups_by_date[day] = {
+            "groups": groups,
+            "unmatched_count": unmatched_count,
+            "invalid_numeric_rows": invalid_numeric_rows,
+        }
+
+    return {
+        "bills_by_date": dict(bills_by_date),
+        "matched_lines_by_date": dict(lines_by_date),
+        "daily_totals": daily_totals,
+        "product_groups_by_date": product_groups_by_date,
+        "catalog_index": catalog_index,
+        "ambiguous_catalog_keys": ambiguous_catalog_keys,
+        "date_quality": date_quality,
+    }
+
+
+def _date_matches(
+    day: date | None,
+    start_date: date | None,
+    end_date: date | None,
+) -> bool:
+    if day is None:
+        return start_date is None and end_date is None
+    return (
+        (start_date is None or day >= start_date)
+        and (end_date is None or day <= end_date)
+    )
+
+
+def _selected_dates(
+    buckets: dict[date | None, Any],
+    start_date: date | None,
+    end_date: date | None,
+) -> list[date | None]:
+    return [
+        day for day in buckets
+        if _date_matches(day, start_date, end_date)
+    ]
+
+
+def _combine_product_groups(
+    daily_groups: dict[date | None, dict[str, Any]],
+    start_date: date | None,
+    end_date: date | None,
+) -> tuple[dict[tuple[str, str, str], dict[str, Any]], int, dict[str, int]]:
+    groups: dict[tuple[str, str, str], dict[str, Any]] = {}
+    unmatched_count = 0
+    invalid_numeric_rows = {
+        "invalid_product_total_rows": 0,
+        "invalid_recorded_profit_rows": 0,
+        "invalid_quantity_rows": 0,
+    }
+    additive_fields = (
+        "matched_product_revenue",
+        "recorded_item_profit",
+        "quantity_sold",
+        "line_count",
+        "profitable_line_count",
+        "loss_line_count",
+    )
+
+    for day in _selected_dates(daily_groups, start_date, end_date):
+        daily = daily_groups[day]
+        unmatched_count += daily["unmatched_count"]
+        for field in invalid_numeric_rows:
+            invalid_numeric_rows[field] += daily["invalid_numeric_rows"][field]
+        for key, source in daily["groups"].items():
+            target = groups.get(key)
+            if target is None:
+                target = dict(source)
+                target["bill_keys"] = set(source["bill_keys"])
+                groups[key] = target
+                continue
+            for field in additive_fields:
+                target[field] += source[field]
+            target["bill_keys"].update(source["bill_keys"])
+            if source["_first_order"] < target["_first_order"]:
+                for field in ("category", "sub_category", "item", "shade"):
+                    target[field] = source[field]
+                target["_first_order"] = source["_first_order"]
+
+    for group in groups.values():
+        group["bill_count"] = len(group["bill_keys"])
+    return groups, unmatched_count, invalid_numeric_rows
+
+
+def _catalog_index_for_snapshot(
+    snapshot: DataSnapshot,
+) -> tuple[dict[tuple[str, str], dict[str, Any]], set[tuple[str, str]]]:
+    analytics_data = snapshot.derived_sales.get("analytics", {})
+    if "catalog_index" in analytics_data:
+        return (
+            analytics_data["catalog_index"],
+            analytics_data["ambiguous_catalog_keys"],
+        )
+    return _catalog_index(snapshot.catalog["products"])
+
+
+def _groups_for_snapshot(
+    snapshot: DataSnapshot,
+    matched_lines: list[tuple[dict[str, Any], dict[str, Any]]],
+    catalog_index: dict[tuple[str, str], dict[str, Any]],
+    start_date: date | None,
+    end_date: date | None,
+) -> tuple[dict[tuple[str, str, str], dict[str, Any]], int, dict[str, int]]:
+    analytics_data = snapshot.derived_sales.get("analytics", {})
+    daily_groups = analytics_data.get("product_groups_by_date")
+    if daily_groups is None:
+        return _aggregate_lines(matched_lines, catalog_index)
+    return _combine_product_groups(daily_groups, start_date, end_date)
+
+
+def _totals_for_snapshot(
+    snapshot: DataSnapshot,
+    bills: list[dict[str, Any]],
+    matched_lines: list[tuple[dict[str, Any], dict[str, Any]]],
+    start_date: date | None,
+    end_date: date | None,
+) -> tuple[dict[str, Decimal | int], dict[date, dict[str, Any]]]:
+    daily_totals = snapshot.derived_sales.get("analytics", {}).get(
+        "daily_totals"
+    )
+    if daily_totals is None:
+        totals = aggregate_sales_totals(
+            bills,
+            [item for _, item in matched_lines],
+            matched_lines,
+        )
+        return totals, {}
+
+    totals: dict[str, Decimal | int] = {
+        "collected_revenue": ZERO,
+        "product_revenue_all_item_rows": ZERO,
+        "product_revenue_matched_bills": ZERO,
+        "recorded_item_profit": ZERO,
+        "bills_with_valid_final_totals": 0,
+    }
+    daily = {}
+    for day in _selected_dates(daily_totals, start_date, end_date):
+        values = daily_totals[day]
+        if day is not None:
+            daily[day] = values
+        totals["collected_revenue"] += values["collected_revenue"]
+        totals["product_revenue_matched_bills"] += (
+            values["matched_product_revenue"]
+        )
+        totals["recorded_item_profit"] += values["recorded_item_profit"]
+        totals["bills_with_valid_final_totals"] += (
+            values["valid_bill_total_count"]
+        )
+    return totals, daily
+
+
 def _serialise_sales_group(group: dict[str, Any]) -> dict[str, Any]:
     return {
         "category": group["category"],
@@ -275,49 +527,55 @@ def get_overview_analytics(
         start_date,
         end_date,
     )
-    totals = aggregate_sales_totals(
+    totals, daily = _totals_for_snapshot(
+        snapshot,
         bills,
-        [item for _, item in matched_lines],
         matched_lines,
+        start_date,
+        end_date,
     )
-    catalog_index, _ = _catalog_index(snapshot.catalog["products"])
-    groups, unmatched_count, invalid_numeric_rows = _aggregate_lines(
+    catalog_index, _ = _catalog_index_for_snapshot(snapshot)
+    groups, unmatched_count, invalid_numeric_rows = _groups_for_snapshot(
+        snapshot,
         matched_lines,
         catalog_index,
+        start_date,
+        end_date,
     )
 
-    daily: dict[date, dict[str, Any]] = {}
-    for bill in bills:
-        parsed_date = parse_indian_date(sales_record_value(bill, "Date"))
-        if parsed_date is None:
-            continue
-        bucket = daily.setdefault(parsed_date, {
-            "bill_count": 0,
-            "collected_revenue": ZERO,
-            "matched_product_revenue": ZERO,
-            "recorded_item_profit": ZERO,
-        })
-        bucket["bill_count"] += 1
-        amount = parse_decimal(sales_record_value(bill, "Final Total"))
-        if amount is not None:
-            bucket["collected_revenue"] += amount
+    if not daily:
+        daily = {}
+        for bill in bills:
+            parsed_date = parse_indian_date(sales_record_value(bill, "Date"))
+            if parsed_date is None:
+                continue
+            bucket = daily.setdefault(parsed_date, {
+                "bill_count": 0,
+                "collected_revenue": ZERO,
+                "matched_product_revenue": ZERO,
+                "recorded_item_profit": ZERO,
+            })
+            bucket["bill_count"] += 1
+            amount = parse_decimal(sales_record_value(bill, "Final Total"))
+            if amount is not None:
+                bucket["collected_revenue"] += amount
 
-    for bill, item in matched_lines:
-        parsed_date = parse_indian_date(sales_record_value(bill, "Date"))
-        if parsed_date is None:
-            continue
-        bucket = daily.setdefault(parsed_date, {
-            "bill_count": 0,
-            "collected_revenue": ZERO,
-            "matched_product_revenue": ZERO,
-            "recorded_item_profit": ZERO,
-        })
-        total = parse_decimal(sales_record_value(item, "Total"))
-        profit = parse_decimal(sales_record_value(item, "Profit"))
-        if total is not None:
-            bucket["matched_product_revenue"] += total
-        if profit is not None:
-            bucket["recorded_item_profit"] += profit
+        for bill, item in matched_lines:
+            parsed_date = parse_indian_date(sales_record_value(bill, "Date"))
+            if parsed_date is None:
+                continue
+            bucket = daily.setdefault(parsed_date, {
+                "bill_count": 0,
+                "collected_revenue": ZERO,
+                "matched_product_revenue": ZERO,
+                "recorded_item_profit": ZERO,
+            })
+            total = parse_decimal(sales_record_value(item, "Total"))
+            profit = parse_decimal(sales_record_value(item, "Profit"))
+            if total is not None:
+                bucket["matched_product_revenue"] += total
+            if profit is not None:
+                bucket["recorded_item_profit"] += profit
 
     category_totals: dict[str, dict[str, Any]] = {}
     for group in groups.values():
@@ -489,10 +747,13 @@ def get_category_analytics(
         start_date,
         end_date,
     )
-    catalog_index, _ = _catalog_index(snapshot.catalog["products"])
-    groups, unmatched_count, invalid_numeric_rows = _aggregate_lines(
+    catalog_index, _ = _catalog_index_for_snapshot(snapshot)
+    groups, unmatched_count, invalid_numeric_rows = _groups_for_snapshot(
+        snapshot,
         matched_lines,
         catalog_index,
+        start_date,
+        end_date,
     )
     categories = _catalog_category_summary(
         snapshot.catalog["products"],
@@ -569,10 +830,13 @@ def get_product_analytics(
         end_date,
     )
     catalog_products = snapshot.catalog["products"]
-    catalog_index, _ = _catalog_index(catalog_products)
-    groups, unmatched_count, invalid_numeric_rows = _aggregate_lines(
+    catalog_index, _ = _catalog_index_for_snapshot(snapshot)
+    groups, unmatched_count, invalid_numeric_rows = _groups_for_snapshot(
+        snapshot,
         matched_lines,
         catalog_index,
+        start_date,
+        end_date,
     )
     groups_by_product = {
         _catalog_key(group["item"], group["shade"]): group
@@ -653,10 +917,13 @@ def get_profitability_analytics(
         start_date,
         end_date,
     )
-    catalog_index, _ = _catalog_index(snapshot.catalog["products"])
-    groups, unmatched_count, invalid_numeric_rows = _aggregate_lines(
+    catalog_index, _ = _catalog_index_for_snapshot(snapshot)
+    groups, unmatched_count, invalid_numeric_rows = _groups_for_snapshot(
+        snapshot,
         matched_lines,
         catalog_index,
+        start_date,
+        end_date,
     )
     selected_groups = [
         group for group in groups.values()
@@ -677,21 +944,16 @@ def get_profitability_analytics(
         )
     )
 
-    selected_lines = [
-        (bill, line)
-        for bill, line in matched_lines
-        if _matches_filters(
-            line,
-            catalog_index,
-            category,
-            item,
-        )
-    ]
-    totals = aggregate_sales_totals(
-        bills,
-        [line for _, line in selected_lines],
-        selected_lines,
-    )
+    totals = {
+        "product_revenue_matched_bills": sum(
+            (group["matched_product_revenue"] for group in selected_groups),
+            ZERO,
+        ),
+        "recorded_item_profit": sum(
+            (group["recorded_item_profit"] for group in selected_groups),
+            ZERO,
+        ),
+    }
     total = len(selected_groups)
     page_groups = selected_groups[offset:offset + limit]
     return {

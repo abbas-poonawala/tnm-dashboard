@@ -1,6 +1,7 @@
 
 import { NavLink } from "react-router-dom";
 import {
+  ChartLine,
   BarChart3,
   ShoppingBasket,
   Boxes,
@@ -23,6 +24,7 @@ const sections = [
       { name: "Categories", path: "/categories", icon: Tags },
       { name: "Products", path: "/products", icon: Package },
       { name: "Basket & Cross-sell", path: "/basket", icon: ShoppingBasket },
+      { name: "Trends", path: "/trends", icon: ChartLine },
     ],
   },
   {

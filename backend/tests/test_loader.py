@@ -90,21 +90,22 @@ class _FakeSheetsService:
         if tab_name in EXPECTED_HEADERS:
             return [EXPECTED_HEADERS[tab_name]]
         headers = [
-            "Shade / Variant",
             "Barcode ID",
+            "Shade / Variant",
             "Hook Stock",
+            "Cash Price",
+            "GPay Price",
+            "Last Updated",
+            "Alerts",
             "UpIND",
             "UpPACK",
             "Bhiwandi",
-            "Cash Price",
-            "GPay Price",
-            "Alerts",
             "Weekly Sale",
             "Monthly Sale",
             "Rate %",
         ]
-        if range_name.endswith("!1:1"):
-            return [headers]
+        if range_name.endswith("!A1:J1"):
+            return [headers[:10]]
 
         column_range = range_name.split("!", 1)[1]
         column_name = column_range.split("2:", 1)[0]
@@ -112,7 +113,10 @@ class _FakeSheetsService:
         for character in column_name:
             column_index = column_index * 26 + ord(character) - ord("A") + 1
         column_index -= 1
-        values = ["001", "B-1", "3", "1", "0", "2", "100", "110", "", "999", "888", "77"]
+        values = [
+            "B-1", "001", "3", "100", "110", "today", "",
+            "1", "0", "2", "999", "888", "77",
+        ]
         return [[values[column_index]]]
 
 
@@ -163,14 +167,13 @@ class LoaderTests(TestCase):
         self.assertFalse(any(
             range_name in inventory_ranges
             for range_name in (
-                "'Aster'!J2:J",
                 "'Aster'!K2:K",
                 "'Aster'!L2:L",
-                "'Dewdrop'!J2:J",
                 "'Dewdrop'!K2:K",
                 "'Dewdrop'!L2:L",
             )
         ))
+        self.assertIn("'Aster'!J2:J", inventory_ranges)
         self.assertFalse(any(call[1] == "loft" for call in service.calls))
         self.assertTrue(snapshot.catalog["products"])
 

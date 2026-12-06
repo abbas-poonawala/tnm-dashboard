@@ -1,3 +1,4 @@
+
 from datetime import date, datetime, timezone
 from unittest import TestCase
 from unittest.mock import patch
@@ -6,6 +7,7 @@ from app.data.cache import DatasetCache
 from app.data.schemas import DataSnapshot
 from app.services.sales import EXPECTED_HEADERS, build_sales_workspace
 from app.services.analytics import (
+    build_analytics_precomputation,
     get_category_analytics,
     get_overview_analytics,
     get_product_analytics,
@@ -23,23 +25,24 @@ def _snapshot():
         ],
         "BillItems": [
             EXPECTED_HEADERS["BillItems"],
-            ["B-1", "Shirt", "Blue", "2", "80", "20", "140"],
-            ["B-2", "Bag", "Red", "1", "90", "30", "90"],
-            ["UNKNOWN", "Shirt", "Blue", "1", "80", "20", "80"],
+            ["B-1", "cotton comfy", "4", "2", "80", "20", "140"],
+            ["B-2", "bag handles", "Red", "1", "90", "30", "90"],
+            ["UNKNOWN", "bag handles", "Blue", "1", "80", "20", "80"],
         ],
         "Customers": [EXPECTED_HEADERS["Customers"]],
         "Profit": [
             EXPECTED_HEADERS["Profit"],
-            ["Shirt", "Blue", "999", "999", "999", "999", "999", "999", "999", "999", "999"],
-            ["Bag", "Red", "999", "999", "999", "999", "999", "999", "999", "999", "999"],
+            ["cotton comfy", "4", "999", "999", "999", "999", "999", "999", "999", "999", "999"],
+            ["bag handles", "Red", "999", "999", "999", "999", "999", "999", "999", "999", "999"],
         ],
     }
+
     catalog_products = [
         {
-            "category": "Clothing",
-            "sub_category": "Tops",
-            "item": "Shirt",
-            "shade": "Blue",
+            "category": "yarn",
+            "sub_category": "cotton",
+            "item": "cotton comfy",
+            "shade": "4",
             "barcode": "S-1",
             "hook_stock": 4,
             "cash_price": 80,
@@ -51,8 +54,8 @@ def _snapshot():
         },
         {
             "category": "Accessories",
-            "sub_category": "Bags",
-            "item": "Bag",
+            "sub_category": "bag",
+            "item": "bag handles",
             "shade": "Red",
             "barcode": "B-1",
             "hook_stock": 8,
@@ -64,7 +67,9 @@ def _snapshot():
             "hook_bhiwandi": 0,
         },
     ]
+
     sales = build_sales_workspace(sheets)
+
     return DataSnapshot(
         catalog={
             "products": catalog_products,
@@ -74,10 +79,10 @@ def _snapshot():
         suppliers={
             "article_mappings": [
                 {
-                    "category": "Clothing",
-                    "sub_category": "Tops",
-                    "article_name": "Shirt",
-                    "shade_variants": "Blue",
+                    "category": "yarn",
+                    "sub_category": "cotton",
+                    "article_name": "cotton comfy",
+                    "shade_variants": "4",
                     "selected_supplier": "Supplier A",
                     "duplicate": False,
                 },
@@ -136,22 +141,22 @@ class AnalyticsTests(TestCase):
         products = get_product_analytics(
             start_date=date(2026, 10, 1),
             end_date=date(2026, 10, 1),
-            category="Clothing",
-            item="Shirt",
+            category="yarn",
+            item="cotton comfy",
         )
         profitability = get_profitability_analytics(
             start_date=date(2026, 10, 1),
             end_date=date(2026, 10, 1),
-            category="Clothing",
+            category="yarn",
         )
 
-        clothing = next(
+        yarn = next(
             row for row in categories["categories"]
-            if row["category"] == "Clothing"
+            if row["category"] == "yarn"
         )
-        self.assertEqual(clothing["matched_product_revenue"], "140")
+        self.assertEqual(yarn["matched_product_revenue"], "140")
         self.assertEqual(len(products["products"]), 1)
-        self.assertEqual(products["products"][0]["item"], "Shirt")
+        self.assertEqual(products["products"][0]["item"], "cotton comfy")
         self.assertEqual(
             profitability["summary"]["recorded_item_profit"],
             "20",
@@ -165,6 +170,27 @@ class AnalyticsTests(TestCase):
         result = get_restocking_data()
 
         self.assertEqual(result["total"], 1)
-        self.assertEqual(result["items"][0]["item"], "Shirt")
+        self.assertEqual(result["items"][0]["item"], "cotton comfy")
         self.assertEqual(result["items"][0]["supplier"], "Supplier A")
         self.assertNotIn("suggested_quantity", result["items"][0])
+
+    def test_snapshot_precomputation_preserves_analytics_results(self):
+        requests = (
+            lambda: get_overview_analytics(),
+            lambda: get_overview_analytics(
+                start_date=date(2026, 7, 29),
+                end_date=date(2026, 7, 29),
+            ),
+            lambda: get_category_analytics(),
+            lambda: get_product_analytics(limit=20),
+            lambda: get_profitability_analytics(limit=20),
+        )
+        baseline = [request() for request in requests]
+        self.snapshot.derived_sales["analytics"] = (
+            build_analytics_precomputation(
+                self.snapshot.sales,
+                self.snapshot.catalog["products"],
+            )
+        )
+
+        self.assertEqual([request() for request in requests], baseline)

@@ -16,3 +16,7 @@ class DataSnapshot:
     request_counts: dict[str, int]
     incoming_log: list[dict[str, Any]] = field(default_factory=list)
 
+    # Calculated once during the central dataset refresh.
+    valued_catalog: dict[str, Any] = field(default_factory=dict)
+    catalog_audit: dict[str, Any] = field(default_factory=dict)
+    derived_sales: dict[str, Any] = field(default_factory=dict)

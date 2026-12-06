@@ -405,3 +405,159 @@
     min-width: 0;
   }
 }
+
+
+/* Authentication */
+
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #F6F4EF;
+  color: #292B28;
+  font-family: "Montserrat", sans-serif;
+}
+
+.login-panel {
+  width: 100%;
+  max-width: 410px;
+  padding: 42px 38px;
+  background: #FFFFFF;
+  border: 1px solid #E9E6DE;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(40, 45, 38, 0.06);
+}
+
+.login-brand-mark {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #526B58;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.login-eyebrow {
+  margin-top: 28px;
+  margin-bottom: 10px;
+  color: #718071;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.login-heading {
+  margin: 0;
+  font-family: "Anthropic Serif Display", Georgia, serif;
+  font-size: 34px;
+  font-weight: 400;
+}
+
+.login-description {
+  margin-top: 10px;
+  margin-bottom: 30px;
+  color: #777B73;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.login-label {
+  margin-top: 8px;
+  color: #454A43;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.login-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 14px;
+  border: 1px solid #DDDCD4;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #292B28;
+  font-family: inherit;
+  font-size: 13px;
+  outline-color: #526B58;
+}
+
+.login-error {
+  margin: 4px 0;
+  color: #B44E43;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.login-submit {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #526B58;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.login-footer {
+  margin-top: 30px;
+  margin-bottom: 0;
+  color: #96988F;
+  font-size: 10px;
+  text-align: center;
+}
+
+.login-loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #F6F4EF;
+  color: #526B58;
+  font-family: "Montserrat", sans-serif;
+  font-size: 13px;
+}
+
+/* Topbar authentication action */
+
+.topbar-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 11px;
+  border: 1px solid #E5E3DC;
+  border-radius: 8px;
+  background: transparent;
+  color: #62685F;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.topbar-logout:hover {
+  background: #F6F4EF;
+}
+
+@media (max-width: 600px) {
+  .login-panel {
+    padding: 32px 24px;
+  }
+}

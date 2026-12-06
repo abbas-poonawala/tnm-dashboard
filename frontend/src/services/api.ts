@@ -1,7 +1,87 @@
+import axios from "axios";
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ||
   (import.meta.env.DEV ? "http://127.0.0.1:8000" : "")
 ).replace(/\/+$/, "");
+const AUTH_STORAGE_KEY = "tnm_basic_auth";
+
+const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 30000,
+});
+
+apiClient.interceptors.request.use((config) => {
+  const authorization = sessionStorage.getItem(AUTH_STORAGE_KEY);
+
+  if (authorization) {
+    config.headers.Authorization = authorization;
+  }
+
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401 &&
+      sessionStorage.getItem(AUTH_STORAGE_KEY)
+    ) {
+      window.dispatchEvent(new Event("tnm:unauthorized"));
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+function encodeBasicCredentials(username: string, password: string): string {
+  const bytes = new TextEncoder().encode(`${username}:${password}`);
+  let binary = "";
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+
+  return `Basic ${btoa(binary)}`;
+}
+export async function loginWithBasicAuth(
+  username: string,
+  password: string
+): Promise<void> {
+  const authorization = encodeBasicCredentials(username, password);
+
+  try {
+    await apiClient.get("/api/sources/registry", {
+      headers: { Authorization: authorization },
+    });
+
+    sessionStorage.setItem(AUTH_STORAGE_KEY, authorization);
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      if (error.response?.status === 401) {
+        throw new Error("Incorrect username or password.");
+      }
+
+      if (error.response?.status === 503) {
+        throw new Error("Backend authentication is not configured.");
+      }
+
+      if (!error.response) {
+        throw new Error("Cannot connect to the TNM backend.");
+      }
+    }
+    throw new Error("Login failed. Please try again.");
+  }
+}
+export async function verifyStoredAuthentication(): Promise<void> {
+  await apiClient.get("/api/sources/registry");
+}
+export function hasStoredAuthentication(): boolean {
+  return Boolean(sessionStorage.getItem(AUTH_STORAGE_KEY));
+}
+export function clearStoredAuthentication(): void {
+  sessionStorage.removeItem(AUTH_STORAGE_KEY);
+}
 
 export interface BackendHealth {
   status: string;
@@ -27,8 +107,40 @@ export interface Product {
   hook_bhiwandi: number | null;
   original_shade_number: string | null;
   cost_price?: string | null;
+  cost_data_status?: "available" | "missing" | "invalid" | "ambiguous";
   total_stock_units?: number | null;
   stock_value_at_cost?: string | null;
+  stock_value_at_cash_retail?: string | null;
+  stock_value_at_gpay_retail?: string | null;
+  profit_reference?: Record<string, unknown>;
+}
+
+export interface CatalogValuationSummary {
+  product_count: number;
+  hook_stock_units: number;
+  zero_hook_stock_records: number;
+  alert_records: number;
+  total_stock_units: number | null;
+  known_total_stock_units: number;
+  unknown_stock_records: number;
+  stock_value_at_cost: string | null;
+  known_stock_value_at_cost: string;
+  cost_valued_records: number;
+  unvalued_stock_records: number;
+  cost_price_available_count: number;
+  missing_cost_price_count: number;
+  cost_price_coverage_percent: string | null;
+  stock_value_at_cash_retail: string | null;
+  known_stock_value_at_cash_retail: string;
+  cash_retail_valued_records: number;
+  cash_retail_unvalued_records: number;
+  stock_value_at_gpay_retail: string | null;
+  known_stock_value_at_gpay_retail: string;
+  gpay_retail_valued_records: number;
+  gpay_retail_unvalued_records: number;
+  missing_packet_size_count: number;
+  unmatched_profit_record_count: number;
+  ambiguous_profit_match_count: number;
 }
 
 export interface ProductsResponse {
@@ -46,6 +158,7 @@ export interface ProductsResponse {
   header_issues: Array<Record<string, unknown>>;
   invalid_data_types: Array<Record<string, unknown>>;
   data_quality_warnings: string[];
+  valuation_summary: CatalogValuationSummary;
   products: Product[];
 }
 
@@ -63,6 +176,14 @@ export interface CatalogAudit {
     invalid_headers: number;
     invalid_data_types: number;
     dewdrop_original_numbers_missing: number;
+    missing_cost_matches: number;
+    ambiguous_profit_matches: number;
+    invalid_cost_values: number;
+    invalid_profit_values: number;
+    unmatched_profit_records: number;
+    missing_cost_valuations: number;
+    missing_cash_retail_valuations: number;
+    missing_gpay_retail_valuations: number;
   };
   duplicates: {
     shades: Array<Record<string, unknown>>;
@@ -74,6 +195,16 @@ export interface CatalogAudit {
     packet_size: Array<Record<string, unknown>>;
   };
   source_fields: Record<string, unknown>;
+  unmatched_profit_records: Array<Record<string, unknown>>;
+  valuation: {
+    missing_cost: Array<Record<string, unknown>>;
+    missing_cash_retail: Array<Record<string, unknown>>;
+    missing_gpay_retail: Array<Record<string, unknown>>;
+    invalid_cost_values: Array<Record<string, unknown>>;
+    invalid_profit_values: Array<Record<string, unknown>>;
+    coverage: CatalogValuationSummary;
+  };
+  valuation_summary: CatalogValuationSummary;
   invalid_headers: Array<Record<string, unknown>>;
   invalid_data_types: Array<Record<string, unknown>>;
   dewdrop_original_shade_numbers: {
@@ -521,35 +652,33 @@ function queryString(params: object): string {
   return query ? `?${query}` : "";
 }
 
-async function request<T>(
-  path: string,
-  init?: RequestInit
-): Promise<T> {
-  let response: Response;
+async function request<T>(path: string): Promise<T> {
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, init);
+    const response = await apiClient.get<T>(path);
+    return response.data;
   } catch (error) {
-    const message = error instanceof Error
-      ? error.message
-      : "Network request failed.";
-    throw new ApiError(`TNM API is unreachable: ${message}`, 0);
-  }
+    if (axios.isAxiosError(error)) {
+      if (error.response) {
+        const body = error.response.data as { detail?: unknown };
+        const detail =
+          typeof body?.detail === "string"
+            ? body.detail
+            : error.response.statusText;
 
-  if (!response.ok) {
-    let detail = response.statusText;
-    try {
-      const body = await response.json() as { detail?: unknown };
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {
-      // Some HTTP errors have no JSON body.
+        throw new ApiError(
+          `TNM API error (${error.response.status}): ${detail}`,
+          error.response.status
+        );
+      }
+
+      throw new ApiError(
+        `TNM API is unreachable: ${error.message}`,
+        0
+      );
     }
-    throw new ApiError(
-      `TNM API error (${response.status}): ${detail}`,
-      response.status
-    );
-  }
 
-  return response.json() as Promise<T>;
+    throw new ApiError("Network request failed.", 0);
+  }
 }
 
 export async function getBackendHealth(): Promise<BackendHealth> {

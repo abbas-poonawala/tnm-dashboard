@@ -1,9 +1,12 @@
 
 import { useLocation } from "react-router-dom";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, LogOut } from "lucide-react";
+
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
+import { useAuth } from "../context/AuthContext";
 import { getBackendHealth } from "../services/api";
 import { useApiResource } from "../hooks/useApiResource";
+
 import "./Topbar.css";
 
 const pageNames: Record<string, string> = {
@@ -16,18 +19,25 @@ const pageNames: Record<string, string> = {
   "/suppliers": "Suppliers",
   "/customers": "Customers",
   "/profitability": "Profitability",
+  "/basket": "Basket & Cross-sell",
+  "/trends": "Trends",
 };
 
 export default function Topbar() {
   const location = useLocation();
   const title = pageNames[location.pathname] ?? "TNM Dashboard";
+
   const { preset, setPreset } = useAnalyticsDateRange();
+  const { logout } = useAuth();
+
   const health = useApiResource("backend-health", getBackendHealth);
+
   const connectionLabel = health.loading
     ? "Checking API..."
     : health.error
       ? "API unavailable"
       : "API connected";
+
   const connectionState = health.loading
     ? "is-pending"
     : health.error
@@ -53,7 +63,11 @@ export default function Topbar() {
         </div>
 
         <label className="topbar-date">
-          <CalendarDays className="date-icon" size={15} aria-hidden="true" />
+          <CalendarDays
+            className="date-icon"
+            size={15}
+            aria-hidden="true"
+          />
           <select
             value={preset}
             onChange={(event) =>
@@ -67,6 +81,17 @@ export default function Topbar() {
             <option value="all">All time</option>
           </select>
         </label>
+
+        <button
+          className="topbar-logout"
+          type="button"
+          onClick={logout}
+          title="Sign out"
+          aria-label="Sign out"
+        >
+          <LogOut size={15} />
+          <span>Sign out</span>
+        </button>
       </div>
     </header>
   );

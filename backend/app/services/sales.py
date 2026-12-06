@@ -1044,14 +1044,43 @@ def build_sales_transactions(
     return transactions
 
 
+def build_customer_transactions(
+    workspace: dict[str, Any],
+    transactions: list[dict[str, Any]],
+) -> dict[str, list[dict[str, Any]]]:
+    customer_rows_by_id: dict[str, int] = Counter(
+        _normalise(_value(customer, "Customer ID"))
+        for customer in workspace["records"]["Customers"]
+        if _normalise(_value(customer, "Customer ID"))
+    )
+    return {
+        key: [
+            transaction
+            for transaction in transactions
+            if _normalise(transaction["customer_id"]) == key
+        ]
+        for key, count in customer_rows_by_id.items()
+        if count == 1
+    }
+
+
+def _snapshot_transactions(snapshot: Any) -> list[dict[str, Any]]:
+    transactions = snapshot.derived_sales.get("transactions")
+    if transactions is None:
+        return build_sales_transactions(snapshot.sales)
+    return transactions
+
+
 def get_sales_transactions(
     limit: int = 100,
     offset: int = 0,
     search: str | None = None,
     payment_mode: str | None = None,
 ) -> dict[str, Any]:
-    workspace = get_sales_workspace()
-    transactions = build_sales_transactions(workspace)
+    from app.data.cache import get_data_cache
+
+    snapshot = get_data_cache().get()
+    transactions = _snapshot_transactions(snapshot)
 
     overall_total = len(transactions)
     payment_modes: set[str] = set()
@@ -1094,7 +1123,10 @@ def get_sales_transactions(
 def get_sales_transaction(
     bill_no: str,
 ) -> dict[str, Any] | None:
-    workspace = get_sales_workspace()
+    from app.data.cache import get_data_cache
+
+    snapshot = get_data_cache().get()
+    workspace = snapshot.sales
     target = _normalise(bill_no)
 
     matches = [
@@ -1106,7 +1138,7 @@ def get_sales_transaction(
     if not matches:
         return None
 
-    transactions = build_sales_transactions(workspace)
+    transactions = _snapshot_transactions(snapshot)
 
     return {
         "status": "completed",
