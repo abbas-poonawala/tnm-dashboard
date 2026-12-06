@@ -1,6 +1,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
+import type { FormEvent } from "react";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import MetricCard from "../components/MetricCard";
@@ -155,6 +156,12 @@ export default function Customers() {
     },
   ];
 
+  function applySearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setOffset(0);
+    setSearch(searchDraft.trim());
+  }
+
   return (
     <div className="overview-page">
       <div className="page-intro">
@@ -219,7 +226,10 @@ export default function Customers() {
             />
           </div>
 
-          <div className="analytics-query-controls">
+          <form
+            className="analytics-query-controls"
+            onSubmit={applySearch}
+          >
             <Autocomplete.Root
               items={customers}
               value={searchDraft}
@@ -293,7 +303,7 @@ export default function Customers() {
                 Clear
               </Button>
             )}
-          </div>
+          </form>
 
           <DataTable
             columns={customerColumns}
