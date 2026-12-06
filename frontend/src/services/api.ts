@@ -493,6 +493,48 @@ export interface AnalyticsDataQuality {
   invalid_quantity_rows: number;
 }
 
+export type TrendGrain = "daily" | "weekly" | "monthly";
+
+export interface TrendMetricChange {
+  change: string | null;
+  percent: string | null;
+}
+
+export interface TrendsResponse {
+  status: string;
+  grain: TrendGrain;
+  date_range: { start_date: string | null; end_date: string | null };
+  latest_complete_period: string | null;
+  series: Array<{
+    period_start: string;
+    bill_count: number;
+    collected_revenue: string;
+    matched_product_revenue: string;
+    recorded_item_profit: string;
+    items_per_bill: string;
+    average_bill_value: string;
+  }>;
+  period_change: Record<
+    | "bill_count"
+    | "collected_revenue"
+    | "matched_product_revenue"
+    | "recorded_item_profit"
+    | "items_per_bill"
+    | "average_bill_value",
+    TrendMetricChange
+  >;
+  payment_mix: Array<{
+    payment_mode: string;
+    bill_count: number;
+    collected_revenue: string;
+  }>;
+  weekday_hour_heatmap: Array<{
+    weekday: string;
+    hours: number[];
+  }>;
+  data_quality: AnalyticsDataQuality;
+}
+
 export interface OverviewAnalytics {
   status: string;
   date_range: { start_date: string | null; end_date: string | null };
@@ -768,6 +810,14 @@ export async function getOverviewAnalytics(
 ): Promise<OverviewAnalytics> {
   return request<OverviewAnalytics>(
     `/api/analytics/overview${queryString(range)}`
+  );
+}
+
+export async function getTrends(
+  params: DateRangeQuery & { grain?: TrendGrain } = {}
+): Promise<TrendsResponse> {
+  return request<TrendsResponse>(
+    `/api/analytics/trends${queryString(params)}`
   );
 }
 
