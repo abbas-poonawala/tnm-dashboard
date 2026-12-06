@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 import re
 from typing import Any
@@ -85,3 +85,33 @@ def rows_to_records(
 
     return headers, records
 
+
+def parse_sheet_datetime(value: Any) -> datetime | None:
+    """Parse Sheets-formatted timestamps such as '6/12/2026 2:19:04 am'.
+
+    Dates are always day first (dd/mm/yyyy), matching parse_indian_date.
+    """
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, date):
+        return datetime.combine(value, time.min)
+    if is_blank(value):
+        return None
+
+    # Sheets may format am/pm with a narrow no-break space.
+    raw = re.sub(r"[\u202f\u00a0\s]+", " ", str(value)).strip()
+    for fmt in (
+        "%d/%m/%Y %I:%M:%S %p",
+        "%d/%m/%Y %I:%M %p",
+        "%d/%m/%Y %H:%M:%S",
+        "%d/%m/%Y %H:%M",
+        "%d/%m/%Y",
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%d",
+    ):
+        try:
+            return datetime.strptime(raw, fmt)
+        except ValueError:
+            continue
+    return None

@@ -3,6 +3,7 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException, Query
 
+from app.services.market_basket import get_incoming_stock, get_product_affinity
 from app.services.analytics import (
     get_category_analytics,
     get_overview_analytics,
@@ -130,3 +131,39 @@ def restocking(
             status_code=503,
             detail="Could not load restocking data.",
         ) from exc
+
+
+@router.get("/product-affinity")
+def product_affinity(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    mode: str = Query(default="product_shade"),
+    min_support: float = Query(default=0.01, ge=0, le=1),
+    min_confidence: float = Query(default=0.1, ge=0, le=1),
+    min_lift: float = Query(default=1.0, ge=0),
+    max_items: int = Query(default=4, ge=2, le=5),
+    min_bills: int = Query(default=3, ge=2, le=1000),
+):
+    try:
+        return get_product_affinity(
+            start_date, end_date, mode, min_support, min_confidence, min_lift, max_items, min_bills
+        )
+    except ValueError as exc:
+        raise _invalid_date_range(exc) from exc
+    except Exception as exc:
+        logger.exception("Product affinity analytics failed")
+        raise HTTPException(status_code=503, detail="Could not load product affinity analytics.") from exc
+
+
+@router.get("/incoming-stock")
+def incoming_stock(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+):
+    try:
+        return get_incoming_stock(start_date, end_date)
+    except ValueError as exc:
+        raise _invalid_date_range(exc) from exc
+    except Exception as exc:
+        logger.exception("Incoming stock analytics failed")
+        raise HTTPException(status_code=503, detail="Could not load incoming stock.") from exc

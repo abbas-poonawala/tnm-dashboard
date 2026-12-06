@@ -10,6 +10,7 @@ import Profitability from "./pages/Profitability";
 import Restocking from "./pages/Restocking";
 import Suppliers from "./pages/Suppliers";
 import Transactions from "./pages/Transactions";
+import Basket from "./pages/Basket";
 import "./App.css";
 
 function App() {
@@ -21,6 +22,7 @@ function App() {
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/categories" element={<Categories />} />
           <Route path="/products" element={<Products />} />
+          <Route path="/basket" element={<Basket />} />
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/restocking" element={<Restocking />} />
           <Route path="/suppliers" element={<Suppliers />} />

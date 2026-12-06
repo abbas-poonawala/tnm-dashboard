@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -14,4 +14,5 @@ class DataSnapshot:
     loaded_at: datetime
     request_count: int
     request_counts: dict[str, int]
+    incoming_log: list[dict[str, Any]] = field(default_factory=list)
 

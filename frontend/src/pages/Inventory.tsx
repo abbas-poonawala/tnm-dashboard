@@ -1,5 +1,8 @@
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
+import { useApiResource } from "../hooks/useApiResource";
+import { getIncomingStock, type IncomingStockResponse } from "../services/api";
 import { RefreshCw } from "lucide-react";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterToolbar from "../components/FilterToolbar";
@@ -15,8 +18,19 @@ function formatNumber(value: number | null): string {
   return value === null ? "—" : value.toLocaleString("en-IN");
 }
 
+function formatMoney(value: number | string | null): string {
+  if (value === null) return "—";
+  const amount = Number(value);
+  return Number.isFinite(amount)
+    ? `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
+    : "—";
+}
+
 export default function Inventory() {
   const { products, loading, error, refresh } = useCatalogue();
+  const { range, key: rangeKey } = useAnalyticsDateRange();
+  const fetchIncoming = useCallback(() => getIncomingStock(range), [range]);
+  const incoming = useApiResource(`incoming-stock:${rangeKey}`, fetchIncoming);
 
   const [search, setSearch] = useState("");
   const [selectedItem, setSelectedItem] = useState("all");
@@ -52,10 +66,19 @@ export default function Inventory() {
     });
   }, [products, search, selectedItem, stockFilter]);
 
-  const totalHookStock = products.reduce(
-    (total, product) => total + (product.hook_stock ?? 0),
-    0
-  );
+  const totalHookStock = products.reduce((total, product) => total + (product.hook_stock ?? 0), 0);
+  const totalStockUnits = products.reduce((total, product) => total + (product.total_stock_units ?? 0), 0);
+  const stockValueAtCost = products.reduce((total, product) => total + Number(product.stock_value_at_cost ?? 0), 0);
+  const unvaluedStockRecords = products.filter((product) => product.stock_value_at_cost == null).length;
+  const unknownStockRecords = products.filter((product) => product.total_stock_units == null).length;
+  const incomingColumns: TableColumn<IncomingStockResponse["records"][number]>[] = [
+    { key: "date", label: "Received at" },
+    { key: "item", label: "Item" },
+    { key: "shade", label: "Shade / Variant" },
+    { key: "quantity", label: "Qty received (units)", align: "right" },
+    { key: "stock_before", label: "Stock before", align: "right", render: (value) => String(value ?? "—") },
+    { key: "stock_after", label: "Stock after", align: "right", render: (value) => String(value ?? "—") },
+  ];
 
   const zeroStockCount = products.filter(
     (product) => product.hook_stock === 0
@@ -77,6 +100,24 @@ export default function Inventory() {
     {
       key: "barcode",
       label: "Barcode",
+    },
+    {
+      key: "total_stock_units",
+      label: "Total units",
+      align: "right",
+      render: (_value, row) => formatNumber(row.total_stock_units ?? null),
+    },
+    {
+      key: "cost_price",
+      label: "Cost price",
+      align: "right",
+      render: (_value, row) => formatMoney(row.cost_price ?? null),
+    },
+    {
+      key: "stock_value_at_cost",
+      label: "Stock value at cost",
+      align: "right",
+      render: (_value, row) => formatMoney(row.stock_value_at_cost ?? null),
     },
     {
       key: "hook_stock",
@@ -150,6 +191,10 @@ export default function Inventory() {
           detail="Combined available Hook stock"
         />
 
+        <MetricCard label="Known total stock units" value={loading ? "—" : formatNumber(totalStockUnits)} detail={`${unknownStockRecords} records excluded because packet stock exists but the item has no packet size`} />
+        <MetricCard label="Known stock value at cost" value={loading ? "—" : formatMoney(stockValueAtCost)} detail={`${unvaluedStockRecords} records excluded because the cost price is missing or duplicated, or the stock is unknown`} />
+        <MetricCard label="Incoming units" value={incoming.loading ? "—" : formatNumber(incoming.data?.summary.received_units ?? 0)} detail="Received stock in the selected date range" />
+
         <MetricCard
           label="Zero Hook stock"
           value={loading ? "—" : formatNumber(zeroStockCount)}
@@ -162,6 +207,13 @@ export default function Inventory() {
           detail="Products with an Alerts value"
         />
       </div>
+
+      <section className="overview-table-section">
+        <SectionHeader title="Incoming stock" description="Receipts recorded in Incoming Log; this view does not track outgoing stock." />
+        {incoming.error && <div className="data-error" role="alert">{incoming.error}</div>}
+        {incoming.data && !incoming.data.available && <p className="data-message">{incoming.data.note}</p>}
+        {incoming.data?.available && <DataTable columns={incomingColumns} data={incoming.data.records} rowKey={(row) => `${row.source_row}-${row.item}-${row.shade}`} emptyMessage="No incoming stock in this date range." />}
+      </section>
 
       <section className="overview-table-section">
         <SectionHeader

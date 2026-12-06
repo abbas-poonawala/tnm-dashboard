@@ -26,6 +26,9 @@ export interface Product {
   uppack: number | null;
   hook_bhiwandi: number | null;
   original_shade_number: string | null;
+  cost_price?: string | null;
+  total_stock_units?: number | null;
+  stock_value_at_cost?: string | null;
 }
 
 export interface ProductsResponse {
@@ -683,4 +686,55 @@ export async function getRestockingData(
   return request<RestockingData>(
     `/api/analytics/restocking${queryString(params)}`
   );
+}
+
+export interface ProductAffinityResponse {
+  status: string;
+  date_range: { start_date: string | null; end_date: string | null };
+  mode: string;
+  summary: {
+    bill_count: number;
+    combination_count: number;
+    rule_count: number;
+    excluded_duplicate_bill_numbers: number;
+    minimum_bills?: number;
+    skipped_large_bills?: number;
+    truncated?: boolean;
+  };
+  combinations: Array<{ items: string[]; count: number; support: number }>;
+  rules: Array<{
+    from: string[];
+    to: string[];
+    count: number;
+    support: number;
+    confidence: number;
+    lift: number;
+  }>;
+}
+
+export async function getProductAffinity(params: DateRangeQuery & {
+  mode?: string;
+  min_support?: number;
+  min_confidence?: number;
+  min_lift?: number;
+  max_items?: number;
+  min_bills?: number;
+} = {}): Promise<ProductAffinityResponse> {
+  return request<ProductAffinityResponse>(
+    `/api/analytics/product-affinity${queryString(params)}`
+  );
+}
+
+
+export interface IncomingStockResponse {
+  status: string;
+  available: boolean;
+  total: number;
+  summary: { received_units: number; unparseable_dates?: number };
+  note: string | null;
+  records: Array<{ date: string; item: string; shade: string; quantity: string | null; stock_before: unknown; stock_after: unknown; source_row: number }>;
+}
+
+export async function getIncomingStock(range: DateRangeQuery = {}): Promise<IncomingStockResponse> {
+  return request<IncomingStockResponse>(`/api/analytics/incoming-stock${queryString(range)}`);
 }

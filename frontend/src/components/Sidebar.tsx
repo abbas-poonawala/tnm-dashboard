@@ -2,6 +2,7 @@
 import { NavLink } from "react-router-dom";
 import {
   BarChart3,
+  ShoppingBasket,
   Boxes,
   LayoutDashboard,
   Package,
@@ -21,6 +22,7 @@ const sections = [
       { name: "Transactions", path: "/transactions", icon: Receipt },
       { name: "Categories", path: "/categories", icon: Tags },
       { name: "Products", path: "/products", icon: Package },
+      { name: "Basket & Cross-sell", path: "/basket", icon: ShoppingBasket },
     ],
   },
   {

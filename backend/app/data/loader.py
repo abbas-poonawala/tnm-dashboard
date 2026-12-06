@@ -11,9 +11,11 @@ from app.services.catalog import (
     normalise as normalise_catalog_name,
     parse_registry_rows,
 )
-from app.data.parser import normalise_header
+from app.data.parser import normalise_header, rows_to_records
 from app.services.sales import SHEET_RANGES, build_sales_workspace
 from app.services.suppliers import build_supplier_dataset
+
+INCOMING_LOG_COLUMNS = "A1:I"
 
 INVENTORY_HEADER_GROUPS = (
     ("Shade / Variant", "Shade", "Shade No"),
@@ -202,7 +204,6 @@ def _load_dewdrop_original_numbers(
 def load_dataset() -> DataSnapshot:
     reader = _SheetsReader()
     hooks_sheet_names = reader.sheet_names("hooks")
-
     registry_rows = reader.batch_get(
         "hooks",
         [_quoted_range("Registry", "A1:E")],
@@ -235,8 +236,28 @@ def load_dataset() -> DataSnapshot:
         for name in tabs_to_read
     ]
     sales_ranges = list(SHEET_RANGES.values())
-    combined_ranges = sales_ranges + inventory_header_ranges
+    # The Incoming Log rides in the same request as the other Hooks reads, and
+    # only its nine known columns (Timestamp to Restock Marked) are fetched.
+    incoming_tab = next(
+        (
+            name for name in hooks_sheet_names
+            if normalise_catalog_name(name) == "incominglog"
+        ),
+        None,
+    )
+    incoming_ranges = (
+        [_quoted_range(incoming_tab, INCOMING_LOG_COLUMNS)]
+        if incoming_tab
+        else []
+    )
+    combined_ranges = sales_ranges + inventory_header_ranges + incoming_ranges
     combined_values = reader.batch_get("hooks", combined_ranges)
+    inventory_header_values = combined_values[
+        len(sales_ranges):len(sales_ranges) + len(inventory_header_ranges)
+    ]
+    incoming_log: list[dict[str, Any]] = []
+    if incoming_tab:
+        _, incoming_log = rows_to_records(combined_values[-1])
     sales_values = combined_values[:len(sales_ranges)]
     sales_sheets = dict(zip(SHEET_RANGES, sales_values))
     sales = build_sales_workspace(sales_sheets)
@@ -245,7 +266,7 @@ def load_dataset() -> DataSnapshot:
         name: values[0] if values else []
         for name, values in zip(
             tabs_to_read,
-            combined_values[len(sales_ranges):],
+            inventory_header_values,
         )
     }
     inventory_data_ranges = []
@@ -330,6 +351,7 @@ def load_dataset() -> DataSnapshot:
         sales=sales,
         suppliers=suppliers,
         registry=legacy_registry_records(registry),
+        incoming_log=incoming_log,
         loaded_at=datetime.now(timezone.utc),
         request_count=sum(request_counts.values()),
         request_counts=request_counts,

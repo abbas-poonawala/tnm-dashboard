@@ -8,4 +8,3 @@ backend/credentials
 __pycache__/
 *.pyc
 .pytest_cache/
-backend/.env.example

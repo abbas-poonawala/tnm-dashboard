@@ -213,3 +213,36 @@ class LoaderTests(TestCase):
 
         self.assertEqual(snapshot.request_count, 5)
         self.assertFalse(any(call[1] == "godown" for call in service.calls))
+
+
+class _IncomingLogService(_FakeSheetsService):
+    def get(self, *, spreadsheetId, fields):
+        response = super().get(spreadsheetId=spreadsheetId, fields=fields)
+        if spreadsheetId == "hooks-id":
+            response._result["sheets"].append({"properties": {"title": "Incoming Log"}})
+        return response
+
+    @staticmethod
+    def _hooks_range(range_name):
+        if range_name.startswith("'Incoming Log'!"):
+            return [
+                ["Timestamp", "Request ID", "Item", "Shade", "Barcode", "Qty", "Old Stock", "New Stock", "Restock Marked"],
+                ["6/12/2026 2:19:04 am", "c8ab", "Dewdrop", "1", "DDP-0001", "1", "4", "5", "No"],
+            ]
+        return _FakeSheetsService._hooks_range(range_name)
+
+
+class IncomingLogLoaderTests(TestCase):
+    def test_incoming_log_is_read_in_the_existing_batch_with_nine_columns(self):
+        service = _IncomingLogService()
+        with (
+            patch("app.data.loader.get_sheets_service", return_value=service),
+            patch("app.data.loader.get_workbook_id", side_effect=lambda name: f"{name}-id"),
+        ):
+            snapshot = load_dataset()
+
+        hooks_batches = [c for c in service.calls if c[0] == "batch_get" and c[1] == "hooks"]
+        self.assertEqual(len(hooks_batches), 3)  # no extra request for the log
+        self.assertIn("'Incoming Log'!A1:I", hooks_batches[1][2])
+        self.assertEqual(len(snapshot.incoming_log), 1)
+        self.assertEqual(snapshot.incoming_log[0]["oldstock"], "4")

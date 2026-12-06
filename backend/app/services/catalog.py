@@ -1,6 +1,10 @@
 import re
 from typing import Any
 
+from decimal import Decimal
+
+from app.data.parser import normalise_item, normalise_shade, parse_decimal
+
 OPERATIONAL_HOOKS_TABS = {
     "bill", "dashboard", "customers", "alternate shades", "profit",
     "misc sales", "bills", "billitems", "bill check", "skipped bills",
@@ -438,6 +442,63 @@ def build_catalog_from_sheets(
         "data_quality_warnings": dewdrop_warnings,
         "products": products,
     }
+
+
+
+def enrich_catalog_valuation(
+    catalog: dict[str, Any],
+    profit_rows: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Attach unambiguous current unit costs and packet-aware stock valuation."""
+    costs: dict[tuple[str, str], Any] = {}
+    ambiguous: set[tuple[str, str]] = set()
+    for row in profit_rows:
+        key = (
+            normalise_item(row.get("item")),
+            normalise_shade(row.get("shadevariant")),
+        )
+        if key in costs:
+            ambiguous.add(key)
+        else:
+            costs[key] = parse_decimal(row.get("costprice"))
+
+    products = []
+    for source in catalog.get("products", []):
+        product = dict(source)  # never modify the cached catalogue
+        key = (
+            normalise_item(product.get("item")),
+            normalise_shade(product.get("shade")),
+        )
+        cost = None if key in ambiguous else costs.get(key)
+        product["cost_price"] = str(cost) if cost is not None else None
+
+        # A blank stock cell means zero stock in that location.
+        hook, upind, uppack, bhiwandi = (
+            0 if value is None else value
+            for value in (
+                product.get("hook_stock"),
+                product.get("upind"),
+                product.get("uppack"),
+                product.get("hook_bhiwandi"),
+            )
+        )
+        packet_size = product.get("packet_size")
+        if packet_size is None and (uppack or bhiwandi):
+            # Packet stock exists but its size is unknown: do not guess.
+            total_units = None
+        else:
+            total_units = hook + upind + (packet_size or 0) * (uppack + bhiwandi)
+
+        product["total_stock_units"] = total_units
+        product["stock_value_at_cost"] = (
+            str(
+                (Decimal(str(total_units)) * cost).quantize(Decimal("0.01"))
+            )
+            if total_units is not None and cost is not None
+            else None
+        )
+        products.append(product)
+    return {**catalog, "products": products}
 
 
 def build_catalog() -> dict:

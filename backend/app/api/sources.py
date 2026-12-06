@@ -7,7 +7,7 @@ from app.integrations.google_sheets import (
     get_workbook_headers,
     get_workbook_metadata,
 )
-from app.services.catalog import build_catalog
+from app.services.catalog import build_catalog, enrich_catalog_valuation
 from app.services.catalog_audit import audit_catalog
 
 router = APIRouter(prefix="/api/sources", tags=["Sources"])
@@ -132,7 +132,11 @@ def read_registry():
 @router.get("/products")
 def get_products():
     try:
-        return build_catalog()
+        snapshot = get_data_cache().get()
+        return enrich_catalog_valuation(
+            snapshot.catalog,
+            snapshot.sales["records"]["Profit"],
+        )
     except Exception as exc:
         logging.exception("Product catalogue read failed")
         raise HTTPException(

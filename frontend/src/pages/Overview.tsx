@@ -172,28 +172,28 @@ export default function Overview() {
       label: "Hook stock",
       align: "right",
       render: (value) =>
-        value === null ? "—" : value.toLocaleString("en-IN"),
+        value == null ? "—" : value.toLocaleString("en-IN"),
     },
     {
       key: "upind",
       label: "UpIND",
       align: "right",
       render: (value) =>
-        value === null ? "—" : value.toLocaleString("en-IN"),
+        value == null ? "—" : value.toLocaleString("en-IN"),
     },
     {
       key: "uppack",
       label: "UpPACK",
       align: "right",
       render: (value) =>
-        value === null ? "—" : value.toLocaleString("en-IN"),
+        value == null ? "—" : value.toLocaleString("en-IN"),
     },
     {
       key: "hook_bhiwandi",
       label: "Bhiwandi",
       align: "right",
       render: (value) =>
-        value === null ? "—" : value.toLocaleString("en-IN"),
+        value == null ? "—" : value.toLocaleString("en-IN"),
     },
   ];
 
