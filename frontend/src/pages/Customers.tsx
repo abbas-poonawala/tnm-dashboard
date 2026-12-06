@@ -1,5 +1,5 @@
-import type { FormEvent } from "react";
-import { useCallback, useState } from "react";
+import { Autocomplete } from "@base-ui/react/autocomplete";
+import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
@@ -17,6 +17,7 @@ import {
 } from "../services/api";
 
 const PAGE_SIZE = 100;
+const SEARCH_DEBOUNCE_MS = 275;
 
 export default function Customers() {
   const [searchDraft, setSearchDraft] = useState("");
@@ -25,6 +26,14 @@ export default function Customers() {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(
     null
   );
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setOffset(0);
+      setSearch(searchDraft.trim());
+    }, SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timeout);
+  }, [searchDraft]);
 
   const fetchCustomers = useCallback(
     () => getCustomers(search || undefined, PAGE_SIZE, offset),
@@ -45,8 +54,11 @@ export default function Customers() {
   );
 
   const result = customersResource.data;
-  const customers = result?.customers ?? [];
-  const total = result?.total ?? 0;
+  const searchPending = searchDraft.trim() !== search;
+  const loadingResults = searchPending || customersResource.loading;
+  const customers =
+    loadingResults ? [] : result?.customers ?? [];
+  const total = loadingResults ? 0 : result?.total ?? 0;
   const customer = detailResource.data?.customer;
 
   const warnings = result
@@ -143,12 +155,6 @@ export default function Customers() {
     },
   ];
 
-  function applySearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSearch(searchDraft.trim());
-    setOffset(0);
-  }
-
   return (
     <div className="overview-page">
       <div className="page-intro">
@@ -176,8 +182,10 @@ export default function Customers() {
         description="Profile fields are shown only on this dedicated page; customer details remain excluded from generic audit output."
       />
 
-      {customersResource.loading && (
-        <p className="data-message" role="status">Loading customers...</p>
+      {loadingResults && (
+        <p className="data-message" role="status">
+          Searching customers...
+        </p>
       )}
       {customersResource.error && (
         <div className="data-error" role="alert">
@@ -190,12 +198,12 @@ export default function Customers() {
           <DataQualityNotice warnings={warnings} />
           <div className="metrics-grid">
             <MetricCard
-              label="Customer records"
-              value={formatCount(result.summary.customer_count)}
-              detail="From the cached Customers worksheet"
+              label="Unique customers with valid IDs"
+              value={formatCount(result.summary.unique_customer_count)}
+              detail="Duplicate and blank IDs excluded"
             />
             <MetricCard
-              label="Matching search"
+              label="Matching records"
               value={formatCount(total)}
               detail="Name, ID or phone number"
             />
@@ -211,43 +219,92 @@ export default function Customers() {
             />
           </div>
 
-          <form className="analytics-query-controls" onSubmit={applySearch}>
-            <label>
-              <span>Search customers</span>
-              <input
-                type="search"
-                value={searchDraft}
-                onChange={(event) => setSearchDraft(event.target.value)}
-                placeholder="Name, customer ID or phone number"
-              />
-            </label>
-            <Button type="submit" variant="outline" size="sm">
-              Search
-            </Button>
-            {search && (
+          <div className="analytics-query-controls">
+            <Autocomplete.Root
+              items={customers}
+              value={searchDraft}
+              onValueChange={setSearchDraft}
+              itemToStringValue={(item) =>
+                item.customer_name || item.customer_id || ""
+              }
+              filter={null}
+            >
+              <label>
+                <span>Search customers</span>
+                <Autocomplete.Input
+                  type="search"
+                  placeholder="Name, customer ID or phone number"
+                />
+              </label>
+              <Autocomplete.Portal>
+                <Autocomplete.Positioner
+                  className="z-50 outline-none"
+                  sideOffset={4}
+                  align="start"
+                >
+                  <Autocomplete.Popup className="w-[var(--anchor-width)] max-w-[var(--available-width)] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] shadow-lg">
+                    <Autocomplete.Status>
+                      {loadingResults && (
+                        <div className="px-3 py-2 text-xs text-[var(--muted-foreground)]">
+                          Searching customers...
+                        </div>
+                      )}
+                    </Autocomplete.Status>
+                    <Autocomplete.Empty>
+                      {!loadingResults && search && (
+                        <div className="px-3 py-2 text-xs text-[var(--muted-foreground)]">
+                          No customer matches this search.
+                        </div>
+                      )}
+                    </Autocomplete.Empty>
+                    <Autocomplete.List className="max-h-64 overflow-y-auto p-1">
+                      {(suggestion: Customer) => (
+                        <Autocomplete.Item
+                          key={`${suggestion.sheet_row}-${suggestion.customer_id ?? "missing"}`}
+                          value={suggestion}
+                          className="flex cursor-default flex-col gap-1 rounded-md px-3 py-2 text-xs outline-none data-[highlighted]:bg-[var(--muted)]"
+                        >
+                          <span>
+                            {suggestion.customer_name || "Unnamed customer"}
+                          </span>
+                          <span className="text-[var(--muted-foreground)]">
+                            {suggestion.customer_id || "No Customer ID"}
+                            {(suggestion.phone1 || suggestion.phone2) &&
+                              ` · ${[suggestion.phone1, suggestion.phone2]
+                                .filter(Boolean)
+                                .join(" / ")}`}
+                            {suggestion.duplicate_customer_id &&
+                              " · Duplicate ID"}
+                          </span>
+                        </Autocomplete.Item>
+                      )}
+                    </Autocomplete.List>
+                  </Autocomplete.Popup>
+                </Autocomplete.Positioner>
+              </Autocomplete.Portal>
+            </Autocomplete.Root>
+            {searchDraft && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => {
-                  setSearchDraft("");
-                  setSearch("");
-                  setOffset(0);
-                }}
+                onClick={() => setSearchDraft("")}
               >
                 Clear
               </Button>
             )}
-          </form>
+          </div>
 
           <DataTable
             columns={customerColumns}
             data={customers}
             rowKey={(row) => `${row.sheet_row}-${row.customer_id ?? "missing"}`}
             emptyMessage={
-              search
-                ? "No customer matches this search."
-                : "No customer records are available."
+              loadingResults
+                ? "Searching customers..."
+                : search
+                  ? "No customer matches this search."
+                  : "No customer records are available."
             }
           />
           {total > PAGE_SIZE && (
@@ -271,7 +328,9 @@ export default function Customers() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={offset + PAGE_SIZE >= total || customersResource.loading}
+                  disabled={
+                    offset + PAGE_SIZE >= total || customersResource.loading
+                  }
                   onClick={() => setOffset(offset + PAGE_SIZE)}
                 >
                   Next

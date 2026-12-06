@@ -1,111 +1,233 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import DataTable, { type TableColumn } from "../components/DataTable";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
-import DataTable, { type TableColumn } from "../components/DataTable";
 import { Button } from "../components/ui/button";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useApiResource } from "../hooks/useApiResource";
-import { getProductAffinity, type ProductAffinityResponse } from "../services/api";
 import { formatCount } from "../lib/format";
+import {
+  getProductAffinity,
+  type BasketCombinationType,
+  type ProductAffinityCombination,
+  type ProductAffinityRecommendation,
+} from "../services/api";
 
-function percent(value: number) {
-  return `${(value * 100).toFixed(1)}%`;
-}
+const combinationColumns: TableColumn<ProductAffinityCombination>[] = [
+  {
+    key: "items",
+    label: "Articles",
+    sortable: false,
+    render: (_value, row) => (
+      <div className="flex flex-col gap-1">
+        {row.item_details.map((detail) => (
+          <div key={detail.item} className="flex flex-col">
+            <strong>{detail.item}</strong>
+            {detail.shades.length > 0 && (
+              <span className="text-[0.7rem] text-[var(--color-muted)]">
+                Shades in date range: {detail.shades.join(", ")}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+    ),
+  },
+  {
+    key: "count",
+    label: "Bills together",
+    align: "right",
+    render: (value) => formatCount(value as number),
+  },
+];
+
+const recommendationColumns: TableColumn<ProductAffinityRecommendation>[] = [
+  { key: "product", label: "When customers buy" },
+  { key: "suggested_product", label: "They also often buy" },
+  {
+    key: "count",
+    label: "Bills together",
+    align: "right",
+    render: (value) => formatCount(value as number),
+  },
+];
 
 export default function Basket() {
   const { range, key: rangeKey } = useAnalyticsDateRange();
-  const [mode, setMode] = useState("product_shade");
-  const [maxItems, setMaxItems] = useState(4);
-  const [minSupport, setMinSupport] = useState(0.01);
-  const [minConfidence, setMinConfidence] = useState(0.1);
-  const [minLift, setMinLift] = useState(1);
-  const [minBills, setMinBills] = useState(3);
-  const [applied, setApplied] = useState({ mode, maxItems, minSupport, minConfidence, minLift, minBills });
+  const [search, setSearch] = useState("");
+  const [combinationType, setCombinationType] =
+    useState<BasketCombinationType>("popular_pairs");
+  const [minBillsInput, setMinBillsInput] = useState("3");
+  const minBills = Math.min(
+    1000,
+    Math.max(2, Math.round(Number(minBillsInput)) || 2)
+  );
+
   const fetchAffinity = useCallback(
-    () => getProductAffinity({
-      ...range,
-      mode: applied.mode,
-      max_items: applied.maxItems,
-      min_support: applied.minSupport,
-      min_confidence: applied.minConfidence,
-      min_lift: applied.minLift,
-      min_bills: applied.minBills,
-    }),
-    [range, applied]
+    () =>
+      getProductAffinity({
+        ...range,
+        combination_type: combinationType,
+        search,
+        min_bills: minBills,
+      }),
+    [range, combinationType, search, minBills]
   );
   const resource = useApiResource(
-    `product-affinity:${rangeKey}:${JSON.stringify(applied)}`,
+    `product-affinity:${rangeKey}:${combinationType}:${search}:${minBills}`,
     fetchAffinity
   );
-  const data = resource.data as ProductAffinityResponse | null;
-
-  const combinationColumns = useMemo<TableColumn<ProductAffinityResponse["combinations"][number]>[]>(() => [
-    { key: "items", label: "Bought together", render: (value) => (value as string[]).join(" + ") },
-    { key: "count", label: "Bills", align: "right", render: (value) => formatCount(value as number) },
-    { key: "support", label: "Support", align: "right", render: (value) => percent(value as number) },
-  ], []);
-  const ruleColumns = useMemo<TableColumn<ProductAffinityResponse["rules"][number]>[]>(() => [
-    { key: "from", label: "When customer buys", render: (value) => (value as string[]).join(" + ") },
-    { key: "to", label: "Also recommend", render: (value) => (value as string[]).join(" + ") },
-    { key: "count", label: "Bills", align: "right", render: (value) => formatCount(value as number) },
-    { key: "confidence", label: "Confidence", align: "right", render: (value) => percent(value as number) },
-    { key: "lift", label: "Lift", align: "right", render: (value) => (value as number).toFixed(2) },
-  ], []);
+  const data = resource.data;
 
   return (
     <div className="overview-page">
       <div className="page-intro">
         <div>
-          <p className="eyebrow">SALES / MARKET BASKET ANALYSIS</p>
+          <p className="eyebrow">SALES / BASKET & CROSS-SELL</p>
           <h2>Basket & Cross-sell</h2>
-          <p>See which products and shades are purchased together, then use the strongest rules for recommendations.</p>
+          <p>
+            Find articles that appear together in bills and see useful
+            complementary product suggestions.
+          </p>
         </div>
-        <Button variant="outline" size="sm" type="button" onClick={() => void resource.refresh()} disabled={resource.loading}>
-          <RefreshCw size={14} aria-hidden="true" /> {resource.loading ? "Loading..." : "Refresh"}
+        <Button
+          variant="outline"
+          size="sm"
+          type="button"
+          onClick={() => void resource.refresh()}
+          disabled={resource.loading}
+        >
+          <RefreshCw size={14} aria-hidden="true" />
+          {resource.loading ? "Loading..." : "Refresh"}
         </Button>
       </div>
 
       <section className="overview-table-section">
-        <SectionHeader title="Analysis settings" description="Uses unique items per valid bill; repeated quantities do not inflate basket frequency." />
+        <SectionHeader
+          title="Find product combinations"
+          description="Repeated quantities and shades count as one article per bill. The global analytics date range applies."
+        />
         <div className="analytics-filter-toolbar">
-          <label><span>Item identity</span><select value={mode} onChange={(event) => setMode(event.target.value)}>
-            <option value="product">Product</option>
-            <option value="product_shade">Product + shade</option>
-            <option value="shade">Shade only (mixes different products)</option>
-            <option value="category_shade">Category + shade</option>
-          </select></label>
-          <label><span>Max combination size</span><select value={maxItems} onChange={(event) => setMaxItems(Number(event.target.value))}>
-            {[2, 3, 4, 5].map((size) => <option key={size} value={size}>{size} items</option>)}
-          </select></label>
-          <label><span>Min bills together</span><input type="number" min="2" max="1000" step="1" value={minBills} onChange={(event) => setMinBills(Math.max(2, Math.round(Number(event.target.value) || 2)))} /></label>
-          <label><span>Min support</span><input type="number" min="0" max="1" step="0.01" value={minSupport} onChange={(event) => setMinSupport(Number(event.target.value))} /></label>
-          <label><span>Min confidence</span><input type="number" min="0" max="1" step="0.05" value={minConfidence} onChange={(event) => setMinConfidence(Number(event.target.value))} /></label>
-          <label><span>Min lift</span><input type="number" min="0" step="0.1" value={minLift} onChange={(event) => setMinLift(Number(event.target.value))} /></label>
-          <Button type="button" size="sm" onClick={() => setApplied({ mode, maxItems, minSupport, minConfidence, minLift, minBills })}>Apply</Button>
+          <label>
+            <span>Product search</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search article name"
+            />
+          </label>
+          <label>
+            <span>Combination type</span>
+            <select
+              value={combinationType}
+              onChange={(event) => {
+                const nextValue = event.target.value;
+                if (
+                  nextValue === "popular_pairs" ||
+                  nextValue === "groups_of_3" ||
+                  nextValue === "all"
+                ) {
+                  setCombinationType(nextValue);
+                }
+              }}
+            >
+              <option value="popular_pairs">Popular pairs</option>
+              <option value="groups_of_3">Groups of 3</option>
+              <option value="all">All combinations</option>
+            </select>
+          </label>
+          <label>
+            <span>Minimum bills together</span>
+            <input
+              type="number"
+              min="2"
+              max="1000"
+              step="1"
+              value={minBillsInput}
+              onChange={(event) => setMinBillsInput(event.target.value)}
+              onBlur={() => setMinBillsInput(String(minBills))}
+            />
+          </label>
         </div>
       </section>
 
-      {resource.error && <div className="data-error" role="alert">{resource.error}</div>}
-      {resource.loading && !data && <p className="data-message">Analysing bills...</p>}
-      {data?.summary.truncated && <p className="data-message">Too many possible combinations, so larger groups were not searched. Raise the minimum bills to see them.</p>}
-      {data && (data.summary.skipped_large_bills ?? 0) > 0 && <p className="data-message">{formatCount(data.summary.skipped_large_bills)} very large bills were skipped for groups of this size.</p>}
-      {data && <>
-        <div className="metrics-grid">
-          <MetricCard label="Valid bills analysed" value={formatCount(data.summary.bill_count)} detail="Unique bill numbers only" />
-          <MetricCard label="Frequent combinations" value={formatCount(data.summary.combination_count)} detail={`Seen in at least ${formatCount(data.summary.minimum_bills ?? 2)} bills`} />
-          <MetricCard label="Cross-sell rules" value={formatCount(data.summary.rule_count)} detail="Meets confidence and lift" />
-          <MetricCard label="Duplicate bills excluded" value={formatCount(data.summary.excluded_duplicate_bill_numbers)} detail="Excluded to avoid double-counting" />
+      {resource.error && (
+        <div className="data-error" role="alert">
+          {resource.error}
         </div>
-        <section className="overview-table-section">
-          <SectionHeader title="Frequently bought together" description="Combinations of 2 to 5 distinct items in the same bill." />
-          <DataTable columns={combinationColumns} data={data.combinations} rowKey={(row) => row.items.join("|")} emptyMessage="No combinations meet these thresholds. Lower minimum support to explore more." />
-        </section>
-        <section className="overview-table-section">
-          <SectionHeader title="Cross-sell recommendations" description="Rules rank what else tends to appear when the customer buys the selected item or group." />
-          <DataTable columns={ruleColumns} data={data.rules} rowKey={(row) => `${row.from.join("|")}=>${row.to.join("|")}`} emptyMessage="No rules meet these thresholds. Try lowering confidence or lift." />
-        </section>
-      </>}
+      )}
+      {resource.loading && !data && (
+        <p className="data-message" role="status">
+          Analysing bills...
+        </p>
+      )}
+      {data?.summary.truncated && (
+        <p className="data-message" role="status">
+          Larger groups were left out to keep the analysis responsive. Raise
+          the minimum bills or choose a smaller combination type.
+        </p>
+      )}
+      {data && data.summary.skipped_large_bills > 0 && (
+        <p className="data-message" role="status">
+          {formatCount(data.summary.skipped_large_bills)} very large bills were
+          skipped to keep the analysis responsive.
+        </p>
+      )}
+
+      {data && (
+        <>
+          <div className="metrics-grid">
+            <MetricCard
+              label="Bills analysed"
+              value={formatCount(data.summary.bill_count)}
+              detail="Unique bill numbers"
+            />
+            <MetricCard
+              label="Combinations found"
+              value={formatCount(data.summary.combination_count)}
+              detail={`Seen in at least ${formatCount(data.summary.minimum_bills)} bills`}
+            />
+            <MetricCard
+              label="Cross-sell suggestions"
+              value={formatCount(data.summary.recommendation_count)}
+              detail="Ranked by bills containing both articles"
+            />
+            <MetricCard
+              label="Duplicate bill numbers excluded"
+              value={formatCount(data.summary.excluded_duplicate_bill_numbers)}
+              detail="Ambiguous bill numbers are not counted"
+            />
+          </div>
+
+          <section className="overview-table-section">
+            <SectionHeader
+              title="Frequently bought together"
+              description="Article combinations ranked by the number of bills they share."
+            />
+            <DataTable
+              columns={combinationColumns}
+              data={data.combinations}
+              rowKey={(row) => row.items.join("|")}
+              emptyMessage="No combinations match these filters."
+            />
+          </section>
+
+          <section className="overview-table-section">
+            <SectionHeader
+              title="Cross-sell recommendations"
+              description="When customers buy one article, they also often buy the suggested article. Suggestions rank by bills containing both."
+            />
+            <DataTable
+              columns={recommendationColumns}
+              data={data.recommendations}
+              rowKey={(row) => `${row.product}=>${row.suggested_product}`}
+              emptyMessage="No recommendations match these filters."
+            />
+          </section>
+        </>
+      )}
     </div>
   );
 }

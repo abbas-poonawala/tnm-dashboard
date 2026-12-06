@@ -75,6 +75,10 @@ def _customer_dataset() -> tuple[list[dict[str, Any]], dict[str, list[dict[str, 
     ]
     summary = {
         "customer_count": len(customers),
+        "unique_customer_count": sum(
+            len(records) == 1
+            for records in customer_rows_by_id.values()
+        ),
         "duplicate_customer_ids": sum(
             len(records) - 1
             for records in customer_rows_by_id.values()

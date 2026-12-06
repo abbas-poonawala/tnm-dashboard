@@ -32,6 +32,61 @@ so existing reconciliation warnings remain visible even for a narrower date
 range. Unparseable-date, unmatched-catalog, and invalid-numeric counts apply
 to the endpoint's selected population.
 
+## `GET /api/analytics/product-affinity`
+
+Returns article-wise basket combinations and cross-sell recommendations.
+Article identity is the normalized registered item name; shades and quantities
+do not create separate identities or additional bill counts. Each bill number
+must be unique to be included. Duplicate bill numbers are excluded, and the
+existing candidate and per-bill combination limits remain in effect.
+
+Query parameters:
+
+| Query | Type | Meaning |
+| --- | --- | --- |
+| `start_date` | `YYYY-MM-DD`, optional | Inclusive lower bill-date bound |
+| `end_date` | `YYYY-MM-DD`, optional | Inclusive upper bill-date bound |
+| `combination_type` | string | `popular_pairs` (default), `groups_of_3`, or `all` (sizes 2–5) |
+| `search` | string, optional | Case-insensitive substring match against article names in returned results |
+| `min_bills` | integer | Minimum distinct bills containing a combination; defaults to 3, minimum 2, maximum 1000 |
+
+Unknown combination types and invalid date ranges return HTTP 422. Shade
+details list the variants recorded for each article in the selected date
+range; they do not affect article identity or ranking. Combinations and
+recommendations are ranked by distinct bill count, then combination size and article names
+(for combinations), or article names (for recommendations). Each qualifying
+pair produces recommendations in both directions.
+
+```json
+{
+  "status": "completed",
+  "date_range": { "start_date": null, "end_date": null },
+  "combination_type": "popular_pairs",
+  "summary": {
+    "bill_count": 0,
+    "combination_count": 0,
+    "recommendation_count": 0,
+    "excluded_duplicate_bill_numbers": 0,
+    "minimum_bills": 3,
+    "skipped_large_bills": 0,
+    "truncated": false
+  },
+  "combinations": [{
+    "items": ["Article A", "Article B"],
+    "item_details": [
+      { "item": "Article A", "shades": ["Blue"] },
+      { "item": "Article B", "shades": ["Red"] }
+    ],
+    "count": 3
+  }],
+  "recommendations": [{
+    "product": "Article A",
+    "suggested_product": "Article B",
+    "count": 3
+  }]
+}
+```
+
 ## `GET /api/analytics/overview`
 
 Returns the selected period's headline metrics, daily trend, category

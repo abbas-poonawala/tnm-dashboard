@@ -257,6 +257,7 @@ export interface CustomersResponse {
   status: string;
   summary: {
     customer_count: number;
+    unique_customer_count: number;
     duplicate_customer_ids: number;
     rows_missing_customer_id: number;
   };
@@ -688,36 +689,45 @@ export async function getRestockingData(
   );
 }
 
+export type BasketCombinationType = "popular_pairs" | "groups_of_3" | "all";
+
+export interface ProductAffinityItemDetail {
+  item: string;
+  shades: string[];
+}
+
+export interface ProductAffinityCombination {
+  items: string[];
+  item_details: ProductAffinityItemDetail[];
+  count: number;
+}
+
+export interface ProductAffinityRecommendation {
+  product: string;
+  suggested_product: string;
+  count: number;
+}
+
 export interface ProductAffinityResponse {
   status: string;
   date_range: { start_date: string | null; end_date: string | null };
-  mode: string;
+  combination_type: BasketCombinationType;
   summary: {
     bill_count: number;
     combination_count: number;
-    rule_count: number;
+    recommendation_count: number;
     excluded_duplicate_bill_numbers: number;
-    minimum_bills?: number;
-    skipped_large_bills?: number;
-    truncated?: boolean;
+    minimum_bills: number;
+    skipped_large_bills: number;
+    truncated: boolean;
   };
-  combinations: Array<{ items: string[]; count: number; support: number }>;
-  rules: Array<{
-    from: string[];
-    to: string[];
-    count: number;
-    support: number;
-    confidence: number;
-    lift: number;
-  }>;
+  combinations: ProductAffinityCombination[];
+  recommendations: ProductAffinityRecommendation[];
 }
 
 export async function getProductAffinity(params: DateRangeQuery & {
-  mode?: string;
-  min_support?: number;
-  min_confidence?: number;
-  min_lift?: number;
-  max_items?: number;
+  combination_type?: BasketCombinationType;
+  search?: string;
   min_bills?: number;
 } = {}): Promise<ProductAffinityResponse> {
   return request<ProductAffinityResponse>(

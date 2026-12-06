@@ -1,10 +1,12 @@
 .vercel
 .env*
 .env.*
-!.env.example
+.env.example
 !**/.env.example
 node_modules/
 backend/credentials
 __pycache__/
 *.pyc
 .pytest_cache/
+*.otf
+*.ttf

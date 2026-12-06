@@ -3,14 +3,14 @@ from collections import Counter, OrderedDict, defaultdict
 from datetime import date, datetime
 from decimal import Decimal
 from itertools import combinations
-from math import ceil, comb
+from math import comb
 from threading import Lock
 from typing import Any
 
 from app.data.cache import get_data_cache
 from app.data.parser import (
     normalise_item,
-    normalise_shade,
+    normalise_header,
     parse_decimal,
     parse_indian_date,
     parse_sheet_datetime,
@@ -30,16 +30,6 @@ _cache_lock = Lock()
 
 def _clean(value: Any) -> str:
     return " ".join(str(value or "").split())
-
-
-def _label(item: str, shade: str, category: str, mode: str) -> str:
-    if mode == "product":
-        return item
-    if mode == "shade":
-        return shade or "Unspecified shade"
-    if mode == "category_shade":
-        return f"{category} — {shade or 'Unspecified shade'}"
-    return f"{item} — {shade or 'Unspecified shade'}"
 
 
 def _date_range(start_date: date | None, end_date: date | None) -> dict[str, str | None]:
@@ -104,24 +94,22 @@ def _next_candidates(
 def get_product_affinity(
     start_date: date | None = None,
     end_date: date | None = None,
-    mode: str = "product_shade",
-    min_support: float = 0.01,
-    min_confidence: float = 0.1,
-    min_lift: float = 1.0,
-    max_items: int = 4,
+    combination_type: str = "popular_pairs",
+    search: str | None = None,
     min_bills: int = DEFAULT_MIN_BILLS,
 ) -> dict[str, Any]:
     if start_date and end_date and start_date > end_date:
         raise ValueError("start_date must be on or before end_date.")
-    if mode not in {"product", "product_shade", "shade", "category_shade"}:
-        raise ValueError("Unsupported basket mode.")
+    if combination_type not in {"popular_pairs", "groups_of_3", "all"}:
+        raise ValueError("Unsupported combination type.")
     if min_bills < MIN_BILLS_FLOOR:
         raise ValueError(f"min_bills must be at least {MIN_BILLS_FLOOR}.")
+    search = _clean(search).casefold() or None
 
     snapshot = get_data_cache().get()
     cache_key = (
-        id(snapshot), snapshot.loaded_at, start_date, end_date, mode,
-        min_support, min_confidence, min_lift, max_items, min_bills,
+        id(snapshot), snapshot.loaded_at, start_date, end_date,
+        combination_type, search, min_bills,
     )
     with _cache_lock:
         cached = _cache.get(cache_key)
@@ -130,8 +118,7 @@ def get_product_affinity(
             return cached
 
     result = _compute_affinity(
-        snapshot, start_date, end_date, mode,
-        min_support, min_confidence, min_lift, max_items, min_bills,
+        snapshot, start_date, end_date, combination_type, search, min_bills,
     )
     with _cache_lock:
         _cache[cache_key] = result
@@ -144,26 +131,23 @@ def _compute_affinity(
     snapshot: Any,
     start_date: date | None,
     end_date: date | None,
-    mode: str,
-    min_support: float,
-    min_confidence: float,
-    min_lift: float,
-    max_items: int,
+    combination_type: str,
+    search: str | None,
     min_bills: int,
 ) -> dict[str, Any]:
     sales = snapshot.sales
     bills = sales["records"]["Bills"]
-    lines_by_bill: dict[str, list[str]] = defaultdict(list)
+    lines_by_bill: dict[str, set[str]] = defaultdict(set)
     bill_by_key: dict[str, dict[str, Any]] = {}
     duplicate_numbers = Counter(
-        str(sales_record_value(b, "Bill No") or "").strip()
+        normalise_header(sales_record_value(b, "Bill No"))
         for b in bills
-        if str(sales_record_value(b, "Bill No") or "").strip()
+        if normalise_header(sales_record_value(b, "Bill No"))
     )
     excluded_duplicates = sum(1 for count in duplicate_numbers.values() if count > 1)
     for bill in bills:
-        bill_no = str(sales_record_value(bill, "Bill No") or "").strip()
-        if not bill_no or duplicate_numbers[bill_no] != 1:
+        bill_key = normalise_header(sales_record_value(bill, "Bill No"))
+        if not bill_key or duplicate_numbers[bill_key] != 1:
             continue
         bill_date = parse_indian_date(sales_record_value(bill, "Date"))
         if bill_date is None and (start_date or end_date):
@@ -173,57 +157,56 @@ def _compute_affinity(
             or (end_date and bill_date > end_date)
         ):
             continue
-        bill_by_key[bill_no] = bill
+        bill_by_key[bill_key] = bill
 
     catalog = snapshot.catalog["products"]
-    catalog_index: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
-    # Spelling in the catalogue wins; otherwise the first spelling seen is used,
-    # so "Jeans" and "jeans " count as the same product.
     display_items: dict[str, str] = {}
-    display_shades: dict[str, str] = {}
     for product in catalog:
         item_key = normalise_item(product.get("item"))
-        shade_key = normalise_shade(product.get("shade"))
-        catalog_index[(item_key, shade_key)].append(product)
-        display_items.setdefault(item_key, _clean(product.get("item")))
-        display_shades.setdefault(shade_key, _clean(product.get("shade")))
+        if item_key:
+            display_items.setdefault(item_key, _clean(product.get("item")))
 
+    shades_by_item: dict[str, set[str]] = defaultdict(set)
     for bill, line in sales["matched_bill_lines"]:
-        bill_no = str(sales_record_value(bill, "Bill No") or "").strip()
-        if bill_no not in bill_by_key:
+        bill_key = normalise_header(sales_record_value(bill, "Bill No"))
+        if bill_key not in bill_by_key:
             continue
-        item = str(sales_record_value(line, "Item") or "")
-        shade = str(sales_record_value(line, "Shade / Variant") or "")
+        item = _clean(sales_record_value(line, "Item"))
         item_key = normalise_item(item)
-        shade_key = normalise_shade(shade)
-        matches = catalog_index.get((item_key, shade_key), [])
-        category = (
-            str(matches[0].get("category") or "Unassigned")
-            if len(matches) == 1
-            else "Unassigned"
-        )
-        lines_by_bill[bill_no].append(_label(
-            display_items.setdefault(item_key, _clean(item)),
-            display_shades.setdefault(shade_key, _clean(shade)),
-            category,
-            mode,
-        ))
+        if not item_key:
+            continue
+        display_items.setdefault(item_key, item)
+        lines_by_bill[bill_key].add(item_key)
+        shade = _clean(sales_record_value(line, "Shade / Variant"))
+        if shade:
+            shades_by_item[item_key].add(shade)
 
-    baskets = [frozenset(tokens) for tokens in lines_by_bill.values() if tokens]
+    baskets = [
+        frozenset(tokens)
+        for tokens in lines_by_bill.values()
+        if tokens
+    ]
     transaction_count = len(baskets)
+    sizes_to_return = {
+        "popular_pairs": {2},
+        "groups_of_3": {3},
+        "all": {2, 3, 4, 5},
+    }[combination_type]
+    max_size = max(sizes_to_return)
     summary: dict[str, Any] = {
         "bill_count": transaction_count,
         "combination_count": 0,
-        "rule_count": 0,
+        "recommendation_count": 0,
         "excluded_duplicate_bill_numbers": excluded_duplicates,
-        "minimum_bills": max(min_bills, ceil(min_support * transaction_count)),
+        "minimum_bills": min_bills,
         "skipped_large_bills": 0,
         "truncated": False,
     }
     if transaction_count == 0:
         return {
             "status": "completed", "date_range": _date_range(start_date, end_date),
-            "mode": mode, "summary": summary, "combinations": [], "rules": [],
+            "combination_type": combination_type, "summary": summary,
+            "combinations": [], "recommendations": [],
         }
 
     minimum_count = summary["minimum_bills"]
@@ -231,11 +214,11 @@ def _compute_affinity(
     frequent_singles = {
         token for token, count in singles.items() if count >= minimum_count
     }
-    support_counts: Counter[tuple[str, ...]] = Counter()
+    counts_by_size: dict[int, Counter[tuple[str, ...]]] = {}
     skipped_bills: set[int] = set()
     previous: set[tuple[str, ...]] = set()
 
-    for size in range(2, min(max_items, 5) + 1):
+    for size in range(2, max_size + 1):
         if size == 2:
             counts = _count_groups(baskets, 2, frequent_singles, None, skipped_bills)
         else:
@@ -252,48 +235,72 @@ def _compute_affinity(
         }
         if not frequent:
             break
-        support_counts.update(frequent)
+        counts_by_size[size] = Counter(frequent)
         previous = set(frequent)
 
-    combinations_out = [
-        {"items": list(group), "count": count, "support": round(count / transaction_count, 4)}
-        for group, count in support_counts.items()
-    ]
-    combinations_out.sort(key=lambda row: (-row["count"], len(row["items"]), row["items"]))
+    def matches_search(item_keys: tuple[str, ...]) -> bool:
+        return not search or any(
+            search in display_items[item_key].casefold()
+            for item_key in item_keys
+        )
 
-    rules = []
-    for group, count in support_counts.items():
-        support = count / transaction_count
-        for size in range(1, len(group)):
-            for antecedent in combinations(group, size):
-                consequent = tuple(item for item in group if item not in antecedent)
-                antecedent_count = (
-                    support_counts[antecedent] if len(antecedent) > 1 else singles[antecedent[0]]
-                )
-                consequent_count = (
-                    support_counts[consequent] if len(consequent) > 1 else singles[consequent[0]]
-                )
-                confidence = count / antecedent_count if antecedent_count else 0
-                consequent_support = consequent_count / transaction_count
-                lift = confidence / consequent_support if consequent_support else 0
-                if confidence >= min_confidence and lift >= min_lift:
-                    rules.append({
-                        "from": list(antecedent), "to": list(consequent), "count": count,
-                        "support": round(support, 4), "confidence": round(confidence, 4),
-                        "lift": round(lift, 3),
-                    })
-    rules.sort(key=lambda row: (-row["lift"], -row["confidence"], -row["count"]))
+    combinations_out = []
+    for size in sorted(sizes_to_return):
+        for group, count in counts_by_size.get(size, {}).items():
+            if not matches_search(group):
+                continue
+            combinations_out.append({
+                "items": [display_items[item_key] for item_key in group],
+                "item_details": [
+                    {
+                        "item": display_items[item_key],
+                        "shades": sorted(
+                            shades_by_item[item_key],
+                            key=lambda shade: (shade.casefold(), shade),
+                        ),
+                    }
+                    for item_key in group
+                ],
+                "count": count,
+            })
+    combinations_out.sort(key=lambda row: (
+        -row["count"],
+        len(row["items"]),
+        tuple(item.casefold() for item in row["items"]),
+    ))
+
+    recommendations = []
+    for group, count in counts_by_size.get(2, {}).items():
+        left, right = group
+        if matches_search(group):
+            recommendations.extend((
+                {
+                    "product": display_items[left],
+                    "suggested_product": display_items[right],
+                    "count": count,
+                },
+                {
+                    "product": display_items[right],
+                    "suggested_product": display_items[left],
+                    "count": count,
+                },
+            ))
+    recommendations.sort(key=lambda row: (
+        -row["count"],
+        row["product"].casefold(),
+        row["suggested_product"].casefold(),
+    ))
 
     summary["combination_count"] = len(combinations_out)
-    summary["rule_count"] = len(rules)
+    summary["recommendation_count"] = len(recommendations)
     summary["skipped_large_bills"] = len(skipped_bills)
     return {
         "status": "completed",
         "date_range": _date_range(start_date, end_date),
-        "mode": mode,
+        "combination_type": combination_type,
         "summary": summary,
         "combinations": combinations_out[:200],
-        "rules": rules[:200],
+        "recommendations": recommendations[:200],
     }
 
 

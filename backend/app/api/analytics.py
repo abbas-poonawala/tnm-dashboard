@@ -137,16 +137,17 @@ def restocking(
 def product_affinity(
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
-    mode: str = Query(default="product_shade"),
-    min_support: float = Query(default=0.01, ge=0, le=1),
-    min_confidence: float = Query(default=0.1, ge=0, le=1),
-    min_lift: float = Query(default=1.0, ge=0),
-    max_items: int = Query(default=4, ge=2, le=5),
+    combination_type: str = Query(default="popular_pairs", max_length=32),
+    search: str | None = Query(default=None, max_length=200),
     min_bills: int = Query(default=3, ge=2, le=1000),
 ):
     try:
         return get_product_affinity(
-            start_date, end_date, mode, min_support, min_confidence, min_lift, max_items, min_bills
+            start_date=start_date,
+            end_date=end_date,
+            combination_type=combination_type,
+            search=search,
+            min_bills=min_bills,
         )
     except ValueError as exc:
         raise _invalid_date_range(exc) from exc
