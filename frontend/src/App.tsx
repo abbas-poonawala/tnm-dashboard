@@ -14,6 +14,7 @@ import Transactions from "./pages/Transactions";
 import Basket from "./pages/Basket";
 import Login from "./pages/Login";
 import DayView from "./pages/DayView";
+import Trends from "./pages/Trends";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
@@ -40,6 +41,7 @@ function App() {
               <Route path="/customers" element={<Customers />} />
               <Route path="/profitability" element={<Profitability />} />
               <Route path="/day-view" element={<DayView />} />
+              <Route path="/trends" element={<Trends />} />
             </Route>
           </Route>
         </Routes>
