@@ -9,8 +9,8 @@ import {
   analyticsQualityWarnings,
   formatCount,
   formatCurrency,
-  localIsoDate,
 } from "../lib/format";
+import { localIsoDate } from "../lib/dates";
 import { getOverviewAnalytics, type OverviewAnalytics } from "../services/api";
 import { Button } from "../components/ui/button";
 

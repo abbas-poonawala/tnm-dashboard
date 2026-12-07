@@ -12,11 +12,10 @@ import { useCatalogue } from "../context/CatalogueContext";
 import { useApiResource } from "../hooks/useApiResource";
 import {
   analyticsQualityWarnings,
-  dateLabel,
   formatCount,
   formatCurrency,
-  localIsoDate,
 } from "../lib/format";
+import { dateLabel, localIsoDate } from "../lib/dates";
 import { getOverviewAnalytics, getRestockingData, type OverviewAnalytics, type Product, } from "../services/api";
 
 type Greeting = { title: string; subtitle: string; };
