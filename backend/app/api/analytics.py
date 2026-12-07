@@ -21,6 +21,8 @@ from app.services.products import(
     margin_by_group,
     margin_vs_volume,
     pareto,
+    product_rollup,
+    stock_ageing,
     top_products,
     velocity,
 )
@@ -89,6 +91,28 @@ def products(
         ),
         "Product analytics failed",
         "Could not load product analytics.",
+    )
+
+
+@router.get("/products/rollup")
+def products_rollup(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    level: Literal["item", "shade"] = Query(default="item"),
+):
+    return _run_analytics(
+        lambda: product_rollup(start_date, end_date, level),
+        "Product rollup failed",
+        "Could not load product rollup.",
+    )
+
+
+@router.get("/inventory/ageing")
+def inventory_ageing():
+    return _run_analytics(
+        stock_ageing,
+        "Inventory ageing failed",
+        "Could not load inventory ageing.",
     )
 
 

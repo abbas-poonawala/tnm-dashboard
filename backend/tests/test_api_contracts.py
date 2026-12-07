@@ -1,5 +1,6 @@
 import asyncio
 import json
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -123,6 +124,7 @@ def api_snapshot(monkeypatch):
     monkeypatch.setattr("app.services.analytics.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.customers.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.trends.get_data_cache", lambda: cache)
+    monkeypatch.setattr("app.services.products.get_data_cache", lambda: cache)
     return snapshot
 
 
@@ -200,3 +202,14 @@ def test_trends_api_validates_grain_and_returns_series(api_snapshot):
 
     assert invalid_status == 422
     assert invalid_payload["detail"][0]["loc"][-1] == "grain"
+
+
+def test_phase3_rollup_and_ageing_endpoints(api_snapshot):
+    status, payload = _get(app, "/api/analytics/products/rollup", "level=item")
+    assert status == 200
+    assert sum(Decimal(row["matched_product_revenue"]) for row in payload["rows"]) == Decimal("230")
+    assert payload["rows"][0]["category_share_percent"] == "100.00"
+
+    status, payload = _get(app, "/api/analytics/inventory/ageing")
+    assert status == 200
+    assert payload["products"] == []

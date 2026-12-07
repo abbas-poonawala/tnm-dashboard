@@ -6,11 +6,14 @@ from unittest.mock import patch
 from conftest import catalog_product, sales_sheets, snapshot_from_sheets
 
 from app.data.cache import DatasetCache
+from app.services.analytics import get_category_analytics
 from app.services.products import (
     category_share,
     dead_stock,
     margin_by_group,
     pareto,
+    product_rollup,
+    stock_ageing,
     velocity,
 )
 
@@ -125,3 +128,41 @@ class ProductsTests(TestCase):
         alpha = next(p for p in result["products"] if p["item"] == "Alpha")
         self.assertEqual(result["days"], 10)
         self.assertEqual(alpha["units_per_day"], "0.20")
+
+    def test_item_rollup_reconciles_revenue_units_and_profit(self):
+        rows = product_rollup(None, None, "item")["rows"]
+        categories = get_category_analytics(None, None)["categories"]
+        for field in ("matched_product_revenue", "recorded_item_profit", "quantity_sold"):
+            self.assertEqual(
+                sum(Decimal(row[field]) for row in rows),
+                sum(Decimal(row[field]) for row in categories),
+            )
+
+    def test_item_rollup_calculates_top_shade_concentration(self):
+        sheets = sales_sheets(
+            bills=[["B-1", "C-1", "1/12/2026", "10:00", "Cash", "", "", "100", "50", ""]],
+            items=[
+                ["B-1", "Alpha", "001", "1", "60", "30", "60"],
+                ["B-1", "Alpha", "002", "1", "40", "20", "40"],
+            ],
+        )
+        products = [
+            catalog_product(item="Alpha", shade="001", total_stock_units=1, stock_value_at_cost="10.00"),
+            catalog_product(item="Alpha", shade="002", total_stock_units=1, stock_value_at_cost="10.00"),
+        ]
+        snapshot = snapshot_from_sheets(sheets, catalog_products=products, valued_catalog={"products": products})
+        with patch("app.services.products.get_data_cache", return_value=DatasetCache(lambda: snapshot)):
+            row = product_rollup(None, None, "item")["rows"][0]
+        self.assertEqual(row["matched_product_revenue"], "100")
+        self.assertEqual(row["shade_concentration_percent"], "60.00")
+        self.assertEqual(row["shade_count"], 2)
+        self.assertEqual(row["stock_value_at_cost"], "20.00")
+
+    def test_stock_ageing_uses_last_sale_and_never_sold_bucket(self):
+        rows = stock_ageing(today=date(2026, 12, 31))["products"]
+        alpha = next(row for row in rows if row["item"] == "Alpha")
+        gamma = next(row for row in rows if row["item"] == "Gamma")
+        self.assertEqual(alpha["age_days"], 30)
+        self.assertEqual(alpha["age_bucket"], "30-59 days")
+        self.assertIsNone(gamma["age_days"])
+        self.assertEqual(gamma["age_bucket"], "Never sold")
