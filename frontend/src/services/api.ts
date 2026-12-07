@@ -742,6 +742,7 @@ export interface TopProductsResponse {
 
 export interface ProductMarginRow {
   name: string;
+  shade: string | null;
   matched_product_revenue: string;
   recorded_item_profit: string;
   margin_percent: string | null;
