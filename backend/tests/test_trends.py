@@ -74,6 +74,7 @@ def test_week_over_week_change_hand_checked(monkeypatch):
         "recorded_item_profit": {"change": "30", "percent": "100.00"},
         "items_per_bill": {"change": "0.50", "percent": "33.33"},
         "average_bill_value": {"change": "25.00", "percent": "33.33"},
+        "units_sold": {"change": "3", "percent": "100.00"},
     }
     assert result["latest_complete_period"] == "2026-11-09"
 
@@ -431,16 +432,56 @@ def test_courier_and_gpay_totals(monkeypatch):
     assert result["gpay_charges"] == "7.5"
 
 
-def test_courier_and_gpay_totals(monkeypatch):
+def test_series_units_charges_profit_and_margin(monkeypatch):
+    snapshot = _snapshot(
+        [["B-1", "C-1", "02/11/2024", "09:00", "Cash", "10", "5", "100", "", ""]],
+        [["B-1", "Article", "A", "2", "80", "20", "80"]],
+        [catalog_product(item="Article", shade="A")],
+    )
+
+    result = _get_trends(monkeypatch, snapshot)
+
+    assert result["series"][0] == {
+        "period_start": "2024-11-02",
+        "bill_count": 1,
+        "collected_revenue": "100",
+        "matched_product_revenue": "80",
+        "recorded_item_profit": "20",
+        "units_sold": "2",
+        "items_per_bill": "2.00",
+        "courier_charges": "10",
+        "gpay_charges": "5",
+        "profit_per_bill": "20.00",
+        "gross_margin_percent": "25.00",
+        "average_bill_value": "100.00",
+    }
+    assert result["daily_revenue_series"] == [
+        {"period_start": "2024-11-02", "collected_revenue": "100"}
+    ]
+
+
+def test_weekday_totals_match_bills(monkeypatch):
     snapshot = _snapshot(
         [
-            ["B-1", "C-1", "02/11/2026", "09:00", "Cash", "10", "0", "100", "", ""],
-            ["B-2", "C-2", "03/11/2026", "10:00", "GPay", "5", "7.5", "50", "", ""],
+            ["B-1", "C-1", "02/11/2024", "09:00", "Cash", "", "", "100", "", ""],
+            ["B-2", "C-2", "03/11/2024", "09:00", "Cash", "", "", "50", "", ""],
         ],
         [],
     )
 
     result = _get_trends(monkeypatch, snapshot)
 
-    assert result["courier_charges"] == "15"
-    assert result["gpay_charges"] == "7.5"
+    assert [(row["weekday"], row["bill_count"], row["collected_revenue"]) for row in result["weekday_totals"] if row["bill_count"]] == [
+        ("Saturday", 1, "100"),
+        ("Sunday", 1, "50"),
+    ]
+
+
+def test_zero_revenue_margin_is_none(monkeypatch):
+    snapshot = _snapshot(
+        [["B-1", "C-1", "02/11/2024", "09:00", "Cash", "", "", "0", "", ""]],
+        [["B-1", "Article", "A", "1", "0", "0", "0"]],
+        [catalog_product(item="Article", shade="A")],
+    )
+
+    assert _get_trends(monkeypatch, snapshot)["series"][0]["gross_margin_percent"] is None

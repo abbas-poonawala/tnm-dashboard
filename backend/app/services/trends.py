@@ -38,13 +38,23 @@ METRICS = (
     "recorded_item_profit",
     "items_per_bill",
     "average_bill_value",
+    "units_sold",
 )
 def _load_holiday_events() -> list[dict[str, Any]]:
     payload = json.loads(
-        (Path(__file__).resolve().parents[1] / "data" / "holidays.json").read_text(encoding="utf-8")
+        (Path(__file__).resolve().parents[1] / "data" / "holidays.json").read_text(
+            encoding="utf-8"
+        )
     )
-    return [{**event, "start": date.fromisoformat(event["start"]), "end": date.fromisoformat(event["end"])}
-            for event in payload["events"] if event["festive_peak"] is True]
+    return [
+        {
+            **event,
+            "start": date.fromisoformat(event["start"]),
+            "end": date.fromisoformat(event["end"]),
+        }
+        for event in payload["events"]
+        if event["festive_peak"] is True
+    ]
 
 
 HOLIDAY_EVENTS = _load_holiday_events()
@@ -271,9 +281,15 @@ def _festival_summary(
             continue
         totals = _range_sums(daily_totals, event_start, event_end)
         events.append({
-            "name": event["name"], "start": event_start.isoformat(), "end": event_end.isoformat(),
-            "collected_revenue": str(totals["collected_revenue"]), "bill_count": totals["bill_count"],
-            "share_percent": _percentage(totals["collected_revenue"], range_totals["collected_revenue"]),
+            "name": event["name"],
+            "start": event_start.isoformat(),
+            "end": event_end.isoformat(),
+            "collected_revenue": str(totals["collected_revenue"]),
+            "bill_count": totals["bill_count"],
+            "share_percent": _percentage(
+                totals["collected_revenue"],
+                range_totals["collected_revenue"],
+            ),
             "date_confidence": event["date_confidence"],
         })
     return sorted(events, key=lambda event: (event["start"], event["name"]))
@@ -307,6 +323,8 @@ def get_trends(
                 "matched_product_revenue": ZERO,
                 "recorded_item_profit": ZERO,
                 "item_units": ZERO,
+                "courier_charges": ZERO,
+                "gpay_charges": ZERO,
             }
             period = _next_period(period, grain)
 
@@ -335,37 +353,6 @@ def get_trends(
         if range_start <= day <= range_end:
             periods[_period_start(day, grain)]["item_units"] += quantity
 
-    series = []
-    for period, values in sorted(periods.items()):
-        bill_count = values["bill_count"]
-        series.append({
-            "period_start": period.isoformat(),
-            "bill_count": bill_count,
-            "collected_revenue": str(values["collected_revenue"]),
-            "matched_product_revenue": str(
-                values["matched_product_revenue"]
-            ),
-            "recorded_item_profit": str(values["recorded_item_profit"]),
-            "items_per_bill": str(_average(values["item_units"], bill_count)),
-            "profit_per_bill": str(
-                _average(values["recorded_item_profit"], bill_count)
-            ),
-            "gross_margin_percent": (
-                str(
-                    (
-                        values["recorded_item_profit"]
-                        * Decimal("100")
-                        / values["matched_product_revenue"]
-                    ).quantize(Decimal("0.01"))
-                )
-                if values["matched_product_revenue"]
-                else None
-            ),
-            "average_bill_value": str(
-                _average(values["collected_revenue"], bill_count)
-            ),
-        })
-
     payment_totals: dict[str, dict[str, Any]] = defaultdict(
         lambda: {"bill_count": 0, "collected_revenue": ZERO}
     )
@@ -390,17 +377,53 @@ def get_trends(
         hour = _hour(sales_record_value(bill, "Time"))
         if day is not None and hour is not None:
             heatmap[day.weekday()][hour] += 1
+        courier = parse_decimal(sales_record_value(bill, "Courier Charges")) or ZERO
+        gpay = parse_decimal(sales_record_value(bill, "GPay Charges")) or ZERO
+        courier_charges += courier
+        gpay_charges += gpay
         if day is not None:
             weekday_totals[day.weekday()]["bill_count"] += 1
             bill_total = parse_decimal(sales_record_value(bill, "Final Total"))
             if bill_total is not None:
                 weekday_totals[day.weekday()]["collected_revenue"] += bill_total
-        courier_charges += (
-            parse_decimal(sales_record_value(bill, "Courier Charges")) or ZERO
-        )
-        gpay_charges += (
-            parse_decimal(sales_record_value(bill, "GPay Charges")) or ZERO
-        )
+            if range_start <= day <= range_end:
+                bucket = periods[_period_start(day, grain)]
+                bucket["courier_charges"] += courier
+                bucket["gpay_charges"] += gpay
+
+    series = []
+    for period, values in sorted(periods.items()):
+        bill_count = values["bill_count"]
+        series.append({
+            "period_start": period.isoformat(),
+            "bill_count": bill_count,
+            "collected_revenue": str(values["collected_revenue"]),
+            "matched_product_revenue": str(
+                values["matched_product_revenue"]
+            ),
+            "recorded_item_profit": str(values["recorded_item_profit"]),
+            "units_sold": str(values["item_units"]),
+            "items_per_bill": str(_average(values["item_units"], bill_count)),
+            "courier_charges": str(values["courier_charges"]),
+            "gpay_charges": str(values["gpay_charges"]),
+            "profit_per_bill": str(
+                _average(values["recorded_item_profit"], bill_count)
+            ),
+            "gross_margin_percent": (
+                str(
+                    (
+                        values["recorded_item_profit"]
+                        * Decimal("100")
+                        / values["matched_product_revenue"]
+                    ).quantize(Decimal("0.01"))
+                )
+                if values["matched_product_revenue"]
+                else None
+            ),
+            "average_bill_value": str(
+                _average(values["collected_revenue"], bill_count)
+            ),
+        })
 
     collected_revenue = sum(
         (
@@ -468,6 +491,11 @@ def get_trends(
             else None
         ),
         "festivals": _festival_summary(daily_totals, start_date, end_date),
+        "daily_revenue_series": [
+            {"period_start": day.isoformat(), "collected_revenue": str(values["collected_revenue"])}
+            for day, values in sorted(daily_totals.items(), key=lambda row: row[0] or date.min)
+            if day is not None and range_start <= day <= range_end
+        ],
         "payment_mix": [
             {
                 "payment_mode": mode,

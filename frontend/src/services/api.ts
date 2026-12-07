@@ -511,7 +511,10 @@ export interface TrendsResponse {
     collected_revenue: string;
     matched_product_revenue: string;
     recorded_item_profit: string;
+    units_sold: string;
     items_per_bill: string;
+    courier_charges: string;
+    gpay_charges: string;
     profit_per_bill: string;
     gross_margin_percent: string | null;
     average_bill_value: string;
@@ -544,6 +547,7 @@ export interface TrendsResponse {
   gpay_charges: string;
   profit_per_bill: string;
   gross_margin_percent: string | null;
+  daily_revenue_series: Array<{ period_start: string; collected_revenue: string }>;
   festivals: Array<{
     name: string;
     start: string;
@@ -559,7 +563,8 @@ export interface TrendsResponse {
     | "matched_product_revenue"
     | "recorded_item_profit"
     | "items_per_bill"
-    | "average_bill_value",
+    | "average_bill_value"
+    | "units_sold",
     TrendMetricChange
   >;
   payment_mix: Array<{
