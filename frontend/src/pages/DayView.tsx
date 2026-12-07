@@ -10,18 +10,13 @@ import {
   analyticsQualityWarnings,
   formatCount,
   formatCurrency,
-  localIsoDate,
 } from "../lib/format";
+import { formatFullDate, localIsoDate, shiftDate } from "../lib/dates";
 import { getOverviewAnalytics, type OverviewAnalytics } from "../services/api";
 import { Button } from "../components/ui/button";
 
 type CategoryRow = OverviewAnalytics["category_breakdown"][number];
 type ProductRow = OverviewAnalytics["top_products"][number];
-
-function shiftDate(value: string, days: number): string {
-  const [year, month, day] = value.split("-").map(Number);
-  return localIsoDate(new Date(year, month - 1, day + days));
-}
 
 const categoryColumns: TableColumn<CategoryRow>[] = [
   { key: "category", label: "Category" },
@@ -84,9 +79,7 @@ export default function DayView() {
     resource.data?.date_range.start_date === selectedDate
       ? resource.data
       : null;
-  const displayDate = new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "full",
-  }).format(new Date(`${selectedDate}T00:00:00`));
+  const displayDate = formatFullDate(selectedDate);
 
   return (
     <div className="overview-page">

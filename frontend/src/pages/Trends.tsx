@@ -22,6 +22,7 @@ import {
   formatCount,
   formatCurrency,
 } from "../lib/format";
+import { formatDateLabel } from "../lib/dates";
 import { GROSS_MARGIN_TARGET_PERCENT } from "../lib/settings";
 import {
   getTrends,
@@ -42,12 +43,7 @@ const seriesColumns: TableColumn<TrendRow>[] = [
   {
     key: "period_start",
     label: "Period",
-    render: (value) =>
-      new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }),
+    render: (value) => formatDateLabel(String(value), "numeric"),
   },
   {
     key: "bill_count",
@@ -112,14 +108,6 @@ function trendProps(change: TrendMetricChange) {
     trendDirection:
       amount > 0 ? ("up" as const) : amount < 0 ? ("down" as const) : ("neutral" as const),
   };
-}
-
-function chartLabel(value: string) {
-  return new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "2-digit",
-  });
 }
 
 export default function Trends() {
@@ -366,7 +354,7 @@ export default function Trends() {
                     <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
                     <XAxis
                       dataKey="period_start"
-                      tickFormatter={chartLabel}
+                      tickFormatter={(value) => formatDateLabel(String(value))}
                       tickLine={false}
                       axisLine={false}
                     />
@@ -379,7 +367,7 @@ export default function Trends() {
                       width={86}
                     />
                     <Tooltip
-                      labelFormatter={(value) => chartLabel(String(value))}
+                      labelFormatter={(value) => formatDateLabel(String(value))}
                       formatter={(value) => [formatCurrency(Number(value))]}
                     />
                     <Line
@@ -425,7 +413,7 @@ export default function Trends() {
                   />
                   <XAxis
                     dataKey="period_start"
-                    tickFormatter={chartLabel}
+                    tickFormatter={(value) => formatDateLabel(String(value))}
                     tickLine={false}
                     axisLine={false}
                   />
@@ -436,7 +424,7 @@ export default function Trends() {
                     width={50}
                   />
                   <Tooltip
-                    labelFormatter={(value) => chartLabel(String(value))}
+                    labelFormatter={(value) => formatDateLabel(String(value))}
                     formatter={(value) => [`${Number(value).toFixed(2)}%`]}
                   />
                   <Line

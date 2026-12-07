@@ -13,11 +13,10 @@ import { useCatalogue } from "../context/CatalogueContext";
 import { useApiResource } from "../hooks/useApiResource";
 import {
   analyticsQualityWarnings,
-  dateLabel,
   formatCount,
   formatCurrency,
-  localIsoDate,
 } from "../lib/format";
+import { dateLabel, getPreviousRange } from "../lib/dates";
 import { getOverviewAnalytics, getRestockingData, type OverviewAnalytics, type Product, } from "../services/api";
 
 type Greeting = { title: string; subtitle: string; };
@@ -51,23 +50,6 @@ function kpiChange(
     trend: `${change > 0 ? "+" : ""}${change.toFixed(1)}% vs previous`,
     trendDirection:
       change > 0 ? ("up" as const) : change < 0 ? ("down" as const) : ("neutral" as const),
-  };
-}
-
-function getPreviousRange(range: { start_date?: string; end_date?: string }) {
-  if (!range.start_date || !range.end_date) return null;
-  const [startYear, startMonth, startDay] = range.start_date.split("-").map(Number);
-  const [endYear, endMonth, endDay] = range.end_date.split("-").map(Number);
-  const start = new Date(startYear, startMonth - 1, startDay);
-  const end = new Date(endYear, endMonth - 1, endDay);
-  const length = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
-  const previousEnd = new Date(start);
-  previousEnd.setDate(previousEnd.getDate() - 1);
-  const previousStart = new Date(previousEnd);
-  previousStart.setDate(previousStart.getDate() - length + 1);
-  return {
-    start_date: localIsoDate(previousStart),
-    end_date: localIsoDate(previousEnd),
   };
 }
 
