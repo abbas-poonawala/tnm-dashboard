@@ -218,6 +218,29 @@ export default function Products() {
     topN: paretoTopN,
     setTopN: setParetoTopN,
   } = useFilteredRows(paretoRows);
+  const fetchMargin = useCallback(
+    () => getProductMargin({ ...range, level: marginLevel }),
+    [range, marginLevel]
+  );
+  const marginResource = useApiResource(
+    `product-margin:${rangeKey}:${marginLevel}`,
+    fetchMargin
+  );
+  const marginRows = useMemo(
+    () =>
+      (marginResource.data?.rows ?? []).map((row) => ({
+        name: row.name,
+        value: row.margin_percent === null ? null : Number(row.margin_percent),
+      })),
+    [marginResource.data]
+  );
+  const {
+    filtered: filteredMarginRows,
+    search: marginSearch,
+    setSearch: setMarginSearch,
+    topN: marginTopN,
+    setTopN: setMarginTopN,
+  } = useFilteredRows(marginRows);
   const productAnalytics = analyticsResource.data;
   const productWarnings = productAnalytics
     ? analyticsQualityWarnings(productAnalytics.data_quality)

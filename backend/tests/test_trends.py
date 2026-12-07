@@ -1,17 +1,17 @@
 from datetime import date, datetime
+import json
 import pytest
 
-from conftest import sales_sheets, snapshot_from_sheets
+from conftest import catalog_product, sales_sheets, snapshot_from_sheets
 
 from app.data.cache import DatasetCache
 from app.services.trends import get_trends
 
 
-def _snapshot(bills, items):
+def _snapshot(bills, items, products=None):
     return snapshot_from_sheets(
         sales_sheets(bills=bills, items=items),
-        catalog={"products": []},
-        suppliers={},
+        catalog_products=products or [],
     )
 
 

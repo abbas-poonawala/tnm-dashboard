@@ -12,6 +12,7 @@ type ChartFiltersProps = {
   searchPlaceholder?: string;
   searchType?: "search" | "text";
   topNOptions?: readonly number[];
+  children?: ReactNode;
 };
 
 export default function ChartFilters({
@@ -23,6 +24,7 @@ export default function ChartFilters({
   searchPlaceholder = "Name or shade",
   searchType = "search",
   topNOptions = DEFAULT_TOP_N_OPTIONS,
+  children,
 }: ChartFiltersProps) {
   return (
     <div className="analytics-filter-toolbar">
