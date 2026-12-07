@@ -3,9 +3,14 @@ import StateMessage from "../components/StateMessage";
 import {
   Bar,
   BarChart,
+  ComposedChart,
   CartesianGrid,
+  Cell,
+  Legend,
   Line,
-  LineChart,
+  Pie,
+  PieChart,
+  ReferenceArea,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -113,9 +118,7 @@ function trendProps(change: TrendMetricChange) {
 export default function Trends() {
   const { range, key: rangeKey } = useAnalyticsDateRange();
   const [grain, setGrain] = useState<TrendGrain>("daily");
-  const [marginTarget, setMarginTarget] = useState(
-    GROSS_MARGIN_TARGET_PERCENT
-  );
+  const [marginTarget, setMarginTarget] = useState(() => loadSettings().marginTarget);
   const fetchTrends = useCallback(
     () => getTrends({ ...range, grain }),
     [grain, range]
@@ -135,21 +138,33 @@ export default function Trends() {
         (row) => row.period_start === data.latest_complete_period
       )
     : undefined;
-  const maxHeatCount = Math.max(
-    0,
-    ...(data?.weekday_hour_heatmap.flatMap((row) => row.hours) ?? [])
-  );
-  const heatmapRows = useMemo(
-    () =>
-      (data?.weekday_hour_heatmap ?? []).map(({ weekday, hours }) => {
-        const row: HeatmapRow = { weekday };
-        hours.forEach((count, hour) => {
-          row[String(hour)] = count;
-        });
-        return row;
-      }),
-    [data]
-  );
+  const warnings = data ? analyticsQualityWarnings(data.data_quality) : [];
+  const chartData = useMemo(() => ({
+    sales: (data?.series ?? []).map((row) => ({
+      ...row,
+      collected_revenue: Number(row.collected_revenue),
+      courier_charges: Number(row.courier_charges),
+      gpay_charges: Number(row.gpay_charges),
+      profit_per_bill: Number(row.profit_per_bill),
+    })),
+    yoy: (data?.yoy_series ?? []).map((row) => ({ ...row, current: Number(row.collected_revenue), previous: Number(row.previous_year_collected_revenue) })),
+    margin: (data?.series ?? []).map((row) => ({ period_start: row.period_start, gross_margin_percent: row.gross_margin_percent === null ? null : Number(row.gross_margin_percent) })),
+    seasonality: (data?.seasonality ?? []).map((row) => ({ ...row, average_collected_revenue: Number(row.average_collected_revenue) })),
+    weekday: (data?.weekday_totals ?? []).map((row) => ({ ...row, bill_count: Number(row.bill_count) })),
+    festival: (data?.daily_revenue_series ?? []).map((row) => ({ ...row, collected_revenue: Number(row.collected_revenue) })),
+    payment: (() => {
+      const rows = [...(data?.payment_mix ?? [])].sort((a, b) => Number(b.collected_revenue) - Number(a.collected_revenue));
+      const top = rows.slice(0, 4).map((row) => ({ name: row.payment_mode, value: Number(row.collected_revenue) }));
+      const other = rows.slice(4).reduce((sum, row) => sum + Number(row.collected_revenue), 0);
+      return other ? [...top, { name: "Other", value: other }] : top;
+    })(),
+    maxHeatCount: Math.max(0, ...(data?.weekday_hour_heatmap.flatMap((row) => row.hours) ?? [])),
+    heatmap: (data?.weekday_hour_heatmap ?? []).map(({ weekday, hours }) => {
+      const row: HeatmapRow = { weekday };
+      hours.forEach((count, hour) => { row[String(hour)] = count; });
+      return row;
+    }),
+  }), [data]);
   const heatmapColumns: TableColumn<HeatmapRow>[] = [
     { key: "weekday", label: "Day", sortable: false },
     ...Array.from({ length: 24 }, (_, hour) => ({
@@ -159,46 +174,11 @@ export default function Trends() {
       sortable: false,
       render: (value: string | number, row: HeatmapRow) => {
         const count = Number(value);
-        const intensity =
-          count > 0 && maxHeatCount > 0
-            ? Math.min(4, Math.ceil((count / maxHeatCount) * 4))
-            : 0;
-        return (
-          <span
-            className={`trends-heatmap-cell${intensity ? ` trends-heatmap-cell--${intensity}` : ""}`}
-            aria-label={`${row.weekday}, ${String(hour).padStart(2, "0")}:00: ${count} bills`}
-            title={`${count} bills`}
-          >
-            {count}
-          </span>
-        );
+        const intensity = count > 0 && chartData.maxHeatCount > 0 ? Math.min(4, Math.ceil((count / chartData.maxHeatCount) * 4)) : 0;
+        return <span className={`trends-heatmap-cell${intensity ? ` trends-heatmap-cell--${intensity}` : ""}`} aria-label={`${row.weekday}, ${String(hour).padStart(2, "0")}:00: ${count} bills`} title={`${count} bills`}>{count}</span>;
       },
     })),
   ];
-  const yoyChartData = (data?.yoy_series ?? []).map((row) => ({
-    ...row,
-    current: Number(row.collected_revenue),
-    previous: Number(row.previous_year_collected_revenue),
-  }));
-  const marginChartData = (data?.series ?? []).map((row) => ({
-    period_start: row.period_start,
-    gross_margin_percent:
-      row.gross_margin_percent === null
-        ? null
-        : Number(row.gross_margin_percent),
-  }));
-  const seasonalityChartData = (data?.seasonality ?? []).map((row) => ({
-    ...row,
-    average_collected_revenue: Number(row.average_collected_revenue),
-  }));
-  const weekdayChartData = (data?.weekday_totals ?? []).map((row) => ({
-    ...row,
-    bill_count: Number(row.bill_count),
-  }));
-  const festivalChartData = (data?.festivals.events ?? []).map((row) => ({
-    ...row,
-    collected_revenue: Number(row.collected_revenue),
-  }));
 
   return (
     <div className="overview-page">
@@ -284,6 +264,11 @@ export default function Trends() {
               {...trendProps(data.period_change.items_per_bill)}
             />
             <MetricCard
+              label="Units sold"
+              value={formatCount(latest?.units_sold)}
+              {...trendProps(data.period_change.units_sold)}
+            />
+            <MetricCard
               label="Profit per bill"
               value={formatCurrency(data.profit_per_bill)}
             />
@@ -318,26 +303,15 @@ export default function Trends() {
               label="GPay charges"
               value={formatCurrency(data.gpay_charges)}
             />
-            <MetricCard
-              label="Festival bill share"
-              value={
-                data.festivals.bill_share_percent === null
-                  ? "—"
-                  : `${data.festivals.bill_share_percent}%`
-              }
-              detail={`Revenue share: ${data.festivals.revenue_share_percent ?? "—"}%`}
-            />
           </div>
 
-          <section className="overview-table-section">
-            <SectionHeader title="Sales by period" />
-            <DataTable
-              columns={seriesColumns}
-              data={data.series}
-              rowKey={(row) => row.period_start}
-              emptyMessage="No sales periods in this date range."
-            />
-          </section>
+          <TrendSection title="Revenue and bills by period" warnings={warnings}>
+            <PeriodChart data={chartData.sales} counts>
+              <Line type="monotone" dataKey="collected_revenue" name="Collected revenue" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
+              <Bar yAxisId="right" dataKey="bill_count" name="Bills" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
+            </PeriodChart>
+            <DataTable columns={seriesColumns} data={data.series} rowKey={(row) => row.period_start} emptyMessage="No sales periods in this date range." />
+          </TrendSection>
 
           <section className="overview-table-section">
             <SectionHeader
@@ -442,67 +416,34 @@ export default function Trends() {
           </section>
 
           {data.seasonality && (
-            <section className="overview-table-section">
-              <SectionHeader
-                title="Monthly seasonality"
-                description="Average collected revenue by month across the selected years."
-              />
-              <DataQualityNotice
-                warnings={analyticsQualityWarnings(data.data_quality)}
-              />
+            <TrendSection title="Monthly seasonality" description="Average collected revenue by month across the selected years." warnings={warnings}>
               <div className="analytics-chart">
                 <ResponsiveContainer width="100%" height={280}>
-                  <BarChart data={seasonalityChartData}>
+                  <BarChart data={chartData.seasonality}>
                     <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
                     <XAxis dataKey="month_name" tickLine={false} axisLine={false} />
-                    <YAxis
-                      tickFormatter={(value: number) =>
-                        `₹${value.toLocaleString("en-IN")}`
-                      }
-                      tickLine={false}
-                      axisLine={false}
-                      width={86}
-                    />
-                    <Tooltip
-                      formatter={(value) => [formatCurrency(Number(value))]}
-                    />
-                    <Bar
-                      dataKey="average_collected_revenue"
-                      name="Average collected revenue"
-                      fill="var(--chart-1)"
-                      radius={[4, 4, 0, 0]}
-                    />
+                    <YAxis tickFormatter={(value: number) => `₹${value.toLocaleString("en-IN")}`} tickLine={false} axisLine={false} width={86} />
+                    <Tooltip formatter={(value) => [formatCurrency(Number(value))]} />
+                    <Bar dataKey="average_collected_revenue" name="Average collected revenue" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            </section>
+            </TrendSection>
           )}
 
-          <section className="overview-table-section">
-            <SectionHeader
-              title="Bills by weekday"
-              description="Bill totals grouped by weekday."
-            />
-            <DataQualityNotice
-              warnings={analyticsQualityWarnings(data.data_quality)}
-            />
+          <TrendSection title="Bills by weekday" description="Bill totals grouped by weekday." warnings={warnings}>
             <div className="analytics-chart">
               <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={weekdayChartData}>
+                <BarChart data={chartData.weekday}>
                   <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
                   <XAxis dataKey="weekday" tickLine={false} axisLine={false} />
                   <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
                   <Tooltip formatter={(value) => [formatCount(Number(value))]} />
-                  <Bar
-                    dataKey="bill_count"
-                    name="Bills"
-                    fill="var(--chart-1)"
-                    radius={[4, 4, 0, 0]}
-                  />
+                  <Bar dataKey="bill_count" name="Bills" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          </section>
+          </TrendSection>
 
           <section className="overview-table-section">
             <SectionHeader
@@ -545,36 +486,28 @@ export default function Trends() {
             )}
           </section>
 
-          <section className="overview-table-section">
-            <SectionHeader
-              title="Bills by weekday and hour"
-              description="Bill counts by the time recorded on each bill."
-            />
+          <TrendSection title="Bills by weekday and hour" warnings={warnings}>
             <div className="trends-heatmap">
-              <DataQualityNotice
-                warnings={analyticsQualityWarnings(data.data_quality)}
-              />
-              <DataTable
-                columns={heatmapColumns}
-                data={heatmapRows}
-                rowKey={(row) => row.weekday}
-                pagination={false}
-              />
+              <DataTable columns={heatmapColumns} data={chartData.heatmap} rowKey={(row) => row.weekday} pagination={false} />
             </div>
-          </section>
+          </TrendSection>
 
-          <section className="overview-table-section">
-            <SectionHeader title="Payment mix" />
-            <DataQualityNotice
-              warnings={analyticsQualityWarnings(data.data_quality)}
-            />
-            <DataTable
-              columns={paymentMixColumns}
-              data={data.payment_mix}
-              rowKey={(row) => row.payment_mode}
-              emptyMessage="No payment data in this date range."
-            />
-          </section>
+          <TrendSection title="Payment mix" description="Revenue share by payment mode; smaller modes are grouped as Other." warnings={warnings}>
+            {chartData.payment.length > 0 ? (
+              <div className="analytics-chart">
+                <ResponsiveContainer width="100%" height={280}>
+                  <PieChart>
+                    <Pie data={chartData.payment} dataKey="value" nameKey="name" innerRadius={70} outerRadius={110} label>
+                      {chartData.payment.map((entry, index) => <Cell key={entry.name} fill={["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--color-muted)"][index]} />)}
+                    </Pie>
+                    <Tooltip formatter={(value) => [formatCurrency(Number(value))]} />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            ) : <StateMessage variant="empty">No payment data in this date range.</StateMessage>}
+            <DataTable columns={paymentMixColumns} data={data.payment_mix} rowKey={(row) => row.payment_mode} emptyMessage="No payment data in this date range." />
+          </TrendSection>
         </>
       )}
     </div>

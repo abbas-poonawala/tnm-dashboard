@@ -173,6 +173,8 @@ export default function DayView() {
               label="Average collected bill"
               value={formatCurrency(data.metrics.average_collected_bill_value)}
             />
+            <MetricCard label="Units sold" value={formatCount(data.metrics.units_sold)} detail="Matched BillItems.Qty" />
+            <MetricCard label="Items per bill" value={Number(data.metrics.items_per_bill).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
           </div>
 
           {data.metrics.bill_count === 0 && (

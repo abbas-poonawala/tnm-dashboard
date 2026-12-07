@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { TopN } from "../hooks/useFilteredRows";
 
 const DEFAULT_TOP_N_OPTIONS: readonly number[] = [10, 20, 50];
@@ -51,6 +52,7 @@ export default function ChartFilters({
           ))}
         </select>
       </label>
+      {children}
     </div>
   );
 }

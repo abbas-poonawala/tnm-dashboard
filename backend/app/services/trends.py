@@ -15,6 +15,7 @@ from app.services.analytics import (
     _data_quality,
     _date_range,
     _groups_for_snapshot,
+    _percentage,
     filtered_sales,
 )
 from app.services.sales import sales_record_value
@@ -37,12 +38,26 @@ METRICS = (
     "recorded_item_profit",
     "items_per_bill",
     "average_bill_value",
+    "units_sold",
 )
-HOLIDAY_DATA = json.loads(
-    (Path(__file__).resolve().parents[1] / "data" / "holidays.json").read_text(
-        encoding="utf-8"
+def _load_holiday_events() -> list[dict[str, Any]]:
+    payload = json.loads(
+        (Path(__file__).resolve().parents[1] / "data" / "holidays.json").read_text(
+            encoding="utf-8"
+        )
     )
-)
+    return [
+        {
+            **event,
+            "start": date.fromisoformat(event["start"]),
+            "end": date.fromisoformat(event["end"]),
+        }
+        for event in payload["events"]
+        if event["festive_peak"] is True
+    ]
+
+
+HOLIDAY_EVENTS = _load_holiday_events()
 
 
 def _period_start(day: date, grain: Grain) -> date:
@@ -248,87 +263,36 @@ def _seasonality(
 
 
 def _festival_summary(
-    bills: list[dict[str, Any]],
+    daily_totals: dict[date | None, dict[str, Any]],
     start_date: date | None,
     end_date: date | None,
-    collected_revenue: Decimal,
-) -> dict[str, Any]:
+) -> list[dict[str, Any]]:
+    dated_days = sorted(day for day in daily_totals if day is not None)
+    range_start = start_date or (dated_days[0] if dated_days else None)
+    range_end = end_date or (dated_days[-1] if dated_days else None)
+    if range_start is None or range_end is None:
+        return []
+    range_totals = _range_sums(daily_totals, range_start, range_end)
     events = []
-    festival_days: set[date] = set()
-    festival_bill_count = 0
-    festival_revenue = ZERO
-    for festival in HOLIDAY_DATA["festivals"]:
-        event_start = date.fromisoformat(festival["start_date"])
-        event_end = date.fromisoformat(festival["end_date"])
-        if (
-            (start_date is not None and event_end < start_date)
-            or (end_date is not None and event_start > end_date)
-        ):
+    for event in HOLIDAY_EVENTS:
+        event_start = max(event["start"], range_start)
+        event_end = min(event["end"], range_end)
+        if event_start > event_end:
             continue
-        event_days = {
-            event_start + timedelta(days=offset)
-            for offset in range((event_end - event_start).days + 1)
-        }
-        festival_days.update(event_days)
-        event_bills = [
-            bill
-            for bill in bills
-            if parse_indian_date(sales_record_value(bill, "Date"))
-            in event_days
-        ]
-        event_revenue = sum(
-            (
-                parse_decimal(sales_record_value(bill, "Final Total"))
-                or ZERO
-                for bill in event_bills
-            ),
-            ZERO,
-        )
-        festival_bill_count += len(event_bills)
-        festival_revenue += event_revenue
+        totals = _range_sums(daily_totals, event_start, event_end)
         events.append({
-            **festival,
-            "bill_count": len(event_bills),
-            "collected_revenue": str(event_revenue),
+            "name": event["name"],
+            "start": event_start.isoformat(),
+            "end": event_end.isoformat(),
+            "collected_revenue": str(totals["collected_revenue"]),
+            "bill_count": totals["bill_count"],
+            "share_percent": _percentage(
+                totals["collected_revenue"],
+                range_totals["collected_revenue"],
+            ),
+            "date_confidence": event["date_confidence"],
         })
-
-    unique_festival_bills = [
-        bill
-        for bill in bills
-        if parse_indian_date(sales_record_value(bill, "Date"))
-        in festival_days
-    ]
-    unique_festival_revenue = sum(
-        (
-            parse_decimal(sales_record_value(bill, "Final Total")) or ZERO
-            for bill in unique_festival_bills
-        ),
-        ZERO,
-    )
-    return {
-        "bill_count": len(unique_festival_bills),
-        "bill_share_percent": (
-            str(
-                (Decimal(len(unique_festival_bills)) * Decimal("100")
-                 / len(bills)).quantize(Decimal("0.01"))
-            )
-            if bills
-            else None
-        ),
-        "collected_revenue": str(unique_festival_revenue),
-        "revenue_share_percent": (
-            str(
-                (unique_festival_revenue * Decimal("100")
-                 / collected_revenue).quantize(Decimal("0.01"))
-            )
-            if collected_revenue
-            else None
-        ),
-        "calendar_coverage": HOLIDAY_DATA["coverage"],
-        "events": events,
-        "event_bill_count_including_overlaps": festival_bill_count,
-        "event_revenue_including_overlaps": str(festival_revenue),
-    }
+    return sorted(events, key=lambda event: (event["start"], event["name"]))
 
 
 def get_trends(
@@ -359,6 +323,8 @@ def get_trends(
                 "matched_product_revenue": ZERO,
                 "recorded_item_profit": ZERO,
                 "item_units": ZERO,
+                "courier_charges": ZERO,
+                "gpay_charges": ZERO,
             }
             period = _next_period(period, grain)
 
@@ -387,37 +353,6 @@ def get_trends(
         if range_start <= day <= range_end:
             periods[_period_start(day, grain)]["item_units"] += quantity
 
-    series = []
-    for period, values in sorted(periods.items()):
-        bill_count = values["bill_count"]
-        series.append({
-            "period_start": period.isoformat(),
-            "bill_count": bill_count,
-            "collected_revenue": str(values["collected_revenue"]),
-            "matched_product_revenue": str(
-                values["matched_product_revenue"]
-            ),
-            "recorded_item_profit": str(values["recorded_item_profit"]),
-            "items_per_bill": str(_average(values["item_units"], bill_count)),
-            "profit_per_bill": str(
-                _average(values["recorded_item_profit"], bill_count)
-            ),
-            "gross_margin_percent": (
-                str(
-                    (
-                        values["recorded_item_profit"]
-                        * Decimal("100")
-                        / values["matched_product_revenue"]
-                    ).quantize(Decimal("0.01"))
-                )
-                if values["matched_product_revenue"]
-                else None
-            ),
-            "average_bill_value": str(
-                _average(values["collected_revenue"], bill_count)
-            ),
-        })
-
     payment_totals: dict[str, dict[str, Any]] = defaultdict(
         lambda: {"bill_count": 0, "collected_revenue": ZERO}
     )
@@ -442,17 +377,53 @@ def get_trends(
         hour = _hour(sales_record_value(bill, "Time"))
         if day is not None and hour is not None:
             heatmap[day.weekday()][hour] += 1
+        courier = parse_decimal(sales_record_value(bill, "Courier Charges")) or ZERO
+        gpay = parse_decimal(sales_record_value(bill, "GPay Charges")) or ZERO
+        courier_charges += courier
+        gpay_charges += gpay
         if day is not None:
             weekday_totals[day.weekday()]["bill_count"] += 1
             bill_total = parse_decimal(sales_record_value(bill, "Final Total"))
             if bill_total is not None:
                 weekday_totals[day.weekday()]["collected_revenue"] += bill_total
-        courier_charges += (
-            parse_decimal(sales_record_value(bill, "Courier Charges")) or ZERO
-        )
-        gpay_charges += (
-            parse_decimal(sales_record_value(bill, "GPay Charges")) or ZERO
-        )
+            if range_start <= day <= range_end:
+                bucket = periods[_period_start(day, grain)]
+                bucket["courier_charges"] += courier
+                bucket["gpay_charges"] += gpay
+
+    series = []
+    for period, values in sorted(periods.items()):
+        bill_count = values["bill_count"]
+        series.append({
+            "period_start": period.isoformat(),
+            "bill_count": bill_count,
+            "collected_revenue": str(values["collected_revenue"]),
+            "matched_product_revenue": str(
+                values["matched_product_revenue"]
+            ),
+            "recorded_item_profit": str(values["recorded_item_profit"]),
+            "units_sold": str(values["item_units"]),
+            "items_per_bill": str(_average(values["item_units"], bill_count)),
+            "courier_charges": str(values["courier_charges"]),
+            "gpay_charges": str(values["gpay_charges"]),
+            "profit_per_bill": str(
+                _average(values["recorded_item_profit"], bill_count)
+            ),
+            "gross_margin_percent": (
+                str(
+                    (
+                        values["recorded_item_profit"]
+                        * Decimal("100")
+                        / values["matched_product_revenue"]
+                    ).quantize(Decimal("0.01"))
+                )
+                if values["matched_product_revenue"]
+                else None
+            ),
+            "average_bill_value": str(
+                _average(values["collected_revenue"], bill_count)
+            ),
+        })
 
     collected_revenue = sum(
         (
@@ -519,12 +490,12 @@ def get_trends(
             if matched_product_revenue
             else None
         ),
-        "festivals": _festival_summary(
-            bills,
-            start_date,
-            end_date,
-            collected_revenue,
-        ),
+        "festivals": _festival_summary(daily_totals, start_date, end_date),
+        "daily_revenue_series": [
+            {"period_start": day.isoformat(), "collected_revenue": str(values["collected_revenue"])}
+            for day, values in sorted(daily_totals.items(), key=lambda row: row[0] or date.min)
+            if day is not None and range_start <= day <= range_end
+        ],
         "payment_mix": [
             {
                 "payment_mode": mode,

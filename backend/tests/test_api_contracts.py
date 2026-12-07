@@ -143,6 +143,8 @@ def test_overview_api_preserves_historical_analytics_baseline(api_snapshot):
         "matched_product_revenue": "230",
         "recorded_item_profit": "50",
         "bill_count": 2,
+        "units_sold": "3",
+        "items_per_bill": "1.50",
         "average_collected_bill_value": "120.00",
     }
     assert [
