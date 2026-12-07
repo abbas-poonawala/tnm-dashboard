@@ -42,6 +42,8 @@ import {
   formatCount,
   formatCurrency,
 } from "../lib/format";
+import { getPareto } from "../services/api";
+import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 interface ProductRow extends Product {
   id: string;
@@ -185,6 +187,28 @@ export default function Products() {
     `analytics-products:${rangeKey}:${analyticsCategory}:${analyticsItem}:${analyticsOffset}`,
     fetchProductAnalytics
   );
+  const fetchPareto = useCallback(() => getPareto(range), [range]);
+  const paretoResource = useApiResource(`pareto:${rangeKey}`, fetchPareto);
+  const paretoData = paretoResource.data;
+  const paretoRows = useMemo(
+    () =>
+      (paretoData?.products ?? []).map((row) => ({
+        name: `${row.item} ${row.shade}`,
+        revenue: Number(row.matched_product_revenue),
+        cumulative: row.cumulative_percent === null ? null : Number(row.cumulative_percent),
+      })),
+    [paretoData]
+  );
+  const [paretoSearch, setParetoSearch] = useState("");
+  const [paretoTopN, setParetoTopN] = useState<number | "all">("all");
+
+  const filteredParetoRows = useMemo(() => {
+    const query = paretoSearch.trim().toLowerCase();
+    const matches = paretoRows.filter(
+      (row) => !query || row.name.toLowerCase().includes(query)
+    );
+    return paretoTopN === "all" ? matches : matches.slice(0, paretoTopN);
+  }, [paretoRows, paretoSearch, paretoTopN]);
   const productAnalytics = analyticsResource.data;
   const productWarnings = productAnalytics
     ? analyticsQualityWarnings(productAnalytics.data_quality)
@@ -556,7 +580,54 @@ export default function Products() {
           detail="Matching current filters"
         />
       </div>
-
+      <section className="overview-table-section">
+        <SectionHeader title="Revenue concentration" description="Products ranked by revenue, with cumulative share" />
+        {paretoData && (
+          <>
+          <div className="analytics-filter-toolbar">
+            <label>
+              <span>Search product</span>
+              <input
+                type="text"
+                value={paretoSearch}
+                onChange={(event) => setParetoSearch(event.target.value)}
+                placeholder="Search by article or shade"
+              />
+            </label>
+            <label>
+              <span>Show</span>
+              <select
+                value={paretoTopN}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setParetoTopN(value === "all" ? "all" : parseInt(value));
+                }}
+              >
+                <option value="all">All</option>
+                <option value={5}>Top 5</option>
+                <option value={10}>Top 10</option>
+                <option value={20}>Top 20</option>
+                <option value={50}>Top 50</option>
+              </select>
+            </label>
+          </div>
+          <DataQualityNotice warnings={analyticsQualityWarnings(paretoData.data_quality)} />
+          <div className="analytics-chart">
+            <ResponsiveContainer width="100%" height={320}>
+              <ComposedChart data={filteredParetoRows}>
+                <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
+                <XAxis dataKey="name" hide />
+                <YAxis yAxisId="left" />
+                <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" />
+                <Tooltip />
+                <Bar yAxisId="left" dataKey="revenue" fill="var(--chart-1)" name="Revenue" />
+                <Line yAxisId="right" dataKey="cumulative" stroke="var(--color-amber)" name="Cumulative %" dot={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </>
+      )}
+    </section>
       <section className="overview-table-section">
         <SectionHeader
           title="Product sales analytics"
@@ -697,7 +768,6 @@ export default function Products() {
           </>
         )}
       </section>
-
       <section className="overview-table-section">
         <SectionHeader
           title="All products"
