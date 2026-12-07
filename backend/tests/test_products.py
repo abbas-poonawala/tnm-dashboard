@@ -9,6 +9,7 @@ from app.data.cache import DatasetCache
 from app.services.products import (
     category_share,
     dead_stock,
+    margin_by_group,
     pareto,
     velocity,
 )
@@ -102,6 +103,15 @@ class ProductsTests(TestCase):
         categories = category_share(None, None)["categories"]
         total = sum(Decimal(c["share_percent"]) for c in categories)
         self.assertLessEqual(abs(total - 100), Decimal("0.01") * len(categories))
+
+    def test_margin_rows_include_shade_for_products(self):
+        rows = margin_by_group(None, None, "product")["rows"]
+        alpha = next(row for row in rows if row["name"] == "Alpha")
+        self.assertEqual(alpha["shade"], "001")
+
+    def test_category_margin_rows_have_no_shade(self):
+        rows = margin_by_group(None, None, "category")["rows"]
+        self.assertTrue(all(row["shade"] is None for row in rows))
 
     def test_dead_stock_value_matches_hand_sum(self):
         # Beta sold on 2/12/2026; Gamma never sold. As of 31/12/2026

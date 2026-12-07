@@ -134,6 +134,7 @@ def margin_by_group(start, end, level: Level) -> dict[str, Any]:
     for g in _rollup(groups, level):
         rows.append({
             "name": g.get("category") if level == "category" else g["item"],
+            "shade": g.get("shade") if level == "product" else None,
             "matched_product_revenue": _money(g["matched_product_revenue"]),
             "recorded_item_profit": _money(g["recorded_item_profit"]),
             "margin_percent": _percentage(

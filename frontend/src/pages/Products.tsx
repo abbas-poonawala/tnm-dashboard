@@ -230,6 +230,7 @@ export default function Products() {
     () =>
       (marginResource.data?.rows ?? []).map((row) => ({
         name: row.name,
+        tooltipLabel: row.shade?.trim() ? `${row.shade.trim()} ${row.name}` : row.name,
         value: row.margin_percent === null ? null : Number(row.margin_percent),
       })),
     [marginResource.data]

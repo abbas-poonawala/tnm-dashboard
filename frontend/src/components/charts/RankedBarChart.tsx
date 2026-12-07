@@ -13,6 +13,7 @@ import {
 
 export type RankedRow = {
   name: string;
+  tooltipLabel?: string;
   value: number | null;
   cumulative?: number | null;
 };
@@ -72,7 +73,11 @@ export default function RankedBarChart({
           <CartesianGrid stroke="var(--border-subtle)" horizontal={false} />
           <XAxis type="number" unit={unit} />
           <YAxis type="category" dataKey="name" width={180} />
-          <Tooltip />
+          <Tooltip
+            labelFormatter={(label, payload) =>
+              payload[0]?.payload?.tooltipLabel ?? label
+            }
+          />
           <Bar dataKey="value" fill="var(--chart-1)" name={valueLabel} />
           {target !== undefined && (
             <ReferenceLine x={target} stroke="var(--color-amber)" label={targetLabel} />
