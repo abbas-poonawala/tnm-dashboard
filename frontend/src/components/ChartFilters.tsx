@@ -1,22 +1,37 @@
 import type { TopN } from "../hooks/useFilteredRows";
 
+const DEFAULT_TOP_N_OPTIONS: readonly number[] = [10, 20, 50];
+
 type ChartFiltersProps = {
   search: string;
   onSearch: (value: string) => void;
   topN: TopN;
   onTopN: (value: TopN) => void;
+  searchLabel?: string;
+  searchPlaceholder?: string;
+  searchType?: "search" | "text";
+  topNOptions?: readonly number[];
 };
 
-export default function ChartFilters({ search, onSearch, topN, onTopN }: ChartFiltersProps) {
+export default function ChartFilters({
+  search,
+  onSearch,
+  topN,
+  onTopN,
+  searchLabel = "Search",
+  searchPlaceholder = "Name or shade",
+  searchType = "search",
+  topNOptions = DEFAULT_TOP_N_OPTIONS,
+}: ChartFiltersProps) {
   return (
     <div className="analytics-filter-toolbar">
       <label>
-        <span>Search</span>
+        <span>{searchLabel}</span>
         <input
-          type="search"
+          type={searchType}
           value={search}
           onChange={(event) => onSearch(event.target.value)}
-          placeholder="Name or shade"
+          placeholder={searchPlaceholder}
         />
       </label>
       <label>
@@ -29,9 +44,11 @@ export default function ChartFilters({ search, onSearch, topN, onTopN }: ChartFi
           }}
         >
           <option value="all">All</option>
-          <option value={10}>Top 10</option>
-          <option value={20}>Top 20</option>
-          <option value={50}>Top 50</option>
+          {topNOptions.map((option) => (
+            <option key={option} value={option}>
+              Top {option}
+            </option>
+          ))}
         </select>
       </label>
     </div>

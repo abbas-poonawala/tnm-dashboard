@@ -24,8 +24,10 @@ import {
   type SortingState,
 } from "@tanstack/react-table";
 
+import ChartFilters from "../components/ChartFilters";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterToolbar from "../components/FilterToolbar";
+import RankedBarChart from "../components/charts/RankedBarChart";
 import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
 import MetricCard from "../components/MetricCard";
@@ -34,7 +36,9 @@ import { Button } from "../components/ui/button";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useCatalogue } from "../context/CatalogueContext";
 import { useApiResource } from "../hooks/useApiResource";
+import { useFilteredRows } from "../hooks/useFilteredRows";
 import {
+  getPareto,
   getProductAnalytics,
   type Product,
   type ProductAnalyticsRow,
@@ -44,8 +48,6 @@ import {
   formatCount,
   formatCurrency,
 } from "../lib/format";
-import { getPareto } from "../services/api";
-import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 interface ProductRow extends Product {
   id: string;
@@ -196,21 +198,21 @@ export default function Products() {
     () =>
       (paretoData?.products ?? []).map((row) => ({
         name: `${row.item} ${row.shade}`,
-        revenue: Number(row.matched_product_revenue),
-        cumulative: row.cumulative_percent === null ? null : Number(row.cumulative_percent),
+        value: Number(row.matched_product_revenue),
+        cumulative:
+          row.cumulative_percent === null
+            ? null
+            : Number(row.cumulative_percent),
       })),
     [paretoData]
   );
-  const [paretoSearch, setParetoSearch] = useState("");
-  const [paretoTopN, setParetoTopN] = useState<number | "all">("all");
-
-  const filteredParetoRows = useMemo(() => {
-    const query = paretoSearch.trim().toLowerCase();
-    const matches = paretoRows.filter(
-      (row) => !query || row.name.toLowerCase().includes(query)
-    );
-    return paretoTopN === "all" ? matches : matches.slice(0, paretoTopN);
-  }, [paretoRows, paretoSearch, paretoTopN]);
+  const {
+    filtered: filteredParetoRows,
+    search: paretoSearch,
+    setSearch: setParetoSearch,
+    topN: paretoTopN,
+    setTopN: setParetoTopN,
+  } = useFilteredRows(paretoRows);
   const productAnalytics = analyticsResource.data;
   const productWarnings = productAnalytics
     ? analyticsQualityWarnings(productAnalytics.data_quality)
@@ -586,47 +588,23 @@ export default function Products() {
         <SectionHeader title="Revenue concentration" description="Products ranked by revenue, with cumulative share" />
         {paretoData && (
           <>
-          <div className="analytics-filter-toolbar">
-            <label>
-              <span>Search product</span>
-              <input
-                type="text"
-                value={paretoSearch}
-                onChange={(event) => setParetoSearch(event.target.value)}
-                placeholder="Search by article or shade"
-              />
-            </label>
-            <label>
-              <span>Show</span>
-              <select
-                value={paretoTopN}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setParetoTopN(value === "all" ? "all" : parseInt(value));
-                }}
-              >
-                <option value="all">All</option>
-                <option value={5}>Top 5</option>
-                <option value={10}>Top 10</option>
-                <option value={20}>Top 20</option>
-                <option value={50}>Top 50</option>
-              </select>
-            </label>
-          </div>
+          <ChartFilters
+            search={paretoSearch}
+            onSearch={setParetoSearch}
+            topN={paretoTopN}
+            onTopN={setParetoTopN}
+            searchLabel="Search product"
+            searchPlaceholder="Search by article or shade"
+            searchType="text"
+            topNOptions={[5, 10, 20, 50]}
+          />
           <DataQualityNotice warnings={analyticsQualityWarnings(paretoData.data_quality)} />
-          <div className="analytics-chart">
-            <ResponsiveContainer width="100%" height={320}>
-              <ComposedChart data={filteredParetoRows}>
-                <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
-                <XAxis dataKey="name" hide />
-                <YAxis yAxisId="left" />
-                <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" />
-                <Tooltip />
-                <Bar yAxisId="left" dataKey="revenue" fill="var(--chart-1)" name="Revenue" />
-                <Line yAxisId="right" dataKey="cumulative" stroke="var(--color-amber)" name="Cumulative %" dot={false} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
+          <RankedBarChart
+            rows={filteredParetoRows}
+            height={320}
+            showCumulative
+            valueLabel="Revenue"
+          />
         </>
       )}
     </section>
