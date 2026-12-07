@@ -1,5 +1,6 @@
 
 import { useCallback, useMemo, useState } from "react";
+import ServerPagination from "../components/ServerPagination";
 import StateMessage from "../components/StateMessage";
 import {
   ArrowDown,
@@ -703,33 +704,13 @@ export default function Products() {
               emptyMessage="No product sales match these filters."
             />
             {productAnalytics.total > 100 && (
-              <div className="transaction-server-pagination">
-                <span>
-                  Showing {formatCount(analyticsOffset + 1)}–
-                  {formatCount(Math.min(analyticsOffset + 100, productAnalytics.total))} of{" "}
-                  {formatCount(productAnalytics.total)}
-                </span>
-                <div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={analyticsOffset === 0 || analyticsResource.loading}
-                    onClick={() => setAnalyticsOffset(Math.max(0, analyticsOffset - 100))}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={analyticsOffset + 100 >= productAnalytics.total || analyticsResource.loading}
-                    onClick={() => setAnalyticsOffset(analyticsOffset + 100)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
+              <ServerPagination
+                offset={analyticsOffset}
+                pageSize={100}
+                total={productAnalytics.total}
+                loading={analyticsResource.loading}
+                onOffsetChange={setAnalyticsOffset}
+              />
             )}
             {selectedAnalyticsProduct && (
               <aside className="analytics-product-detail">

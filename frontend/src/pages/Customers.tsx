@@ -1,4 +1,5 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
+import ServerPagination from "../components/ServerPagination";
 import StateMessage from "../components/StateMessage";
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
@@ -316,35 +317,13 @@ export default function Customers() {
             }
           />
           {total > PAGE_SIZE && (
-            <div className="transaction-server-pagination">
-              <span>
-                Showing {formatCount(offset + 1)}–
-                {formatCount(Math.min(offset + PAGE_SIZE, total))} of{" "}
-                {formatCount(total)}
-              </span>
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={offset === 0 || customersResource.loading}
-                  onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                >
-                  Previous
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={
-                    offset + PAGE_SIZE >= total || customersResource.loading
-                  }
-                  onClick={() => setOffset(offset + PAGE_SIZE)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
+            <ServerPagination
+              offset={offset}
+              pageSize={PAGE_SIZE}
+              total={total}
+              loading={customersResource.loading}
+              onOffsetChange={setOffset}
+            />
           )}
         </>
       )}

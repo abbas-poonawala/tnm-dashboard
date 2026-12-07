@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import ServerPagination from "../components/ServerPagination";
 import StateMessage from "../components/StateMessage";
 import { X } from "lucide-react";
 import ContextualQuip from "../components/ContextualQuip";
@@ -165,8 +166,6 @@ export default function Transactions() {
           : []),
       ]
     : [];
-  const hasPrevious = offset > 0;
-  const hasNext = offset + pageSize < total;
   const details = detailResource.data?.records ?? [];
   const selectedTransactions = details.filter(
     (transaction) => transaction.bill_no === selectedBillNo
@@ -281,48 +280,21 @@ export default function Transactions() {
                 : "No transactions match this search or payment mode."
             }
           />
-          <div className="transaction-server-pagination">
-            <span>
-              {total > 0
-                ? `Showing ${formatCount(offset + 1)}–${formatCount(Math.min(offset + pageSize, total))} of ${formatCount(total)} matching bills`
-                : "No matching bills"}
-            </span>
-            <div>
-              <label className="data-table-page-size">
-                <span>Show</span>
-                <select
-                  aria-label="Bills per page"
-                  value={pageSize}
-                  onChange={(event) => {
-                    setPageSize(Number(event.target.value));
-                    setOffset(0);
-                  }}
-                >
-                  {PAGE_SIZE_OPTIONS.map((size) => (
-                    <option key={size} value={size}>{size}</option>
-                  ))}
-                </select>
-              </label>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!hasPrevious || transactionsResource.loading}
-                onClick={() => setOffset(Math.max(0, offset - pageSize))}
-              >
-                Previous
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!hasNext || transactionsResource.loading}
-                onClick={() => setOffset(offset + pageSize)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
+          <ServerPagination
+            offset={offset}
+            pageSize={pageSize}
+            total={total}
+            loading={transactionsResource.loading}
+            onOffsetChange={setOffset}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setOffset(0);
+            }}
+            pageSizeOptions={PAGE_SIZE_OPTIONS}
+            pageSizeLabel="Bills per page"
+            itemLabel="matching bills"
+            emptyMessage="No matching bills"
+          />
         </>
       )}
 
