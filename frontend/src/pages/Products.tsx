@@ -1,5 +1,6 @@
 
 import { useCallback, useMemo, useState } from "react";
+import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import ServerPagination from "../components/ServerPagination";
 import StateMessage from "../components/StateMessage";
 import {
@@ -41,9 +42,12 @@ import {
   getPareto,
   getProductAnalytics,
   getProductMargin,
+  getProductRollup,
   type Product,
   type ProductLevel,
   type ProductAnalyticsRow,
+  type ProductRollupLevel,
+  type ProductRollupRow,
 } from "../services/api";
 import { loadSettings } from "../lib/settings";
 import {
@@ -175,6 +179,7 @@ export default function Products() {
   const [analyticsItem, setAnalyticsItem] = useState("");
   const [analyticsOffset, setAnalyticsOffset] = useState(0);
   const [marginLevel, setMarginLevel] = useState<ProductLevel>("product");
+  const [rollupLevel, setRollupLevel] = useState<ProductRollupLevel>("item");
   const [marginTarget] = useState(() => loadSettings().marginTarget);
   const [selectedAnalyticsProduct, setSelectedAnalyticsProduct] =
     useState<ProductAnalyticsRow | null>(null);
@@ -243,6 +248,23 @@ export default function Products() {
     topN: marginTopN,
     setTopN: setMarginTopN,
   } = useFilteredRows(marginRows);
+  const fetchRollup = useCallback(
+    () => getProductRollup({ ...range, level: rollupLevel }),
+    [range, rollupLevel]
+  );
+  const rollupResource = useApiResource(
+    `product-rollup:${rangeKey}:${rollupLevel}`,
+    fetchRollup
+  );
+  const rollupRows = rollupResource.data?.rows ?? [];
+  const scatterRows = rollupRows
+    .filter((row) => row.recorded_margin_percent !== null && Number(row.matched_product_revenue) > 0)
+    .map((row) => ({
+      ...row,
+      name: formatItemShade(row.item, row.shade),
+      revenue: Number(row.matched_product_revenue),
+      margin: Number(row.recorded_margin_percent),
+    }));
   const productAnalytics = analyticsResource.data;
   const productWarnings = productAnalytics
     ? analyticsQualityWarnings(productAnalytics.data_quality)
@@ -524,6 +546,16 @@ export default function Products() {
     },
   ];
 
+  const rollupColumns: TableColumn<ProductRollupRow>[] = [
+    { key: "category", label: "Category" },
+    { key: "item", label: "Product", render: (_value, row) => formatItemShade(row.item, row.shade) },
+    { key: "matched_product_revenue", label: "Revenue", align: "right", render: (value) => formatCurrency(value as string) },
+    { key: "category_share_percent", label: "Category share", align: "right", render: (value) => value === null ? "—" : `${value}%` },
+    { key: "shade_concentration_percent", label: "Top shade share", align: "right", render: (value) => value === null ? "—" : `${value}%` },
+    { key: "units_per_day", label: "Units / day", align: "right", render: (value) => value === null ? "—" : formatCount(value as string) },
+    { key: "stock_value_at_cost", label: "Stock value at cost", align: "right", render: (value) => formatCurrency(value as string | null) },
+  ];
+
   const table = useReactTable({
     data: rows,
     columns,
@@ -651,6 +683,33 @@ export default function Products() {
             </ChartFilters>
             <DataQualityNotice warnings={analyticsQualityWarnings(marginResource.data.data_quality)} />
             <RankedBarChart rows={filteredMarginRows} unit="%" target={marginTarget} targetLabel={`Target ${marginTarget}%`} valueLabel="Margin" height={360} />
+          </>
+        )}
+      </section>
+      <section className="overview-table-section">
+        <SectionHeader title="Item and shade rollup" description="Revenue, category share, velocity, concentration and stock value" />
+        {rollupResource.loading && <StateMessage variant="loading">Loading product rollup...</StateMessage>}
+        {rollupResource.error && <StateMessage variant="error" title="Product rollup could not be loaded.">{rollupResource.error}</StateMessage>}
+        {rollupResource.data && (
+          <>
+            <div className="analytics-filter-toolbar">
+              <label><span>Level</span><select value={rollupLevel} onChange={(event) => setRollupLevel(event.target.value as ProductRollupLevel)} aria-label="Product rollup level">
+                <option value="item">Item</option><option value="shade">Shade</option>
+              </select></label>
+            </div>
+            <DataQualityNotice warnings={analyticsQualityWarnings(rollupResource.data.data_quality)} />
+            <DataTable columns={rollupColumns} data={rollupRows} rowKey={(row) => `${row.category}-${row.item}-${row.shade ?? "item"}`} emptyMessage="No products match this period." />
+            <div className="analytics-chart">
+              <ResponsiveContainer width="100%" height={320}>
+                <ScatterChart>
+                  <CartesianGrid stroke="var(--border-subtle)" />
+                  <XAxis dataKey="revenue" name="Revenue" tickFormatter={(value: number) => formatCurrency(value)} />
+                  <YAxis dataKey="margin" name="Margin" unit="%" />
+                  <Tooltip formatter={(value, name) => name === "Revenue" ? formatCurrency(Number(value)) : `${Number(value).toFixed(2)}%`} />
+                  <Scatter data={scatterRows} fill="var(--chart-1)" />
+                </ScatterChart>
+              </ResponsiveContainer>
+            </div>
           </>
         )}
       </section>
