@@ -1,20 +1,14 @@
-from datetime import date, datetime, timezone
+from datetime import date
 from unittest.mock import patch
 
-from app.data.schemas import DataSnapshot
+from conftest import make_snapshot, record
+
 from app.services.market_basket import get_product_affinity
-
-
-def _record(**values):
-    return {
-        key.casefold().replace(" ", "").replace("/", ""): value
-        for key, value in values.items()
-    }
 
 
 def _snapshot(bill_items, catalog=None, dates=None):
     bills = [
-        _record(
+        record(
             **{
                 "Bill No": str(index + 1),
                 "Date": dates[index] if dates else "01/12/2026",
@@ -29,19 +23,14 @@ def _snapshot(bill_items, catalog=None, dates=None):
             quantity = entry[2] if len(entry) > 2 else 1
             lines.append((
                 bill,
-                _record(
+                record(
                     Item=item,
                     **{"Shade / Variant": shade, "Qty": quantity},
                 ),
             ))
-    return DataSnapshot(
+    return make_snapshot(
         catalog={"products": catalog or []},
         sales={"records": {"Bills": bills}, "matched_bill_lines": lines},
-        suppliers={},
-        registry=[],
-        loaded_at=datetime.now(timezone.utc),
-        request_count=0,
-        request_counts={},
     )
 
 
@@ -131,27 +120,22 @@ def test_different_articles_in_a_bill_create_a_combination():
 
 
 def test_duplicate_bill_numbers_are_excluded_using_normalized_identity():
-    first = _record(**{"Bill No": "B-1", "Date": "01/12/2026"})
-    duplicate = _record(**{"Bill No": " b 1 ", "Date": "02/12/2026"})
-    third = _record(**{"Bill No": "B-2", "Date": "03/12/2026"})
-    snapshot = DataSnapshot(
+    first = record(**{"Bill No": "B-1", "Date": "01/12/2026"})
+    duplicate = record(**{"Bill No": " b 1 ", "Date": "02/12/2026"})
+    third = record(**{"Bill No": "B-2", "Date": "03/12/2026"})
+    snapshot = make_snapshot(
         catalog={"products": []},
         sales={
             "records": {"Bills": [first, duplicate, third]},
             "matched_bill_lines": [
-                (first, _record(Item="A")),
-                (first, _record(Item="B")),
-                (duplicate, _record(Item="A")),
-                (duplicate, _record(Item="B")),
-                (third, _record(Item="A")),
-                (third, _record(Item="B")),
+                (first, record(Item="A")),
+                (first, record(Item="B")),
+                (duplicate, record(Item="A")),
+                (duplicate, record(Item="B")),
+                (third, record(Item="A")),
+                (third, record(Item="B")),
             ],
         },
-        suppliers={},
-        registry=[],
-        loaded_at=datetime.now(timezone.utc),
-        request_count=0,
-        request_counts={},
     )
 
     result = _affinity(snapshot, min_bills=2)

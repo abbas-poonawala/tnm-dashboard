@@ -1,32 +1,17 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 import pytest
 
+from conftest import sales_sheets, snapshot_from_sheets
+
 from app.data.cache import DatasetCache
-from app.data.schemas import DataSnapshot
-from app.services.analytics import build_analytics_precomputation
-from app.services.sales import EXPECTED_HEADERS, build_sales_workspace
 from app.services.trends import get_trends
 
 
 def _snapshot(bills, items):
-    sheets = {
-        "Bills": [EXPECTED_HEADERS["Bills"], *bills],
-        "BillItems": [EXPECTED_HEADERS["BillItems"], *items],
-        "Customers": [EXPECTED_HEADERS["Customers"]],
-        "Profit": [EXPECTED_HEADERS["Profit"]],
-    }
-    sales = build_sales_workspace(sheets)
-    return DataSnapshot(
+    return snapshot_from_sheets(
+        sales_sheets(bills=bills, items=items),
         catalog={"products": []},
-        derived_sales={
-            "analytics": build_analytics_precomputation(sales, []),
-        },
-        sales=sales,
         suppliers={},
-        registry=[],
-        loaded_at=datetime.now(timezone.utc),
-        request_count=0,
-        request_counts={},
     )
 
 

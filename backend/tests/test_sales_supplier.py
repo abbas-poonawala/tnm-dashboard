@@ -1,16 +1,10 @@
-from datetime import datetime, timezone
 from unittest import TestCase
 from unittest.mock import patch
 
 from app.data.cache import DatasetCache
-from app.data.schemas import DataSnapshot
 from app.services.catalog import build_catalog
 from app.services.sales import (
-    EXPECTED_HEADERS,
     audit_sales_data,
-    build_customer_transactions,
-    build_sales_transactions,
-    build_sales_workspace,
     get_sales_workspace,
     get_sales_transactions,
 )
@@ -22,51 +16,37 @@ from app.services.suppliers import (
     get_supplier_data,
 )
 from app.api.sources import read_registry
+from conftest import make_snapshot, sales_sheets, snapshot_from_sheets
 
 
 def _sales_sheets():
-    return {
-        "Bills": [
-            EXPECTED_HEADERS["Bills"],
+    return sales_sheets(
+        bills=[
             ["B-1", "C-1", "1/10/2026", "10:00", "cash", "", "", "100", "40", ""],
             ["B-2", "C-1", "29/7/2026", "09:00", "CASH", "", "", "80", "30", ""],
         ],
-        "BillItems": [
-            EXPECTED_HEADERS["BillItems"],
+        items=[
             ["B-1", "Aster", "001", "1", "100", "40", "100"],
         ],
-        "Customers": [
-            EXPECTED_HEADERS["Customers"],
+        customers=[
             ["C-1", "Private Customer", "111", "222", "", "", "180", "2", "0"],
         ],
-        "Profit": [EXPECTED_HEADERS["Profit"]],
-    }
+    )
 
 
-def _derived_sales(sales):
-    transactions = build_sales_transactions(sales)
-    return {
-        "transactions": transactions,
-        "customer_transactions": build_customer_transactions(
-            sales,
-            transactions,
-        ),
-    }
+def _snapshot(sheets):
+    return snapshot_from_sheets(
+        sheets,
+        catalog={},
+        suppliers={},
+        include_analytics=False,
+        include_transactions=True,
+    )
 
 
 class SharedSalesSupplierTests(TestCase):
     def test_customer_profiles_and_purchase_history_use_shared_sales_cache(self):
-        sales = build_sales_workspace(_sales_sheets())
-        snapshot = DataSnapshot(
-            catalog={},
-            derived_sales=_derived_sales(sales),
-            sales=sales,
-            suppliers={},
-            registry=[],
-            loaded_at=datetime.now(timezone.utc),
-            request_count=0,
-            request_counts={},
-        )
+        snapshot = _snapshot(_sales_sheets())
 
         with (
             patch(
@@ -75,7 +55,7 @@ class SharedSalesSupplierTests(TestCase):
             ),
             patch(
                 "app.services.sales.get_sales_workspace",
-                return_value=sales,
+                return_value=snapshot.sales,
             ),
         ):
             result = get_customers(limit=10)
@@ -107,17 +87,7 @@ class SharedSalesSupplierTests(TestCase):
         sheets["Customers"].append([
             "C-1", "Second Customer Record", "333", "", "", "", "0", "0", "0",
         ])
-        sales = build_sales_workspace(sheets)
-        snapshot = DataSnapshot(
-            catalog={},
-            derived_sales=_derived_sales(sales),
-            sales=sales,
-            suppliers={},
-            registry=[],
-            loaded_at=datetime.now(timezone.utc),
-            request_count=0,
-            request_counts={},
-        )
+        snapshot = _snapshot(sheets)
 
         with patch(
             "app.services.customers.get_data_cache",
@@ -135,17 +105,7 @@ class SharedSalesSupplierTests(TestCase):
         self.assertTrue(all(row["transaction_count"] is None for row in duplicate_records))
 
     def test_transactions_sort_parsed_dates_and_preserve_raw_payment_mode(self):
-        sales = build_sales_workspace(_sales_sheets())
-        snapshot = DataSnapshot(
-            catalog={},
-            derived_sales=_derived_sales(sales),
-            sales=sales,
-            suppliers={},
-            registry=[],
-            loaded_at=datetime.now(timezone.utc),
-            request_count=0,
-            request_counts={},
-        )
+        snapshot = _snapshot(_sales_sheets())
         cache = DatasetCache(lambda: snapshot)
 
         with patch("app.services.sales.get_data_cache", return_value=cache):
@@ -179,17 +139,7 @@ class SharedSalesSupplierTests(TestCase):
         sheets["BillItems"].append([
             "ORPHAN", "Aster", "002", "1", "100", "40", "100",
         ])
-        sales = build_sales_workspace(sheets)
-        snapshot = DataSnapshot(
-            catalog={},
-            derived_sales=_derived_sales(sales),
-            sales=sales,
-            suppliers={},
-            registry=[],
-            loaded_at=datetime.now(timezone.utc),
-            request_count=0,
-            request_counts={},
-        )
+        snapshot = _snapshot(sheets)
 
         with patch(
             "app.services.sales.get_data_cache",
@@ -202,14 +152,10 @@ class SharedSalesSupplierTests(TestCase):
         self.assertTrue(all(not row["items"] for row in duplicated))
 
     def test_catalog_sales_and_supplier_services_share_one_cached_snapshot(self):
-        snapshot = DataSnapshot(
+        snapshot = make_snapshot(
             catalog={"products": ["cached-catalog"]},
             sales={"records": {"Bills": []}},
             suppliers={"suppliers": ["cached-suppliers"]},
-            registry=[],
-            loaded_at=datetime.now(timezone.utc),
-            request_count=0,
-            request_counts={},
         )
         calls = 0
 
