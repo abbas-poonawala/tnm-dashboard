@@ -146,11 +146,6 @@ def get_products():
     try:
         snapshot = get_data_cache().get()
 
-        if not snapshot.valued_catalog:
-            raise RuntimeError(
-                "The shared snapshot does not contain a valued catalogue."
-            )
-
         return snapshot.valued_catalog
 
     except Exception as exc:
@@ -168,11 +163,6 @@ def get_products():
 def get_catalog_audit():
     try:
         snapshot = get_data_cache().get()
-
-        if not snapshot.catalog_audit:
-            raise RuntimeError(
-                "The shared snapshot does not contain a catalogue audit."
-            )
 
         return snapshot.catalog_audit
 
