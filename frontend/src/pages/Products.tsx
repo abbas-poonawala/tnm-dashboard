@@ -24,6 +24,9 @@ import {
 
 import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterToolbar from "../components/FilterToolbar";
+import ChartFilters from "../components/ChartFilters";
+import StateMessage from "../components/StateMessage";
+import RankedBarChart from "../components/charts/RankedBarChart";
 import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
 import MetricCard from "../components/MetricCard";
@@ -32,11 +35,15 @@ import { Button } from "../components/ui/button";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useCatalogue } from "../context/CatalogueContext";
 import { useApiResource } from "../hooks/useApiResource";
+import { useFilteredRows } from "../hooks/useFilteredRows";
 import {
   getProductAnalytics,
+  getProductMargin,
   type Product,
+  type ProductLevel,
   type ProductAnalyticsRow,
 } from "../services/api";
+import { loadSettings } from "../lib/settings";
 import {
   analyticsQualityWarnings,
   formatCount,
@@ -166,6 +173,8 @@ export default function Products() {
   const [analyticsItemDraft, setAnalyticsItemDraft] = useState("");
   const [analyticsItem, setAnalyticsItem] = useState("");
   const [analyticsOffset, setAnalyticsOffset] = useState(0);
+  const [marginLevel, setMarginLevel] = useState<ProductLevel>("product");
+  const [marginTarget] = useState(() => loadSettings().marginTarget);
   const [selectedAnalyticsProduct, setSelectedAnalyticsProduct] =
     useState<ProductAnalyticsRow | null>(null);
   const [sorting, setSorting] = useState<SortingState>([
@@ -209,6 +218,16 @@ export default function Products() {
     );
     return paretoTopN === "all" ? matches : matches.slice(0, paretoTopN);
   }, [paretoRows, paretoSearch, paretoTopN]);
+  const fetchMargin = useCallback(() => getProductMargin({ ...range, level: marginLevel }), [range, marginLevel]);
+  const marginResource = useApiResource(`product-margin:${rangeKey}:${marginLevel}`, fetchMargin);
+  const marginRows = useMemo(
+    () => (marginResource.data?.rows ?? []).map((row) => ({
+      name: row.name,
+      value: row.margin_percent === null ? null : Number(row.margin_percent),
+    })),
+    [marginResource.data]
+  );
+  const { filtered: filteredMarginRows, search: marginSearch, setSearch: setMarginSearch, topN: marginTopN, setTopN: setMarginTopN } = useFilteredRows(marginRows);
   const productAnalytics = analyticsResource.data;
   const productWarnings = productAnalytics
     ? analyticsQualityWarnings(productAnalytics.data_quality)
@@ -628,6 +647,22 @@ export default function Products() {
         </>
       )}
     </section>
+      <section className="overview-table-section">
+        <SectionHeader title="Margin by product or category" description={`Recorded item profit as a share of matched revenue. Target: ${marginTarget}%.`} />
+        {marginResource.loading && <StateMessage variant="loading">Loading margin analytics...</StateMessage>}
+        {marginResource.error && <StateMessage variant="error" title="Margin analytics could not be loaded.">{marginResource.error}</StateMessage>}
+        {marginResource.data && (
+          <>
+            <ChartFilters search={marginSearch} onSearch={setMarginSearch} topN={marginTopN} onTopN={setMarginTopN}>
+              <label><span>Level</span><select value={marginLevel} onChange={(event) => setMarginLevel(event.target.value as ProductLevel)} aria-label="Margin level">
+                <option value="product">Product</option><option value="category">Category</option>
+              </select></label>
+            </ChartFilters>
+            <DataQualityNotice warnings={analyticsQualityWarnings(marginResource.data.data_quality)} />
+            <RankedBarChart rows={filteredMarginRows} unit="%" target={marginTarget} targetLabel={`Target ${marginTarget}%`} valueLabel="Margin" height={360} />
+          </>
+        )}
+      </section>
       <section className="overview-table-section">
         <SectionHeader
           title="Product sales analytics"

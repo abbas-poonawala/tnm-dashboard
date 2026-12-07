@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { TopN } from "../hooks/useFilteredRows";
 
 type ChartFiltersProps = {
@@ -5,9 +6,10 @@ type ChartFiltersProps = {
   onSearch: (value: string) => void;
   topN: TopN;
   onTopN: (value: TopN) => void;
+  children?: ReactNode;
 };
 
-export default function ChartFilters({ search, onSearch, topN, onTopN }: ChartFiltersProps) {
+export default function ChartFilters({ search, onSearch, topN, onTopN, children }: ChartFiltersProps) {
   return (
     <div className="analytics-filter-toolbar">
       <label>
@@ -34,6 +36,7 @@ export default function ChartFilters({ search, onSearch, topN, onTopN }: ChartFi
           <option value={50}>Top 50</option>
         </select>
       </label>
+      {children}
     </div>
   );
 }
