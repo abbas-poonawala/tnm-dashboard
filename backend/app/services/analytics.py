@@ -376,16 +376,6 @@ def _combine_product_groups(
     return groups, unmatched_count, invalid_numeric_rows
 
 
-def _catalog_index_for_snapshot(
-    snapshot: DataSnapshot,
-) -> tuple[dict[tuple[str, str], dict[str, Any]], set[tuple[str, str]]]:
-    analytics_data = snapshot.derived_sales["analytics"]
-    return (
-        analytics_data["catalog_index"],
-        analytics_data["ambiguous_catalog_keys"],
-    )
-
-
 def _groups_for_snapshot(
     snapshot: DataSnapshot,
     start_date: date | None,

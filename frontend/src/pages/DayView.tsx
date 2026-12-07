@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
@@ -10,17 +11,12 @@ import {
   formatCount,
   formatCurrency,
 } from "../lib/format";
-import { localIsoDate } from "../lib/dates";
+import { formatFullDate, localIsoDate, shiftDate } from "../lib/dates";
 import { getOverviewAnalytics, type OverviewAnalytics } from "../services/api";
 import { Button } from "../components/ui/button";
 
 type CategoryRow = OverviewAnalytics["category_breakdown"][number];
 type ProductRow = OverviewAnalytics["top_products"][number];
-
-function shiftDate(value: string, days: number): string {
-  const [year, month, day] = value.split("-").map(Number);
-  return localIsoDate(new Date(year, month - 1, day + days));
-}
 
 const categoryColumns: TableColumn<CategoryRow>[] = [
   { key: "category", label: "Category" },
@@ -83,9 +79,7 @@ export default function DayView() {
     resource.data?.date_range.start_date === selectedDate
       ? resource.data
       : null;
-  const displayDate = new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "full",
-  }).format(new Date(`${selectedDate}T00:00:00`));
+  const displayDate = formatFullDate(selectedDate);
 
   return (
     <div className="overview-page">
@@ -139,15 +133,14 @@ export default function DayView() {
       </section>
 
       {resource.loading && !data && (
-        <p className="data-message" role="status">
+        <StateMessage variant="loading">
           Loading this day’s analytics...
-        </p>
+        </StateMessage>
       )}
       {resource.error && (
-        <div className="data-error" role="alert">
-          <p>Daily analytics could not be loaded.</p>
-          <p>{resource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Daily analytics could not be loaded.">
+          {resource.error}
+        </StateMessage>
       )}
 
       {data && (
@@ -185,7 +178,9 @@ export default function DayView() {
           </div>
 
           {data.metrics.bill_count === 0 && (
-            <p className="data-message">No sales recorded on this day.</p>
+            <StateMessage variant="empty">
+              No sales recorded on this day.
+            </StateMessage>
           )}
 
           <section className="overview-table-section">

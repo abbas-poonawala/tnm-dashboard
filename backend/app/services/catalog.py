@@ -73,15 +73,6 @@ def cell(row: list, index: int | None) -> Any:
     return value if str(value).strip() else None
 
 
-def escaped_tab_range(
-    tab_name: str,
-    start_row: int,
-    end_col: str = "J",
-) -> str:
-    safe_name = tab_name.replace("'", "''")
-    return f"'{safe_name}'!A{start_row}:{end_col}"
-
-
 def parse_registry_rows(
     registry_rows: list[list[Any]],
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:

@@ -1,4 +1,6 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
+import ServerPagination from "../components/ServerPagination";
+import StateMessage from "../components/StateMessage";
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { FormEvent } from "react";
@@ -190,15 +192,12 @@ export default function Customers() {
       />
 
       {loadingResults && (
-        <p className="data-message" role="status">
-          Searching customers...
-        </p>
+        <StateMessage variant="loading">Searching customers...</StateMessage>
       )}
       {customersResource.error && (
-        <div className="data-error" role="alert">
-          <p>Customer records could not be loaded.</p>
-          <p>{customersResource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Customer records could not be loaded.">
+          {customersResource.error}
+        </StateMessage>
       )}
       {result && (
         <>
@@ -318,35 +317,13 @@ export default function Customers() {
             }
           />
           {total > PAGE_SIZE && (
-            <div className="transaction-server-pagination">
-              <span>
-                Showing {formatCount(offset + 1)}–
-                {formatCount(Math.min(offset + PAGE_SIZE, total))} of{" "}
-                {formatCount(total)}
-              </span>
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={offset === 0 || customersResource.loading}
-                  onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                >
-                  Previous
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={
-                    offset + PAGE_SIZE >= total || customersResource.loading
-                  }
-                  onClick={() => setOffset(offset + PAGE_SIZE)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
+            <ServerPagination
+              offset={offset}
+              pageSize={PAGE_SIZE}
+              total={total}
+              loading={customersResource.loading}
+              onOffsetChange={setOffset}
+            />
           )}
         </>
       )}
@@ -378,14 +355,14 @@ export default function Customers() {
             </div>
 
             {detailResource.loading && (
-              <p className="data-message" role="status">
+              <StateMessage variant="loading">
                 Loading customer profile...
-              </p>
+              </StateMessage>
             )}
             {detailResource.error && (
-              <div className="data-error" role="alert">
+              <StateMessage variant="error">
                 {detailResource.error}
-              </div>
+              </StateMessage>
             )}
             {customer && (
               <>

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
@@ -167,13 +168,12 @@ export default function Categories() {
       />
 
       {resource.loading && (
-        <p className="data-message" role="status">Loading category analytics...</p>
+        <StateMessage variant="loading">Loading category analytics...</StateMessage>
       )}
       {resource.error && (
-        <div className="data-error" role="alert">
-          <p>Category analytics could not be loaded.</p>
-          <p>{resource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Category analytics could not be loaded.">
+          {resource.error}
+        </StateMessage>
       )}
 
       {result && (
@@ -182,15 +182,17 @@ export default function Categories() {
             warnings={warnings}
           />
           {catalogueLoading && (
-            <p className="data-message" role="status">
+            <StateMessage variant="loading">
               Loading catalogue subcategory labels...
-            </p>
+            </StateMessage>
           )}
           {catalogueError && (
-            <div className="data-error" role="alert">
-              <p>Catalogue subcategory labels could not be loaded.</p>
-              <p>{catalogueError}</p>
-            </div>
+            <StateMessage
+              variant="error"
+              title="Catalogue subcategory labels could not be loaded."
+            >
+              {catalogueError}
+            </StateMessage>
           )}
           <div className="metrics-grid">
             <MetricCard

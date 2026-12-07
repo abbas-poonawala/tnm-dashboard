@@ -1,24 +1,15 @@
-from datetime import datetime, timezone
 from unittest.mock import patch
 
 import pytest
 
-from app.data.schemas import DataSnapshot
+from conftest import make_snapshot, record
+
 from app.services.customers import get_customer, get_customers
-
-
-def _record(row, **values):
-    record = {
-        key.casefold().replace(" ", "").replace("/", ""): value
-        for key, value in values.items()
-    }
-    record["_row"] = row
-    return record
 
 
 def _snapshot():
     customers = [
-        _record(
+        record(
             2,
             **{
                 "Customer ID": "C-101",
@@ -26,7 +17,7 @@ def _snapshot():
                 "Phone1": "9876543210",
             },
         ),
-        _record(
+        record(
             3,
             **{
                 "Customer ID": "",
@@ -34,21 +25,21 @@ def _snapshot():
                 "Phone1": "5550001234",
             },
         ),
-        _record(
+        record(
             4,
             **{
                 "Customer ID": "DUP-1",
                 "Customer Name": "Duplicate One",
             },
         ),
-        _record(
+        record(
             5,
             **{
                 "Customer ID": " dup 1 ",
                 "Customer Name": "Duplicate Two",
             },
         ),
-        _record(
+        record(
             6,
             **{
                 "Customer ID": "C-202",
@@ -58,7 +49,7 @@ def _snapshot():
         ),
     ]
     bills = [
-        _record(
+        record(
             2,
             **{
                 "Bill No": "B-101",
@@ -66,7 +57,7 @@ def _snapshot():
                 "Date": "01/12/2026",
             },
         ),
-        _record(
+        record(
             3,
             **{
                 "Bill No": "B-DUP",
@@ -76,7 +67,7 @@ def _snapshot():
         ),
     ]
     bill_items = [
-        _record(
+        record(
             2,
             **{
                 "Bill No": "B-101",
@@ -88,7 +79,7 @@ def _snapshot():
                 "Total": "10",
             },
         ),
-        _record(
+        record(
             3,
             **{
                 "Bill No": "B-DUP",
@@ -101,8 +92,7 @@ def _snapshot():
             },
         ),
     ]
-    return DataSnapshot(
-        catalog={},
+    return make_snapshot(
         derived_sales={
             "customer_transactions": {
                 "c101": [{"bill_no": "B-101", "items": []}],
@@ -115,11 +105,6 @@ def _snapshot():
                 "BillItems": bill_items,
             }
         },
-        suppliers={},
-        registry=[],
-        loaded_at=datetime.now(timezone.utc),
-        request_count=0,
-        request_counts={},
     )
 
 

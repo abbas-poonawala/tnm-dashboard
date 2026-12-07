@@ -1,4 +1,6 @@
 import { useCallback, useState } from "react";
+import ServerPagination from "../components/ServerPagination";
+import StateMessage from "../components/StateMessage";
 import { X } from "lucide-react";
 import ContextualQuip from "../components/ContextualQuip";
 import DataTable, { type TableColumn } from "../components/DataTable";
@@ -164,8 +166,6 @@ export default function Transactions() {
           : []),
       ]
     : [];
-  const hasPrevious = offset > 0;
-  const hasNext = offset + pageSize < total;
   const details = detailResource.data?.records ?? [];
   const selectedTransactions = details.filter(
     (transaction) => transaction.bill_no === selectedBillNo
@@ -244,24 +244,25 @@ export default function Transactions() {
       />
 
       {transactionsResource.loading && (
-        <p className="data-message" role="status">Loading transactions...</p>
+        <StateMessage variant="loading">Loading transactions...</StateMessage>
       )}
       {transactionsResource.error && (
-        <div className="data-error" role="alert">
-          <p>Transactions could not be loaded.</p>
-          <p>{transactionsResource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Transactions could not be loaded.">
+          {transactionsResource.error}
+        </StateMessage>
       )}
       {salesSummaryResource.loading && (
-        <p className="data-message" role="status">
+        <StateMessage variant="loading">
           Loading sales data-quality summary...
-        </p>
+        </StateMessage>
       )}
       {salesSummaryResource.error && (
-        <div className="data-error" role="alert">
-          <p>Sales data-quality summary could not be loaded.</p>
-          <p>{salesSummaryResource.error}</p>
-        </div>
+        <StateMessage
+          variant="error"
+          title="Sales data-quality summary could not be loaded."
+        >
+          {salesSummaryResource.error}
+        </StateMessage>
       )}
       {salesSummary && <DataQualityNotice warnings={salesWarnings} />}
       {transactionsResource.data && !transactionsResource.error && (
@@ -279,48 +280,21 @@ export default function Transactions() {
                 : "No transactions match this search or payment mode."
             }
           />
-          <div className="transaction-server-pagination">
-            <span>
-              {total > 0
-                ? `Showing ${formatCount(offset + 1)}–${formatCount(Math.min(offset + pageSize, total))} of ${formatCount(total)} matching bills`
-                : "No matching bills"}
-            </span>
-            <div>
-              <label className="data-table-page-size">
-                <span>Show</span>
-                <select
-                  aria-label="Bills per page"
-                  value={pageSize}
-                  onChange={(event) => {
-                    setPageSize(Number(event.target.value));
-                    setOffset(0);
-                  }}
-                >
-                  {PAGE_SIZE_OPTIONS.map((size) => (
-                    <option key={size} value={size}>{size}</option>
-                  ))}
-                </select>
-              </label>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!hasPrevious || transactionsResource.loading}
-                onClick={() => setOffset(Math.max(0, offset - pageSize))}
-              >
-                Previous
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!hasNext || transactionsResource.loading}
-                onClick={() => setOffset(offset + pageSize)}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
+          <ServerPagination
+            offset={offset}
+            pageSize={pageSize}
+            total={total}
+            loading={transactionsResource.loading}
+            onOffsetChange={setOffset}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setOffset(0);
+            }}
+            pageSizeOptions={PAGE_SIZE_OPTIONS}
+            pageSizeLabel="Bills per page"
+            itemLabel="matching bills"
+            emptyMessage="No matching bills"
+          />
         </>
       )}
 
@@ -330,13 +304,12 @@ export default function Transactions() {
           description="Read-only audit findings; customer names and phone numbers are not included."
         />
         {salesIssuesResource.loading && (
-          <p className="data-message" role="status">Loading sales issues...</p>
+          <StateMessage variant="loading">Loading sales issues...</StateMessage>
         )}
         {salesIssuesResource.error && (
-          <div className="data-error" role="alert">
-            <p>Sales issues could not be loaded.</p>
-            <p>{salesIssuesResource.error}</p>
-          </div>
+          <StateMessage variant="error" title="Sales issues could not be loaded.">
+            {salesIssuesResource.error}
+          </StateMessage>
         )}
         {salesIssuesResource.data && (
           <DataTable
@@ -373,14 +346,14 @@ export default function Transactions() {
             </div>
 
             {detailResource.loading && (
-              <p className="data-message" role="status">
+              <StateMessage variant="loading">
                 Loading bill details...
-              </p>
+              </StateMessage>
             )}
             {detailResource.error && (
-              <div className="data-error" role="alert">
+              <StateMessage variant="error">
                 {detailResource.error}
-              </div>
+              </StateMessage>
             )}
             {!detailResource.loading && selected && (
               <>

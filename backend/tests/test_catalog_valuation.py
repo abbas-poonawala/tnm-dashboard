@@ -1,13 +1,19 @@
 from app.services.catalog import enrich_catalog_valuation
+from conftest import catalog_product
 
 
 def _catalog(**overrides):
-    product = {
-        "item": "dewdrop", "shade": "1", "packet_size": 6,
-        "hook_stock": 2, "upind": 3, "uppack": 4, "hook_bhiwandi": 1,
+    values = {
+        "item": "dewdrop",
+        "shade": "1",
+        "packet_size": 6,
+        "hook_stock": 2,
+        "upind": 3,
+        "uppack": 4,
+        "hook_bhiwandi": 1,
     }
-    product.update(overrides)
-    return {"products": [product]}
+    values.update(overrides)
+    return {"products": [catalog_product(**values)]}
 
 
 COST = [{"item": "dewdrop", "shadevariant": "1", "costprice": "100"}]

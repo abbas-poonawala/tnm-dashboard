@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import StateMessage from "../components/StateMessage";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import MetricCard from "../components/MetricCard";
@@ -129,13 +130,12 @@ export default function Suppliers() {
         description="Supplier information is loaded from the separate supplier workbook."
       />
       {resource.loading && (
-        <p className="data-message" role="status">Loading suppliers...</p>
+        <StateMessage variant="loading">Loading suppliers...</StateMessage>
       )}
       {resource.error && (
-        <div className="data-error" role="alert">
-          <p>Supplier data could not be loaded.</p>
-          <p>{resource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Supplier data could not be loaded.">
+          {resource.error}
+        </StateMessage>
       )}
       {result && (
         <>
