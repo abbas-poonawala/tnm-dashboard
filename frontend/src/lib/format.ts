@@ -1,12 +1,5 @@
 import type { AnalyticsDataQuality } from "../services/api";
 
-export function localIsoDate(value: Date): string {
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, "0");
-  const day = String(value.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 export function formatCurrency(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === "") return "—";
   const amount = typeof value === "number" ? value : Number(value);
@@ -21,11 +14,6 @@ export function formatCount(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "—";
   const amount = typeof value === "number" ? value : Number(value);
   return Number.isFinite(amount) ? amount.toLocaleString("en-IN") : "—";
-}
-
-export function dateLabel(isoDate: string): string {
-  const [, month, day] = isoDate.split("-");
-  return `${day}/${month}`;
 }
 
 export function analyticsQualityWarnings(

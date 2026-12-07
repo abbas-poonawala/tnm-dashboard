@@ -1,5 +1,6 @@
 
 import { useCallback, useMemo, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useApiResource } from "../hooks/useApiResource";
 import { getIncomingStock, type IncomingStockResponse } from "../services/api";
@@ -200,8 +201,12 @@ export default function Inventory() {
 
       <section className="overview-table-section">
         <SectionHeader title="Incoming stock" description="Receipts recorded in Incoming Log; this view does not track outgoing stock." />
-        {incoming.error && <div className="data-error" role="alert">{incoming.error}</div>}
-        {incoming.data && !incoming.data.available && <p className="data-message">{incoming.data.note}</p>}
+        {incoming.error && (
+          <StateMessage variant="error">{incoming.error}</StateMessage>
+        )}
+        {incoming.data && !incoming.data.available && (
+          <StateMessage variant="empty">{incoming.data.note}</StateMessage>
+        )}
         {incoming.data?.available && <DataTable columns={incomingColumns} data={incoming.data.records} rowKey={(row) => `${row.source_row}-${row.item}-${row.shade}`} emptyMessage="No incoming stock in this date range." />}
       </section>
 
@@ -247,14 +252,15 @@ export default function Inventory() {
         />
 
         {loading && (
-          <p className="data-message">Loading inventory...</p>
+          <StateMessage variant="loading" announce={false}>
+            Loading inventory...
+          </StateMessage>
         )}
 
         {!loading && error && (
-          <div className="data-error" role="alert">
-            <p>Inventory could not be displayed.</p>
-            <p>{error}</p>
-          </div>
+          <StateMessage variant="error" title="Inventory could not be displayed.">
+            {error}
+          </StateMessage>
         )}
 
         {!loading && !error && (

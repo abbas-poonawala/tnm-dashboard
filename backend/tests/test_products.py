@@ -1,67 +1,84 @@
-from datetime import date, datetime, timezone
+from datetime import date
 from decimal import Decimal
 from unittest import TestCase
 from unittest.mock import patch
 
+from conftest import catalog_product, sales_sheets, snapshot_from_sheets
+
 from app.data.cache import DatasetCache
-from app.data.schemas import DataSnapshot
-from app.services.analytics import build_analytics_precomputation
 from app.services.products import (
     category_share,
     dead_stock,
     pareto,
     velocity,
 )
-from app.services.sales import EXPECTED_HEADERS, build_sales_workspace
 
 
 def _snapshot():
-    sheets = {
-        "Bills": [
-            EXPECTED_HEADERS["Bills"],
+    sheets = sales_sheets(
+        bills=[
             ["B-1", "C-1", "1/12/2026", "10:00", "Cash", "", "", "100", "40", ""],
             ["B-2", "C-2", "2/12/2026", "11:00", "GPay", "", "", "60", "20", ""],
         ],
-        "BillItems": [
-            EXPECTED_HEADERS["BillItems"],
+        items=[
             ["B-1", "Alpha", "001", "2", "50", "30", "100"],
             ["B-2", "Beta", "002", "1", "60", "20", "60"],
         ],
-        "Customers": [EXPECTED_HEADERS["Customers"]],
-        "Profit": [EXPECTED_HEADERS["Profit"]],
-    }
-    catalog_products = [
-        {"category": "Yarn", "sub_category": "Cotton", "item": "Alpha",
-         "shade": "001", "barcode": None, "hook_stock": 3, "cash_price": 50,
-         "gpay_price": 50, "alerts": None, "upind": 0, "uppack": 0,
-         "hook_bhiwandi": 0, "total_stock_units": 3,
-         "stock_value_at_cost": "30.00"},
-        {"category": "Accessories", "sub_category": "Bag", "item": "Beta",
-         "shade": "002", "barcode": None, "hook_stock": 4, "cash_price": 60,
-         "gpay_price": 60, "alerts": None, "upind": 0, "uppack": 0,
-         "hook_bhiwandi": 0, "total_stock_units": 4,
-         "stock_value_at_cost": "40.00"},
-        {"category": "Yarn", "sub_category": "Wool", "item": "Gamma",
-         "shade": "003", "barcode": None, "hook_stock": 5, "cash_price": 20,
-         "gpay_price": 20, "alerts": None, "upind": 0, "uppack": 0,
-         "hook_bhiwandi": 0, "total_stock_units": 5,
-         "stock_value_at_cost": "25.00"},
+    )
+    products = [
+        catalog_product(
+            category="Yarn",
+            sub_category="Cotton",
+            item="Alpha",
+            shade="001",
+            barcode=None,
+            hook_stock=3,
+            cash_price=50,
+            gpay_price=50,
+            alerts=None,
+            upind=0,
+            uppack=0,
+            hook_bhiwandi=0,
+            total_stock_units=3,
+            stock_value_at_cost="30.00",
+        ),
+        catalog_product(
+            category="Accessories",
+            sub_category="Bag",
+            item="Beta",
+            shade="002",
+            barcode=None,
+            hook_stock=4,
+            cash_price=60,
+            gpay_price=60,
+            alerts=None,
+            upind=0,
+            uppack=0,
+            hook_bhiwandi=0,
+            total_stock_units=4,
+            stock_value_at_cost="40.00",
+        ),
+        catalog_product(
+            category="Yarn",
+            sub_category="Wool",
+            item="Gamma",
+            shade="003",
+            barcode=None,
+            hook_stock=5,
+            cash_price=20,
+            gpay_price=20,
+            alerts=None,
+            upind=0,
+            uppack=0,
+            hook_bhiwandi=0,
+            total_stock_units=5,
+            stock_value_at_cost="25.00",
+        ),
     ]
-    sales = build_sales_workspace(sheets)
-    return DataSnapshot(
-        catalog={"products": catalog_products, "data_quality_warnings": []},
-        valued_catalog={"products": catalog_products},
-        sales=sales,
-        suppliers={"article_mappings": [], "issues": []},
-        registry=[],
-        derived_sales={
-            "analytics": build_analytics_precomputation(
-                sales, catalog_products
-            ),
-        },
-        loaded_at=datetime.now(timezone.utc),
-        request_count=0,
-        request_counts={},
+    return snapshot_from_sheets(
+        sheets,
+        catalog_products=products,
+        valued_catalog={"products": products},
     )
 
 

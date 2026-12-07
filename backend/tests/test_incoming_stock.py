@@ -1,8 +1,9 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from unittest.mock import patch
 
+from conftest import make_snapshot
+
 from app.data.parser import parse_sheet_datetime, rows_to_records
-from app.data.schemas import DataSnapshot
 from app.services.market_basket import get_incoming_stock
 
 HEADERS = ["Timestamp", "Request ID", "Item", "Shade", "Barcode", "Qty", "Old Stock", "New Stock", "Restock Marked"]
@@ -10,10 +11,7 @@ HEADERS = ["Timestamp", "Request ID", "Item", "Shade", "Barcode", "Qty", "Old St
 
 def _snapshot(rows):
     _, records = rows_to_records([HEADERS, *rows])
-    return DataSnapshot(
-        catalog={}, sales={}, suppliers={}, registry=[], incoming_log=records,
-        loaded_at=datetime.now(timezone.utc), request_count=0, request_counts={},
-    )
+    return make_snapshot(incoming_log=records)
 
 
 def _run(rows, *args):
