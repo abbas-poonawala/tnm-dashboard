@@ -1,32 +1,17 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime
+import json
 import pytest
 
+from conftest import catalog_product, sales_sheets, snapshot_from_sheets
+
 from app.data.cache import DatasetCache
-from app.data.schemas import DataSnapshot
-from app.services.analytics import build_analytics_precomputation
-from app.services.sales import EXPECTED_HEADERS, build_sales_workspace
 from app.services.trends import get_trends
 
 
-def _snapshot(bills, items):
-    sheets = {
-        "Bills": [EXPECTED_HEADERS["Bills"], *bills],
-        "BillItems": [EXPECTED_HEADERS["BillItems"], *items],
-        "Customers": [EXPECTED_HEADERS["Customers"]],
-        "Profit": [EXPECTED_HEADERS["Profit"]],
-    }
-    sales = build_sales_workspace(sheets)
-    return DataSnapshot(
-        catalog={"products": []},
-        derived_sales={
-            "analytics": build_analytics_precomputation(sales, []),
-        },
-        sales=sales,
-        suppliers={},
-        registry=[],
-        loaded_at=datetime.now(timezone.utc),
-        request_count=0,
-        request_counts={},
+def _snapshot(bills, items, products=None):
+    return snapshot_from_sheets(
+        sales_sheets(bills=bills, items=items),
+        catalog_products=products or [],
     )
 
 
@@ -195,11 +180,128 @@ def test_seasonality_only_returned_for_more_than_one_year(monkeypatch):
     assert november["average_collected_revenue"] == "100.00"
 
 
-def test_festival_share_counts_window_bills_once(monkeypatch):
+def test_holiday_loader_parses_dates_and_filters_festive_peaks(tmp_path, monkeypatch):
+    import app.services.trends as trends_module
+
+    events = [
+        {
+            "name": "Festive Event",
+            "start": "2026-11-03",
+            "end": "2026-11-04",
+            "festive_peak": True,
+            "date_confidence": "Fixed date",
+        },
+        {
+            "name": "Non-festive Event",
+            "start": "2026-11-03",
+            "end": "2026-11-03",
+            "festive_peak": False,
+            "date_confidence": "Fixed date",
+        },
+    ]
+    monkeypatch.setattr(trends_module, "__file__", str(tmp_path / "services" / "trends.py"))
+    holiday_file = tmp_path / "data" / "holidays.json"
+    holiday_file.parent.mkdir()
+    holiday_file.write_text(json.dumps({"events": events}), encoding="utf-8")
+
+    loaded = trends_module._load_holiday_events()
+
+    assert loaded == [{
+        **events[0],
+        "start": date(2026, 11, 3),
+        "end": date(2026, 11, 4),
+    }]
+
+
+def test_festival_share_matches_fixed_fixture(monkeypatch):
+    events = [{
+        "name": "Test Festival",
+        "start": date(2026, 11, 3),
+        "end": date(2026, 11, 3),
+        "festive_peak": True,
+        "date_confidence": "Fixed date",
+    }]
+    monkeypatch.setattr("app.services.trends.HOLIDAY_EVENTS", events)
     snapshot = _snapshot(
         [
-            ["B-1", "C-1", "01/11/2024", "09:00", "Cash", "", "", "100", "", ""],
-            ["B-2", "C-2", "10/11/2024", "10:00", "Cash", "", "", "100", "", ""],
+            ["B-1", "C-1", "02/11/2026", "09:00", "Cash", "", "", "100", "", ""],
+            ["B-2", "C-2", "03/11/2026", "10:00", "Cash", "", "", "50", "", ""],
+            ["B-3", "C-3", "04/11/2026", "11:00", "Cash", "", "", "50", "", ""],
+        ],
+        [["B-2", "Cotton Comfy", "4", "1", "40", "10", "40"]],
+        [catalog_product()],
+    )
+
+    result = _get_trends(
+        monkeypatch,
+        snapshot,
+        start_date=date(2026, 11, 2),
+        end_date=date(2026, 11, 4),
+    )
+
+    assert result["festivals"] == [{
+        "name": "Test Festival",
+        "start": "2026-11-03",
+        "end": "2026-11-03",
+        "collected_revenue": "50",
+        "bill_count": 1,
+        "share_percent": "25.00",
+        "date_confidence": "Fixed date",
+    }]
+
+
+def test_festival_events_on_same_day_both_appear(monkeypatch):
+    events = [
+        {
+            "name": "Second Festival",
+            "start": date(2026, 11, 3),
+            "end": date(2026, 11, 3),
+            "festive_peak": True,
+            "date_confidence": "Fixed date",
+        },
+        {
+            "name": "First Festival",
+            "start": date(2026, 11, 3),
+            "end": date(2026, 11, 3),
+            "festive_peak": True,
+            "date_confidence": "Calendar date",
+        },
+    ]
+    monkeypatch.setattr("app.services.trends.HOLIDAY_EVENTS", events)
+    snapshot = _snapshot(
+        [["B-1", "C-1", "03/11/2026", "09:00", "Cash", "", "", "100", "", ""]],
+        [],
+    )
+
+    result = _get_trends(
+        monkeypatch,
+        snapshot,
+        start_date=date(2026, 11, 3),
+        end_date=date(2026, 11, 3),
+    )
+
+    assert [(row["name"], row["share_percent"]) for row in result["festivals"]] == [
+        ("First Festival", "100.00"),
+        ("Second Festival", "100.00"),
+    ]
+
+
+def test_festival_event_is_clipped_to_range_edge(monkeypatch):
+    events = [{
+        "name": "Spanning Festival",
+        "start": date(2026, 11, 1),
+        "end": date(2026, 11, 5),
+        "festive_peak": True,
+        "date_confidence": "Fixed date",
+    }]
+    monkeypatch.setattr("app.services.trends.HOLIDAY_EVENTS", events)
+    snapshot = _snapshot(
+        [
+            ["B-1", "C-1", "01/11/2026", "09:00", "Cash", "", "", "80", "", ""],
+            ["B-2", "C-2", "02/11/2026", "10:00", "Cash", "", "", "20", "", ""],
+            ["B-3", "C-3", "03/11/2026", "11:00", "Cash", "", "", "100", "", ""],
+            ["B-4", "C-4", "04/11/2026", "12:00", "Cash", "", "", "200", "", ""],
+            ["B-5", "C-5", "05/11/2026", "13:00", "Cash", "", "", "300", "", ""],
         ],
         [],
     )
@@ -207,14 +309,126 @@ def test_festival_share_counts_window_bills_once(monkeypatch):
     result = _get_trends(
         monkeypatch,
         snapshot,
-        start_date=date(2024, 11, 1),
-        end_date=date(2024, 11, 10),
+        start_date=date(2026, 11, 3),
+        end_date=date(2026, 11, 4),
     )
 
-    assert result["festivals"]["bill_count"] == 1
-    assert result["festivals"]["bill_share_percent"] == "50.00"
-    assert result["festivals"]["collected_revenue"] == "100"
-    assert result["festivals"]["revenue_share_percent"] == "50.00"
+    assert result["festivals"] == [{
+        "name": "Spanning Festival",
+        "start": "2026-11-03",
+        "end": "2026-11-04",
+        "collected_revenue": "300",
+        "bill_count": 2,
+        "share_percent": "100.00",
+        "date_confidence": "Fixed date",
+    }]
+
+
+def test_festival_event_without_overlap_is_excluded(monkeypatch):
+    events = [{
+        "name": "Future Festival",
+        "start": date(2026, 11, 5),
+        "end": date(2026, 11, 6),
+        "festive_peak": True,
+        "date_confidence": "Fixed date",
+    }]
+    monkeypatch.setattr("app.services.trends.HOLIDAY_EVENTS", events)
+    snapshot = _snapshot(
+        [["B-1", "C-1", "03/11/2026", "09:00", "Cash", "", "", "100", "", ""]],
+        [],
+    )
+
+    result = _get_trends(
+        monkeypatch,
+        snapshot,
+        start_date=date(2026, 11, 2),
+        end_date=date(2026, 11, 4),
+    )
+
+    assert result["festivals"] == []
+
+
+def test_festival_events_are_sorted_by_start_then_name(monkeypatch):
+    events = [
+        {
+            "name": "Later",
+            "start": date(2026, 11, 4),
+            "end": date(2026, 11, 4),
+            "festive_peak": True,
+            "date_confidence": "Fixed date",
+        },
+        {
+            "name": "Zeta",
+            "start": date(2026, 11, 3),
+            "end": date(2026, 11, 3),
+            "festive_peak": True,
+            "date_confidence": "Fixed date",
+        },
+        {
+            "name": "Alpha",
+            "start": date(2026, 11, 3),
+            "end": date(2026, 11, 3),
+            "festive_peak": True,
+            "date_confidence": "Fixed date",
+        },
+    ]
+    monkeypatch.setattr("app.services.trends.HOLIDAY_EVENTS", events)
+    snapshot = _snapshot(
+        [["B-1", "C-1", "03/11/2026", "09:00", "Cash", "", "", "100", "", ""]],
+        [],
+    )
+
+    result = _get_trends(
+        monkeypatch,
+        snapshot,
+        start_date=date(2026, 11, 3),
+        end_date=date(2026, 11, 4),
+    )
+
+    assert [row["name"] for row in result["festivals"]] == [
+        "Alpha",
+        "Zeta",
+        "Later",
+    ]
+
+
+def test_festival_share_is_none_for_zero_range_revenue(monkeypatch):
+    events = [{
+        "name": "Zero Revenue Festival",
+        "start": date(2026, 11, 3),
+        "end": date(2026, 11, 3),
+        "festive_peak": True,
+        "date_confidence": "Fixed date",
+    }]
+    monkeypatch.setattr("app.services.trends.HOLIDAY_EVENTS", events)
+    snapshot = _snapshot(
+        [["B-1", "C-1", "03/11/2026", "09:00", "Cash", "", "", "0", "", ""]],
+        [],
+    )
+
+    result = _get_trends(
+        monkeypatch,
+        snapshot,
+        start_date=date(2026, 11, 3),
+        end_date=date(2026, 11, 3),
+    )
+
+    assert result["festivals"][0]["share_percent"] is None
+
+
+def test_courier_and_gpay_totals(monkeypatch):
+    snapshot = _snapshot(
+        [
+            ["B-1", "C-1", "02/11/2026", "09:00", "Cash", "10", "0", "100", "", ""],
+            ["B-2", "C-2", "03/11/2026", "10:00", "GPay", "5", "7.5", "50", "", ""],
+        ],
+        [],
+    )
+
+    result = _get_trends(monkeypatch, snapshot)
+
+    assert result["courier_charges"] == "15"
+    assert result["gpay_charges"] == "7.5"
 
 
 def test_courier_and_gpay_totals(monkeypatch):

@@ -544,22 +544,15 @@ export interface TrendsResponse {
   gpay_charges: string;
   profit_per_bill: string;
   gross_margin_percent: string | null;
-  festivals: {
-    bill_count: number;
-    bill_share_percent: string | null;
+  festivals: Array<{
+    name: string;
+    start: string;
+    end: string;
     collected_revenue: string;
-    revenue_share_percent: string | null;
-    calendar_coverage: string;
-    event_bill_count_including_overlaps: number;
-    event_revenue_including_overlaps: string;
-    events: Array<{
-      name: string;
-      start_date: string;
-      end_date: string;
-      bill_count: number;
-      collected_revenue: string;
-    }>;
-  };
+    bill_count: number;
+    share_percent: string | null;
+    date_confidence: string;
+  }>;
   period_change: Record<
     | "bill_count"
     | "collected_revenue"

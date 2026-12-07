@@ -206,7 +206,7 @@ export default function Trends() {
     ...row,
     bill_count: Number(row.bill_count),
   }));
-  const festivalChartData = (data?.festivals.events ?? []).map((row) => ({
+  const festivalChartData = (data?.festivals ?? []).map((row) => ({
     ...row,
     collected_revenue: Number(row.collected_revenue),
   }));
@@ -331,15 +331,6 @@ export default function Trends() {
             <MetricCard
               label="GPay charges"
               value={formatCurrency(data.gpay_charges)}
-            />
-            <MetricCard
-              label="Festival bill share"
-              value={
-                data.festivals.bill_share_percent === null
-                  ? "—"
-                  : `${data.festivals.bill_share_percent}%`
-              }
-              detail={`Revenue share: ${data.festivals.revenue_share_percent ?? "—"}%`}
             />
           </div>
 
@@ -519,7 +510,7 @@ export default function Trends() {
           <section className="overview-table-section">
             <SectionHeader
               title="Festival-period sales"
-              description={`${data.festivals.calendar_coverage}. Headline shares count overlapping festival dates once.`}
+              description="Event shares are relative to total range revenue and can overlap."
             />
             <DataQualityNotice
               warnings={analyticsQualityWarnings(data.data_quality)}
