@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import DataQualityNotice from "../components/DataQualityNotice";
 import ContextualQuip from "../components/ContextualQuip";
@@ -339,22 +340,23 @@ export default function Overview() {
       />
 
       {overviewResource.loading && (
-        <p className="data-message" role="status">
+        <StateMessage variant="loading">
           Loading sales analytics...
-        </p>
+        </StateMessage>
       )}
 
       {overviewResource.error && (
-        <div className="data-error" role="alert">
-          <p>Sales analytics could not be loaded.</p>
-          <p>{overviewResource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Sales analytics could not be loaded.">
+          {overviewResource.error}
+        </StateMessage>
       )}
       {previousOverviewResource.error && (
-        <div className="data-error" role="alert">
-          <p>Previous-period comparison could not be loaded.</p>
-          <p>{previousOverviewResource.error}</p>
-        </div>
+        <StateMessage
+          variant="error"
+          title="Previous-period comparison could not be loaded."
+        >
+          {previousOverviewResource.error}
+        </StateMessage>
       )}
 
       {overview && (
@@ -428,10 +430,9 @@ export default function Overview() {
           </div>
 
           {restockingResource.error && (
-            <div className="data-error" role="alert">
-              <p>Stock alert count could not be loaded.</p>
-              <p>{restockingResource.error}</p>
-            </div>
+            <StateMessage variant="error" title="Stock alert count could not be loaded.">
+              {restockingResource.error}
+            </StateMessage>
           )}
 
           <DataQualityNotice warnings={overviewWarnings} />
@@ -540,16 +541,15 @@ export default function Overview() {
         />
 
         {catalogueLoading && (
-          <p className="data-message" role="status">
+          <StateMessage variant="loading">
             Loading inventory...
-          </p>
+          </StateMessage>
         )}
 
         {catalogueError && (
-          <div className="data-error" role="alert">
-            <p>Couldn't load inventory data.</p>
-            <p>{catalogueError}</p>
-          </div>
+          <StateMessage variant="error" title="Couldn't load inventory data.">
+            {catalogueError}
+          </StateMessage>
         )}
 
         {!catalogueLoading && !catalogueError && (

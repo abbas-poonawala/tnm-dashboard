@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
@@ -139,15 +140,14 @@ export default function DayView() {
       </section>
 
       {resource.loading && !data && (
-        <p className="data-message" role="status">
+        <StateMessage variant="loading">
           Loading this day’s analytics...
-        </p>
+        </StateMessage>
       )}
       {resource.error && (
-        <div className="data-error" role="alert">
-          <p>Daily analytics could not be loaded.</p>
-          <p>{resource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Daily analytics could not be loaded.">
+          {resource.error}
+        </StateMessage>
       )}
 
       {data && (
@@ -183,7 +183,9 @@ export default function DayView() {
           </div>
 
           {data.metrics.bill_count === 0 && (
-            <p className="data-message">No sales recorded on this day.</p>
+            <StateMessage variant="empty">
+              No sales recorded on this day.
+            </StateMessage>
           )}
 
           <section className="overview-table-section">

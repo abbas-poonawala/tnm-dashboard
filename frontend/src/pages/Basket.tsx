@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import { RefreshCw } from "lucide-react";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import MetricCard from "../components/MetricCard";
@@ -154,14 +155,10 @@ export default function Basket() {
       </section>
 
       {resource.error && (
-        <div className="data-error" role="alert">
-          {resource.error}
-        </div>
+        <StateMessage variant="error">{resource.error}</StateMessage>
       )}
       {resource.loading && !data && (
-        <p className="data-message" role="status">
-          Analysing bills...
-        </p>
+        <StateMessage variant="loading">Analysing bills...</StateMessage>
       )}
       {data?.summary.truncated && (
         <p className="data-message" role="status">

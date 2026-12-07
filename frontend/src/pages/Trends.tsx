@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import {
   Bar,
   BarChart,
@@ -255,15 +256,12 @@ export default function Trends() {
       </div>
 
       {resource.loading && !data && (
-        <p className="data-message" role="status">
-          Loading trends...
-        </p>
+        <StateMessage variant="loading">Loading trends...</StateMessage>
       )}
       {resource.error && (
-        <div className="data-error" role="alert">
-          <p>Trends could not be loaded.</p>
-          <p>{resource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Trends could not be loaded.">
+          {resource.error}
+        </StateMessage>
       )}
 
       {data && (
@@ -404,7 +402,9 @@ export default function Trends() {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="data-message">No year-over-year values available.</p>
+              <StateMessage variant="empty">
+                No year-over-year values available.
+              </StateMessage>
             )}
           </section>
 
@@ -551,7 +551,9 @@ export default function Trends() {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <p className="data-message">No festival dates in this range.</p>
+              <StateMessage variant="empty">
+                No festival dates in this range.
+              </StateMessage>
             )}
           </section>
 

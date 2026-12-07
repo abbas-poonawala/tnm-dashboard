@@ -1,5 +1,6 @@
 
 import { useCallback, useMemo, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import {
   ArrowDown,
   ArrowUp,
@@ -634,15 +635,14 @@ export default function Products() {
           description="Select a category, article and shade to inspect recorded sales performance"
         />
         {analyticsResource.loading && (
-          <p className="data-message" role="status">
+          <StateMessage variant="loading">
             Loading product analytics...
-          </p>
+          </StateMessage>
         )}
         {analyticsResource.error && (
-          <div className="data-error" role="alert">
-            <p>Product analytics could not be loaded.</p>
-            <p>{analyticsResource.error}</p>
-          </div>
+          <StateMessage variant="error" title="Product analytics could not be loaded.">
+            {analyticsResource.error}
+          </StateMessage>
         )}
         {productAnalytics && (
           <>
@@ -828,14 +828,15 @@ export default function Products() {
         />
 
         {loading && (
-          <p className="data-message">Loading products...</p>
+          <StateMessage variant="loading" announce={false}>
+            Loading products...
+          </StateMessage>
         )}
 
         {!loading && error && (
-          <div className="data-error" role="alert">
-            <p>Couldn't load product data.</p>
-            <p>{error}</p>
-          </div>
+          <StateMessage variant="error" title="Couldn't load product data.">
+            {error}
+          </StateMessage>
         )}
 
         {!loading && !error && (

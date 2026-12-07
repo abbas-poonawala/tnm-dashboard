@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import { X } from "lucide-react";
 import ContextualQuip from "../components/ContextualQuip";
 import DataTable, { type TableColumn } from "../components/DataTable";
@@ -244,24 +245,25 @@ export default function Transactions() {
       />
 
       {transactionsResource.loading && (
-        <p className="data-message" role="status">Loading transactions...</p>
+        <StateMessage variant="loading">Loading transactions...</StateMessage>
       )}
       {transactionsResource.error && (
-        <div className="data-error" role="alert">
-          <p>Transactions could not be loaded.</p>
-          <p>{transactionsResource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Transactions could not be loaded.">
+          {transactionsResource.error}
+        </StateMessage>
       )}
       {salesSummaryResource.loading && (
-        <p className="data-message" role="status">
+        <StateMessage variant="loading">
           Loading sales data-quality summary...
-        </p>
+        </StateMessage>
       )}
       {salesSummaryResource.error && (
-        <div className="data-error" role="alert">
-          <p>Sales data-quality summary could not be loaded.</p>
-          <p>{salesSummaryResource.error}</p>
-        </div>
+        <StateMessage
+          variant="error"
+          title="Sales data-quality summary could not be loaded."
+        >
+          {salesSummaryResource.error}
+        </StateMessage>
       )}
       {salesSummary && <DataQualityNotice warnings={salesWarnings} />}
       {transactionsResource.data && !transactionsResource.error && (
@@ -330,13 +332,12 @@ export default function Transactions() {
           description="Read-only audit findings; customer names and phone numbers are not included."
         />
         {salesIssuesResource.loading && (
-          <p className="data-message" role="status">Loading sales issues...</p>
+          <StateMessage variant="loading">Loading sales issues...</StateMessage>
         )}
         {salesIssuesResource.error && (
-          <div className="data-error" role="alert">
-            <p>Sales issues could not be loaded.</p>
-            <p>{salesIssuesResource.error}</p>
-          </div>
+          <StateMessage variant="error" title="Sales issues could not be loaded.">
+            {salesIssuesResource.error}
+          </StateMessage>
         )}
         {salesIssuesResource.data && (
           <DataTable
@@ -373,14 +374,14 @@ export default function Transactions() {
             </div>
 
             {detailResource.loading && (
-              <p className="data-message" role="status">
+              <StateMessage variant="loading">
                 Loading bill details...
-              </p>
+              </StateMessage>
             )}
             {detailResource.error && (
-              <div className="data-error" role="alert">
+              <StateMessage variant="error">
                 {detailResource.error}
-              </div>
+              </StateMessage>
             )}
             {!detailResource.loading && selected && (
               <>

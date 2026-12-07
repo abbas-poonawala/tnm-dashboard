@@ -1,4 +1,5 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
+import StateMessage from "../components/StateMessage";
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { FormEvent } from "react";
@@ -190,15 +191,12 @@ export default function Customers() {
       />
 
       {loadingResults && (
-        <p className="data-message" role="status">
-          Searching customers...
-        </p>
+        <StateMessage variant="loading">Searching customers...</StateMessage>
       )}
       {customersResource.error && (
-        <div className="data-error" role="alert">
-          <p>Customer records could not be loaded.</p>
-          <p>{customersResource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Customer records could not be loaded.">
+          {customersResource.error}
+        </StateMessage>
       )}
       {result && (
         <>
@@ -378,14 +376,14 @@ export default function Customers() {
             </div>
 
             {detailResource.loading && (
-              <p className="data-message" role="status">
+              <StateMessage variant="loading">
                 Loading customer profile...
-              </p>
+              </StateMessage>
             )}
             {detailResource.error && (
-              <div className="data-error" role="alert">
+              <StateMessage variant="error">
                 {detailResource.error}
-              </div>
+              </StateMessage>
             )}
             {customer && (
               <>

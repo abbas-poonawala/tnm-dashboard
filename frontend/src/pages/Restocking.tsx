@@ -1,4 +1,5 @@
 import type { FormEvent } from "react";
+import StateMessage from "../components/StateMessage";
 import { useCallback, useState } from "react";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
@@ -106,13 +107,12 @@ export default function Restocking() {
       />
 
       {resource.loading && (
-        <p className="data-message" role="status">Loading restocking data...</p>
+        <StateMessage variant="loading">Loading restocking data...</StateMessage>
       )}
       {resource.error && (
-        <div className="data-error" role="alert">
-          <p>Restocking data could not be loaded.</p>
-          <p>{resource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Restocking data could not be loaded.">
+          {resource.error}
+        </StateMessage>
       )}
       {result && (
         <>
