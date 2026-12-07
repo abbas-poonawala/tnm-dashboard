@@ -180,7 +180,13 @@ export default function Trends() {
     : undefined;
   const warnings = data ? analyticsQualityWarnings(data.data_quality) : [];
   const chartData = useMemo(() => ({
-    sales: (data?.series ?? []).map((row) => ({ ...row, collected_revenue: Number(row.collected_revenue) })),
+    sales: (data?.series ?? []).map((row) => ({
+      ...row,
+      collected_revenue: Number(row.collected_revenue),
+      courier_charges: Number(row.courier_charges),
+      gpay_charges: Number(row.gpay_charges),
+      profit_per_bill: Number(row.profit_per_bill),
+    })),
     yoy: (data?.yoy_series ?? []).map((row) => ({ ...row, current: Number(row.collected_revenue), previous: Number(row.previous_year_collected_revenue) })),
     margin: (data?.series ?? []).map((row) => ({ period_start: row.period_start, gross_margin_percent: row.gross_margin_percent === null ? null : Number(row.gross_margin_percent) })),
     seasonality: (data?.seasonality ?? []).map((row) => ({ ...row, average_collected_revenue: Number(row.average_collected_revenue) })),
@@ -188,8 +194,8 @@ export default function Trends() {
     festival: (data?.daily_revenue_series ?? []).map((row) => ({ ...row, collected_revenue: Number(row.collected_revenue) })),
     payment: (() => {
       const rows = [...(data?.payment_mix ?? [])].sort((a, b) => Number(b.collected_revenue) - Number(a.collected_revenue));
-      const top = rows.slice(0, 5).map((row) => ({ name: row.payment_mode, value: Number(row.collected_revenue) }));
-      const other = rows.slice(5).reduce((sum, row) => sum + Number(row.collected_revenue), 0);
+      const top = rows.slice(0, 4).map((row) => ({ name: row.payment_mode, value: Number(row.collected_revenue) }));
+      const other = rows.slice(4).reduce((sum, row) => sum + Number(row.collected_revenue), 0);
       return other ? [...top, { name: "Other", value: other }] : top;
     })(),
     maxHeatCount: Math.max(0, ...(data?.weekday_hour_heatmap.flatMap((row) => row.hours) ?? [])),
