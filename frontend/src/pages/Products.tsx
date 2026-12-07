@@ -50,6 +50,7 @@ import {
   analyticsQualityWarnings,
   formatCount,
   formatCurrency,
+  formatItemShade,
 } from "../lib/format";
 
 interface ProductRow extends Product {
@@ -202,7 +203,7 @@ export default function Products() {
   const paretoRows = useMemo(
     () =>
       (paretoData?.products ?? []).map((row) => ({
-        name: `${row.item} ${row.shade}`,
+        name: formatItemShade(row.item, row.shade),
         value: Number(row.matched_product_revenue),
         cumulative:
           row.cumulative_percent === null
@@ -230,7 +231,7 @@ export default function Products() {
     () =>
       (marginResource.data?.rows ?? []).map((row) => ({
         name: row.name,
-        tooltipLabel: row.shade?.trim() ? `${row.shade.trim()} ${row.name}` : row.name,
+        tooltipLabel: formatItemShade(row.name, row.shade),
         value: row.margin_percent === null ? null : Number(row.margin_percent),
       })),
     [marginResource.data]

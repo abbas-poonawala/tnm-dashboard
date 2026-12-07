@@ -16,6 +16,11 @@ export function formatCount(value: number | string | null | undefined): string {
   return Number.isFinite(amount) ? amount.toLocaleString("en-IN") : "—";
 }
 
+export function formatItemShade(item: string, shade?: string | null): string {
+  const normalizedShade = shade?.trim();
+  return normalizedShade ? `${item} ${normalizedShade}` : item;
+}
+
 export function analyticsQualityWarnings(
   quality: AnalyticsDataQuality | undefined
 ): string[] {
