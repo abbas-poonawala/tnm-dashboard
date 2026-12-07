@@ -40,7 +40,7 @@ function App() {
               <Route path="/suppliers" element={<Suppliers />} />
               <Route path="/customers" element={<Customers />} />
               <Route path="/profitability" element={<Profitability />} />
-              <Route path="/day-view" element={<DayView />} />
+              <Route path="/day" element={<DayView />} />
               <Route path="/trends" element={<Trends />} />
             </Route>
           </Route>

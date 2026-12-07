@@ -1,0 +1,1 @@
+export const GROSS_MARGIN_TARGET_PERCENT = 40;

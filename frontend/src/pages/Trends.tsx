@@ -1,4 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import MetricCard from "../components/MetricCard";
@@ -10,6 +21,7 @@ import {
   formatCount,
   formatCurrency,
 } from "../lib/format";
+import { GROSS_MARGIN_TARGET_PERCENT } from "../lib/settings";
 import {
   getTrends,
   type TrendGrain,
@@ -101,9 +113,20 @@ function trendProps(change: TrendMetricChange) {
   };
 }
 
+function chartLabel(value: string) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "2-digit",
+  });
+}
+
 export default function Trends() {
   const { range, key: rangeKey } = useAnalyticsDateRange();
   const [grain, setGrain] = useState<TrendGrain>("daily");
+  const [marginTarget, setMarginTarget] = useState(
+    GROSS_MARGIN_TARGET_PERCENT
+  );
   const fetchTrends = useCallback(
     () => getTrends({ ...range, grain }),
     [grain, range]
@@ -163,6 +186,30 @@ export default function Trends() {
       },
     })),
   ];
+  const yoyChartData = (data?.yoy_series ?? []).map((row) => ({
+    ...row,
+    current: Number(row.collected_revenue),
+    previous: Number(row.previous_year_collected_revenue),
+  }));
+  const marginChartData = (data?.series ?? []).map((row) => ({
+    period_start: row.period_start,
+    gross_margin_percent:
+      row.gross_margin_percent === null
+        ? null
+        : Number(row.gross_margin_percent),
+  }));
+  const seasonalityChartData = (data?.seasonality ?? []).map((row) => ({
+    ...row,
+    average_collected_revenue: Number(row.average_collected_revenue),
+  }));
+  const weekdayChartData = (data?.weekday_totals ?? []).map((row) => ({
+    ...row,
+    bill_count: Number(row.bill_count),
+  }));
+  const festivalChartData = (data?.festivals.events ?? []).map((row) => ({
+    ...row,
+    collected_revenue: Number(row.collected_revenue),
+  }));
 
   return (
     <div className="overview-page">
@@ -188,6 +235,22 @@ export default function Trends() {
             <option value="weekly">Weekly</option>
             <option value="monthly">Monthly</option>
           </select>
+        </label>
+        <label>
+          Gross margin target (%)
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="0.5"
+            value={marginTarget}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              if (Number.isFinite(value) && value >= 0 && value <= 100) {
+                setMarginTarget(value);
+              }
+            }}
+          />
         </label>
       </div>
 
@@ -234,6 +297,50 @@ export default function Trends() {
               value={formatAverage(latest?.items_per_bill)}
               {...trendProps(data.period_change.items_per_bill)}
             />
+            <MetricCard
+              label="Profit per bill"
+              value={formatCurrency(data.profit_per_bill)}
+            />
+            <MetricCard
+              label="Gross margin"
+              value={
+                data.gross_margin_percent === null
+                  ? "—"
+                  : `${data.gross_margin_percent}%`
+              }
+              detail={`Target: ${marginTarget}%`}
+              trend={
+                data.gross_margin_percent === null
+                  ? "No matched product revenue"
+                  : Number(data.gross_margin_percent) >= marginTarget
+                    ? "At or above target"
+                    : "Below target"
+              }
+              trendDirection={
+                data.gross_margin_percent === null
+                  ? "neutral"
+                  : Number(data.gross_margin_percent) >= marginTarget
+                    ? "up"
+                    : "down"
+              }
+            />
+            <MetricCard
+              label="Courier charges"
+              value={formatCurrency(data.courier_charges)}
+            />
+            <MetricCard
+              label="GPay charges"
+              value={formatCurrency(data.gpay_charges)}
+            />
+            <MetricCard
+              label="Festival bill share"
+              value={
+                data.festivals.bill_share_percent === null
+                  ? "—"
+                  : `${data.festivals.bill_share_percent}%`
+              }
+              detail={`Revenue share: ${data.festivals.revenue_share_percent ?? "—"}%`}
+            />
           </div>
 
           <section className="overview-table-section">
@@ -248,10 +355,215 @@ export default function Trends() {
 
           <section className="overview-table-section">
             <SectionHeader
+              title="Year over year"
+              description="Collected revenue: selected period vs the same period last year."
+            />
+            <DataQualityNotice
+              warnings={analyticsQualityWarnings(data.data_quality)}
+            />
+            {yoyChartData.length > 0 ? (
+              <div className="analytics-chart">
+                <ResponsiveContainer width="100%" height={280}>
+                  <LineChart data={yoyChartData}>
+                    <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
+                    <XAxis
+                      dataKey="period_start"
+                      tickFormatter={chartLabel}
+                      tickLine={false}
+                      axisLine={false}
+                    />
+                    <YAxis
+                      tickFormatter={(value: number) =>
+                        `₹${value.toLocaleString("en-IN")}`
+                      }
+                      tickLine={false}
+                      axisLine={false}
+                      width={86}
+                    />
+                    <Tooltip
+                      labelFormatter={(value) => chartLabel(String(value))}
+                      formatter={(value) => [formatCurrency(Number(value))]}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="current"
+                      name="Selected year"
+                      stroke="var(--chart-1)"
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="previous"
+                      name="Previous year"
+                      stroke="var(--chart-3)"
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="data-message">No year-over-year values available.</p>
+            )}
+          </section>
+
+          <section className="overview-table-section">
+            <SectionHeader
+              title="Gross margin by period"
+              description={`Recorded item profit as a share of matched product revenue. Target: ${marginTarget}%.`}
+            />
+            <DataQualityNotice
+              warnings={analyticsQualityWarnings(data.data_quality)}
+            />
+            <div className="analytics-chart">
+              <ResponsiveContainer width="100%" height={260}>
+                <LineChart data={marginChartData}>
+                  <CartesianGrid
+                    stroke="var(--border-subtle)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="period_start"
+                    tickFormatter={chartLabel}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    tickFormatter={(value: number) => `${value}%`}
+                    tickLine={false}
+                    axisLine={false}
+                    width={50}
+                  />
+                  <Tooltip
+                    labelFormatter={(value) => chartLabel(String(value))}
+                    formatter={(value) => [`${Number(value).toFixed(2)}%`]}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="gross_margin_percent"
+                    name="Gross margin"
+                    stroke="var(--chart-1)"
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls={false}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+
+          {data.seasonality && (
+            <section className="overview-table-section">
+              <SectionHeader
+                title="Monthly seasonality"
+                description="Average collected revenue by month across the selected years."
+              />
+              <DataQualityNotice
+                warnings={analyticsQualityWarnings(data.data_quality)}
+              />
+              <div className="analytics-chart">
+                <ResponsiveContainer width="100%" height={280}>
+                  <BarChart data={seasonalityChartData}>
+                    <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
+                    <XAxis dataKey="month_name" tickLine={false} axisLine={false} />
+                    <YAxis
+                      tickFormatter={(value: number) =>
+                        `₹${value.toLocaleString("en-IN")}`
+                      }
+                      tickLine={false}
+                      axisLine={false}
+                      width={86}
+                    />
+                    <Tooltip
+                      formatter={(value) => [formatCurrency(Number(value))]}
+                    />
+                    <Bar
+                      dataKey="average_collected_revenue"
+                      name="Average collected revenue"
+                      fill="var(--chart-1)"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </section>
+          )}
+
+          <section className="overview-table-section">
+            <SectionHeader
+              title="Bills by weekday"
+              description="Bill totals grouped by weekday."
+            />
+            <DataQualityNotice
+              warnings={analyticsQualityWarnings(data.data_quality)}
+            />
+            <div className="analytics-chart">
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart data={weekdayChartData}>
+                  <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
+                  <XAxis dataKey="weekday" tickLine={false} axisLine={false} />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+                  <Tooltip formatter={(value) => [formatCount(Number(value))]} />
+                  <Bar
+                    dataKey="bill_count"
+                    name="Bills"
+                    fill="var(--chart-1)"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+
+          <section className="overview-table-section">
+            <SectionHeader
+              title="Festival-period sales"
+              description={`${data.festivals.calendar_coverage}. Headline shares count overlapping festival dates once.`}
+            />
+            <DataQualityNotice
+              warnings={analyticsQualityWarnings(data.data_quality)}
+            />
+            {festivalChartData.length > 0 ? (
+              <div className="analytics-chart">
+                <ResponsiveContainer width="100%" height={280}>
+                  <BarChart data={festivalChartData}>
+                    <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
+                    <XAxis dataKey="name" tickLine={false} axisLine={false} />
+                    <YAxis
+                      tickFormatter={(value: number) =>
+                        `₹${value.toLocaleString("en-IN")}`
+                      }
+                      tickLine={false}
+                      axisLine={false}
+                      width={86}
+                    />
+                    <Tooltip
+                      formatter={(value) => [formatCurrency(Number(value))]}
+                    />
+                    <Bar
+                      dataKey="collected_revenue"
+                      name="Collected revenue"
+                      fill="var(--chart-1)"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="data-message">No festival dates in this range.</p>
+            )}
+          </section>
+
+          <section className="overview-table-section">
+            <SectionHeader
               title="Bills by weekday and hour"
               description="Bill counts by the time recorded on each bill."
             />
             <div className="trends-heatmap">
+              <DataQualityNotice
+                warnings={analyticsQualityWarnings(data.data_quality)}
+              />
               <DataTable
                 columns={heatmapColumns}
                 data={heatmapRows}
@@ -263,6 +575,9 @@ export default function Trends() {
 
           <section className="overview-table-section">
             <SectionHeader title="Payment mix" />
+            <DataQualityNotice
+              warnings={analyticsQualityWarnings(data.data_quality)}
+            />
             <DataTable
               columns={paymentMixColumns}
               data={data.payment_mix}

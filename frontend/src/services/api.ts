@@ -512,8 +512,54 @@ export interface TrendsResponse {
     matched_product_revenue: string;
     recorded_item_profit: string;
     items_per_bill: string;
+    profit_per_bill: string;
+    gross_margin_percent: string | null;
     average_bill_value: string;
   }>;
+  yoy_series: Array<{
+    period_start: string;
+    previous_year_period_start: string;
+    bill_count: number;
+    previous_year_bill_count: number;
+    collected_revenue: string;
+    previous_year_collected_revenue: string;
+    matched_product_revenue: string;
+    previous_year_matched_product_revenue: string;
+    recorded_item_profit: string;
+    previous_year_recorded_item_profit: string;
+  }>;
+  seasonality?: Array<{
+    month: number;
+    month_name: string;
+    average_collected_revenue: string;
+    average_bill_count: string;
+    years: number;
+  }>;
+  weekday_totals: Array<{
+    weekday: string;
+    bill_count: number;
+    collected_revenue: string;
+  }>;
+  courier_charges: string;
+  gpay_charges: string;
+  profit_per_bill: string;
+  gross_margin_percent: string | null;
+  festivals: {
+    bill_count: number;
+    bill_share_percent: string | null;
+    collected_revenue: string;
+    revenue_share_percent: string | null;
+    calendar_coverage: string;
+    event_bill_count_including_overlaps: number;
+    event_revenue_including_overlaps: string;
+    events: Array<{
+      name: string;
+      start_date: string;
+      end_date: string;
+      bill_count: number;
+      collected_revenue: string;
+    }>;
+  };
   period_change: Record<
     | "bill_count"
     | "collected_revenue"

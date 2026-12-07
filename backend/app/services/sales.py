@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
+from app.data.cache import get_data_cache
 from app.data.parser import (
     is_blank as _is_blank,
     normalise_header,
@@ -104,12 +105,6 @@ def aggregate_sales_totals(
     }
 
 
-def iter_matched_sales_lines(
-    workspace: dict[str, Any],
-) -> list[tuple[dict[str, Any], dict[str, Any]]]:
-    return workspace["matched_bill_lines"]
-
-
 def _header_check(
     actual: list[str],
     expected: list[str],
@@ -142,11 +137,6 @@ def _number_audit(
         )
         for field in fields
     }
-
-
-def _duplicate_count(values: list[str]) -> int:
-    counts = Counter(value for value in values if value)
-    return sum(count - 1 for count in counts.values() if count > 1)
 
 
 def _make_issue(
@@ -792,8 +782,6 @@ def build_sales_workspace(
 
 def get_sales_workspace() -> dict[str, Any]:
     """Return shared transaction data, calculations and integrity results."""
-    from app.data.cache import get_data_cache
-
     return get_data_cache().get().sales
 
 
@@ -1064,23 +1052,14 @@ def build_customer_transactions(
     }
 
 
-def _snapshot_transactions(snapshot: Any) -> list[dict[str, Any]]:
-    transactions = snapshot.derived_sales.get("transactions")
-    if transactions is None:
-        return build_sales_transactions(snapshot.sales)
-    return transactions
-
-
 def get_sales_transactions(
     limit: int = 100,
     offset: int = 0,
     search: str | None = None,
     payment_mode: str | None = None,
 ) -> dict[str, Any]:
-    from app.data.cache import get_data_cache
-
     snapshot = get_data_cache().get()
-    transactions = _snapshot_transactions(snapshot)
+    transactions = snapshot.derived_sales["transactions"]
 
     overall_total = len(transactions)
     payment_modes: set[str] = set()
@@ -1123,8 +1102,6 @@ def get_sales_transactions(
 def get_sales_transaction(
     bill_no: str,
 ) -> dict[str, Any] | None:
-    from app.data.cache import get_data_cache
-
     snapshot = get_data_cache().get()
     workspace = snapshot.sales
     target = _normalise(bill_no)
@@ -1138,7 +1115,7 @@ def get_sales_transaction(
     if not matches:
         return None
 
-    transactions = _snapshot_transactions(snapshot)
+    transactions = snapshot.derived_sales["transactions"]
 
     return {
         "status": "completed",

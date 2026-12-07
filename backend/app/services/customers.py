@@ -3,11 +3,7 @@ from typing import Any
 
 from app.data.cache import get_data_cache
 from app.data.parser import normalise_header
-from app.services.sales import (
-    build_customer_transactions,
-    build_sales_transactions,
-    sales_record_value,
-)
+from app.services.sales import sales_record_value
 
 
 CUSTOMER_FIELDS = {
@@ -68,23 +64,7 @@ def _customer_dataset() -> tuple[list[dict[str, Any]], dict[str, list[dict[str, 
     duplicate_ids = {
         key for key, records in customer_rows_by_id.items() if len(records) > 1
     }
-    transactions_by_customer = snapshot.derived_sales.get(
-        "customer_transactions"
-    )
-    if transactions_by_customer is None:
-        transactions = snapshot.derived_sales.get("transactions")
-        if transactions is None:
-            transactions = build_sales_transactions(sales)
-            transactions_by_customer = build_customer_transactions(
-                sales,
-                transactions,
-            )
-        else:
-            transactions_by_customer = defaultdict(list)
-            for transaction in transactions:
-                key = normalise_header(transaction["customer_id"])
-                if key and key not in duplicate_ids:
-                    transactions_by_customer[key].append(transaction)
+    transactions_by_customer = snapshot.derived_sales["customer_transactions"]
 
     customers = [
         _customer_record(record, duplicate_ids, transactions_by_customer)

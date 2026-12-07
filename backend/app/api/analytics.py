@@ -1,9 +1,11 @@
 import logging
 from datetime import date
+from typing import Any, Callable, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
 from app.services.market_basket import get_incoming_stock, get_product_affinity
+from app.services.trends import get_trends
 from app.services.analytics import (
     get_category_analytics,
     get_overview_analytics,
@@ -21,21 +23,30 @@ def _invalid_date_range(exc: ValueError) -> HTTPException:
     return HTTPException(status_code=422, detail=str(exc))
 
 
+def _run_analytics(
+    operation: Callable[[], Any],
+    log_message: str,
+    error_message: str,
+) -> Any:
+    try:
+        return operation()
+    except ValueError as exc:
+        raise _invalid_date_range(exc) from exc
+    except Exception as exc:
+        logger.exception(log_message)
+        raise HTTPException(status_code=503, detail=error_message) from exc
+
+
 @router.get("/overview")
 def overview(
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
 ):
-    try:
-        return get_overview_analytics(start_date, end_date)
-    except ValueError as exc:
-        raise _invalid_date_range(exc) from exc
-    except Exception as exc:
-        logger.exception("Overview analytics failed")
-        raise HTTPException(
-            status_code=503,
-            detail="Could not load overview analytics.",
-        ) from exc
+    return _run_analytics(
+        lambda: get_overview_analytics(start_date, end_date),
+        "Overview analytics failed",
+        "Could not load overview analytics.",
+    )
 
 
 @router.get("/categories")
@@ -43,16 +54,11 @@ def categories(
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
 ):
-    try:
-        return get_category_analytics(start_date, end_date)
-    except ValueError as exc:
-        raise _invalid_date_range(exc) from exc
-    except Exception as exc:
-        logger.exception("Category analytics failed")
-        raise HTTPException(
-            status_code=503,
-            detail="Could not load category analytics.",
-        ) from exc
+    return _run_analytics(
+        lambda: get_category_analytics(start_date, end_date),
+        "Category analytics failed",
+        "Could not load category analytics.",
+    )
 
 
 @router.get("/products")
@@ -64,23 +70,18 @@ def products(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ):
-    try:
-        return get_product_analytics(
+    return _run_analytics(
+        lambda: get_product_analytics(
             start_date=start_date,
             end_date=end_date,
             category=category,
             item=item,
             limit=limit,
             offset=offset,
-        )
-    except ValueError as exc:
-        raise _invalid_date_range(exc) from exc
-    except Exception as exc:
-        logger.exception("Product analytics failed")
-        raise HTTPException(
-            status_code=503,
-            detail="Could not load product analytics.",
-        ) from exc
+        ),
+        "Product analytics failed",
+        "Could not load product analytics.",
+    )
 
 
 @router.get("/profitability")
@@ -92,23 +93,18 @@ def profitability(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ):
-    try:
-        return get_profitability_analytics(
+    return _run_analytics(
+        lambda: get_profitability_analytics(
             start_date=start_date,
             end_date=end_date,
             category=category,
             item=item,
             limit=limit,
             offset=offset,
-        )
-    except ValueError as exc:
-        raise _invalid_date_range(exc) from exc
-    except Exception as exc:
-        logger.exception("Profitability analytics failed")
-        raise HTTPException(
-            status_code=503,
-            detail="Could not load profitability analytics.",
-        ) from exc
+        ),
+        "Profitability analytics failed",
+        "Could not load profitability analytics.",
+    )
 
 
 @router.get("/restocking")
@@ -118,19 +114,16 @@ def restocking(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ):
-    try:
-        return get_restocking_data(
+    return _run_analytics(
+        lambda: get_restocking_data(
             category=category,
             search=search,
             limit=limit,
             offset=offset,
-        )
-    except Exception as exc:
-        logger.exception("Restocking data retrieval failed")
-        raise HTTPException(
-            status_code=503,
-            detail="Could not load restocking data.",
-        ) from exc
+        ),
+        "Restocking data retrieval failed",
+        "Could not load restocking data.",
+    )
 
 
 @router.get("/product-affinity")
@@ -141,19 +134,17 @@ def product_affinity(
     search: str | None = Query(default=None, max_length=200),
     min_bills: int = Query(default=3, ge=2, le=1000),
 ):
-    try:
-        return get_product_affinity(
+    return _run_analytics(
+        lambda: get_product_affinity(
             start_date=start_date,
             end_date=end_date,
             combination_type=combination_type,
             search=search,
             min_bills=min_bills,
-        )
-    except ValueError as exc:
-        raise _invalid_date_range(exc) from exc
-    except Exception as exc:
-        logger.exception("Product affinity analytics failed")
-        raise HTTPException(status_code=503, detail="Could not load product affinity analytics.") from exc
+        ),
+        "Product affinity analytics failed",
+        "Could not load product affinity analytics.",
+    )
 
 
 @router.get("/incoming-stock")
@@ -161,10 +152,21 @@ def incoming_stock(
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
 ):
-    try:
-        return get_incoming_stock(start_date, end_date)
-    except ValueError as exc:
-        raise _invalid_date_range(exc) from exc
-    except Exception as exc:
-        logger.exception("Incoming stock analytics failed")
-        raise HTTPException(status_code=503, detail="Could not load incoming stock.") from exc
+    return _run_analytics(
+        lambda: get_incoming_stock(start_date, end_date),
+        "Incoming stock analytics failed",
+        "Could not load incoming stock.",
+    )
+
+
+@router.get("/trends")
+def trends(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    grain: Literal["daily", "weekly", "monthly"] = Query(default="daily"),
+):
+    return _run_analytics(
+        lambda: get_trends(start_date, end_date, grain),
+        "Trends analytics failed",
+        "Could not load trends analytics.",
+    )

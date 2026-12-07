@@ -6,7 +6,13 @@ from types import SimpleNamespace
 import pytest
 
 from app.data.schemas import DataSnapshot
-from app.services.sales import EXPECTED_HEADERS, build_sales_workspace
+from app.services.analytics import build_analytics_precomputation
+from app.services.sales import (
+    EXPECTED_HEADERS,
+    build_customer_transactions,
+    build_sales_transactions,
+    build_sales_workspace,
+)
 from main import app
 
 
@@ -70,8 +76,20 @@ def _snapshot():
         ],
         "data_quality_warnings": [],
     }
+    transactions = build_sales_transactions(sales)
     return DataSnapshot(
         catalog=catalog,
+        derived_sales={
+            "analytics": build_analytics_precomputation(
+                sales,
+                catalog["products"],
+            ),
+            "transactions": transactions,
+            "customer_transactions": build_customer_transactions(
+                sales,
+                transactions,
+            ),
+        },
         sales=sales,
         suppliers={"article_mappings": [], "issues": []},
         registry=[],
@@ -186,3 +204,28 @@ def test_customer_api_keeps_partial_search_pagination_and_unpaged_summary(api_sn
         "duplicate_customer_ids": 1,
         "rows_missing_customer_id": 1,
     }
+
+
+def test_trends_api_validates_grain_and_returns_series(api_snapshot):
+    status, payload = _get(
+        app,
+        "/api/analytics/trends",
+        "start_date=2026-12-01&end_date=2026-12-02&grain=daily",
+    )
+
+    assert status == 200
+    assert payload["grain"] == "daily"
+    assert payload["latest_complete_period"] == "2026-12-02"
+    assert [row["period_start"] for row in payload["series"]] == [
+        "2026-12-01",
+        "2026-12-02",
+    ]
+
+    invalid_status, invalid_payload = _get(
+        app,
+        "/api/analytics/trends",
+        "grain=yearly",
+    )
+
+    assert invalid_status == 422
+    assert invalid_payload["detail"][0]["loc"][-1] == "grain"

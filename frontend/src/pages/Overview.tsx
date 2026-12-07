@@ -10,10 +10,65 @@ import SectionHeader from "../components/SectionHeader";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useCatalogue } from "../context/CatalogueContext";
 import { useApiResource } from "../hooks/useApiResource";
-import { analyticsQualityWarnings, dateLabel, formatCount, formatCurrency } from "../lib/format";
+import {
+  analyticsQualityWarnings,
+  dateLabel,
+  formatCount,
+  formatCurrency,
+  localIsoDate,
+} from "../lib/format";
 import { getOverviewAnalytics, getRestockingData, type OverviewAnalytics, type Product, } from "../services/api";
 
 type Greeting = { title: string; subtitle: string; };
+
+function kpiChange(
+  current: string | number | null,
+  previous: string | number | null | undefined
+) {
+  if (current === null || previous === null || previous === undefined) {
+    return {
+      trend: "No comparison available",
+      trendDirection: "neutral" as const,
+    };
+  }
+  const currentValue = Number(current);
+  const previousValue = Number(previous);
+  if (!Number.isFinite(currentValue) || !Number.isFinite(previousValue)) {
+    return {
+      trend: "No comparison available",
+      trendDirection: "neutral" as const,
+    };
+  }
+  if (previousValue === 0) {
+    return {
+      trend: "No previous-period baseline",
+      trendDirection: "neutral" as const,
+    };
+  }
+  const change = ((currentValue - previousValue) / Math.abs(previousValue)) * 100;
+  return {
+    trend: `${change > 0 ? "+" : ""}${change.toFixed(1)}% vs previous`,
+    trendDirection:
+      change > 0 ? ("up" as const) : change < 0 ? ("down" as const) : ("neutral" as const),
+  };
+}
+
+function getPreviousRange(range: { start_date?: string; end_date?: string }) {
+  if (!range.start_date || !range.end_date) return null;
+  const [startYear, startMonth, startDay] = range.start_date.split("-").map(Number);
+  const [endYear, endMonth, endDay] = range.end_date.split("-").map(Number);
+  const start = new Date(startYear, startMonth - 1, startDay);
+  const end = new Date(endYear, endMonth - 1, endDay);
+  const length = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
+  const previousEnd = new Date(start);
+  previousEnd.setDate(previousEnd.getDate() - 1);
+  const previousStart = new Date(previousEnd);
+  previousStart.setDate(previousStart.getDate() - length + 1);
+  return {
+    start_date: localIsoDate(previousStart),
+    end_date: localIsoDate(previousEnd),
+  };
+}
 
 function getGreeting(hour: number): Greeting {
   if (hour >= 5 && hour < 9) {
@@ -82,6 +137,7 @@ export default function Overview() {
   } = useCatalogue();
 
   const { range, key: rangeKey } = useAnalyticsDateRange();
+  const previousRange = useMemo(() => getPreviousRange(range), [range]);
 
   const fetchOverview = useCallback(
     () => getOverviewAnalytics(range),
@@ -92,8 +148,21 @@ export default function Overview() {
     `analytics-overview:${rangeKey}`,
     fetchOverview
   );
+  const fetchPreviousOverview = useCallback(
+    () =>
+      previousRange
+        ? getOverviewAnalytics(previousRange)
+        : Promise.resolve(null),
+    [previousRange]
+  );
+  const previousOverviewResource = useApiResource(
+    `analytics-overview-previous:${rangeKey}`,
+    fetchPreviousOverview,
+    previousRange !== null
+  );
 
   const overview = overviewResource.data;
+  const previousOverview = previousOverviewResource.data;
 
   const overviewWarnings = overview
     ? analyticsQualityWarnings(overview.data_quality)
@@ -281,6 +350,12 @@ export default function Overview() {
           <p>{overviewResource.error}</p>
         </div>
       )}
+      {previousOverviewResource.error && (
+        <div className="data-error" role="alert">
+          <p>Previous-period comparison could not be loaded.</p>
+          <p>{previousOverviewResource.error}</p>
+        </div>
+      )}
 
       {overview && (
         <>
@@ -289,21 +364,37 @@ export default function Overview() {
               label="Collected revenue"
               value={formatCurrency(overview.metrics.collected_revenue)}
               detail="Bills.Final Total"
+              {...kpiChange(
+                overview.metrics.collected_revenue,
+                previousOverview?.metrics.collected_revenue
+              )}
             />
             <MetricCard
               label="Matched product revenue"
               value={formatCurrency(overview.metrics.matched_product_revenue)}
               detail="Recorded BillItems.Total"
+              {...kpiChange(
+                overview.metrics.matched_product_revenue,
+                previousOverview?.metrics.matched_product_revenue
+              )}
             />
             <MetricCard
               label="Recorded item profit"
               value={formatCurrency(overview.metrics.recorded_item_profit)}
               detail="BillItems.Profit; historical values"
+              {...kpiChange(
+                overview.metrics.recorded_item_profit,
+                previousOverview?.metrics.recorded_item_profit
+              )}
             />
             <MetricCard
               label="Bills"
               value={formatCount(overview.metrics.bill_count)}
               detail="Within selected date range"
+              {...kpiChange(
+                overview.metrics.bill_count,
+                previousOverview?.metrics.bill_count
+              )}
             />
             <MetricCard
               label="Average collected bill"
@@ -311,6 +402,10 @@ export default function Overview() {
                 overview.metrics.average_collected_bill_value
               )}
               detail="Collected revenue per bill"
+              {...kpiChange(
+                overview.metrics.average_collected_bill_value,
+                previousOverview?.metrics.average_collected_bill_value
+              )}
             />
             <MetricCard
               label="Product records"

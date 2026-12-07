@@ -8,6 +8,8 @@ from app.services.catalog import build_catalog
 from app.services.sales import (
     EXPECTED_HEADERS,
     audit_sales_data,
+    build_customer_transactions,
+    build_sales_transactions,
     build_sales_workspace,
     get_sales_workspace,
     get_sales_transactions,
@@ -41,11 +43,23 @@ def _sales_sheets():
     }
 
 
+def _derived_sales(sales):
+    transactions = build_sales_transactions(sales)
+    return {
+        "transactions": transactions,
+        "customer_transactions": build_customer_transactions(
+            sales,
+            transactions,
+        ),
+    }
+
+
 class SharedSalesSupplierTests(TestCase):
     def test_customer_profiles_and_purchase_history_use_shared_sales_cache(self):
         sales = build_sales_workspace(_sales_sheets())
         snapshot = DataSnapshot(
             catalog={},
+            derived_sales=_derived_sales(sales),
             sales=sales,
             suppliers={},
             registry=[],
@@ -96,6 +110,7 @@ class SharedSalesSupplierTests(TestCase):
         sales = build_sales_workspace(sheets)
         snapshot = DataSnapshot(
             catalog={},
+            derived_sales=_derived_sales(sales),
             sales=sales,
             suppliers={},
             registry=[],
@@ -123,6 +138,7 @@ class SharedSalesSupplierTests(TestCase):
         sales = build_sales_workspace(_sales_sheets())
         snapshot = DataSnapshot(
             catalog={},
+            derived_sales=_derived_sales(sales),
             sales=sales,
             suppliers={},
             registry=[],
@@ -132,7 +148,7 @@ class SharedSalesSupplierTests(TestCase):
         )
         cache = DatasetCache(lambda: snapshot)
 
-        with patch("app.data.cache.get_data_cache", return_value=cache):
+        with patch("app.services.sales.get_data_cache", return_value=cache):
             transactions = get_sales_transactions()["transactions"]
             searched = get_sales_transactions(search="B-2", limit=1)
             cash_filtered = get_sales_transactions(payment_mode="cash")
@@ -166,6 +182,7 @@ class SharedSalesSupplierTests(TestCase):
         sales = build_sales_workspace(sheets)
         snapshot = DataSnapshot(
             catalog={},
+            derived_sales=_derived_sales(sales),
             sales=sales,
             suppliers={},
             registry=[],
@@ -175,7 +192,7 @@ class SharedSalesSupplierTests(TestCase):
         )
 
         with patch(
-            "app.data.cache.get_data_cache",
+            "app.services.sales.get_data_cache",
             return_value=DatasetCache(lambda: snapshot),
         ):
             transactions = get_sales_transactions()["transactions"]
@@ -204,6 +221,7 @@ class SharedSalesSupplierTests(TestCase):
         cache = DatasetCache(loader)
         with (
             patch("app.data.cache.get_data_cache", return_value=cache),
+            patch("app.services.sales.get_data_cache", return_value=cache),
             patch("app.api.sources.get_data_cache", return_value=cache),
         ):
             self.assertEqual(build_catalog(), snapshot.catalog)

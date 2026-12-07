@@ -21,6 +21,7 @@ const pageNames: Record<string, string> = {
   "/profitability": "Profitability",
   "/basket": "Basket & Cross-sell",
   "/trends": "Trends",
+  "/day": "Per Day View",
 };
 
 export default function Topbar() {

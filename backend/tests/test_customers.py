@@ -103,6 +103,11 @@ def _snapshot():
     ]
     return DataSnapshot(
         catalog={},
+        derived_sales={
+            "customer_transactions": {
+                "c101": [{"bill_no": "B-101", "items": []}],
+            },
+        },
         sales={
             "records": {
                 "Customers": customers,

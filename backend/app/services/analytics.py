@@ -11,11 +11,7 @@ from app.data.parser import (
     parse_indian_date,
 )
 from app.data.schemas import DataSnapshot
-from app.services.sales import (
-    aggregate_sales_totals,
-    iter_matched_sales_lines,
-    sales_record_value,
-)
+from app.services.sales import sales_record_value
 
 ZERO = Decimal("0")
 PERCENT = Decimal("100")
@@ -39,90 +35,37 @@ def _date_range(
     }
 
 
-def _is_in_range(
-    raw_date: Any,
-    start_date: date | None,
-    end_date: date | None,
-) -> tuple[bool, bool]:
-    parsed = parse_indian_date(raw_date)
-    if parsed is None:
-        return start_date is None and end_date is None, True
-    return (
-        (start_date is None or parsed >= start_date)
-        and (end_date is None or parsed <= end_date),
-        False,
-    )
-
-
-def _filtered_sales(
+def filtered_sales(
     snapshot: DataSnapshot,
     start_date: date | None,
     end_date: date | None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[tuple[dict[str, Any], dict[str, Any]]], dict[str, int]]:
     _validate_date_range(start_date, end_date)
     workspace = snapshot.sales
-    analytics_data = snapshot.derived_sales.get("analytics", {})
-    if "bills_by_date" in analytics_data:
-        bills = [
-            bill
-            for day in _selected_dates(
-                analytics_data["bills_by_date"],
-                start_date,
-                end_date,
-            )
-            for bill in analytics_data["bills_by_date"][day]
-        ]
-        matched_lines = [
-            line
-            for day in _selected_dates(
-                analytics_data["matched_lines_by_date"],
-                start_date,
-                end_date,
-            )
-            for line in analytics_data["matched_lines_by_date"][day]
-        ]
-        return (
-            workspace,
-            bills,
-            matched_lines,
-            dict(analytics_data["date_quality"]),
-        )
-
-    bills = workspace["records"]["Bills"]
-    matched_bill_lines = iter_matched_sales_lines(workspace)
-    filtered_bills = []
-    filtered_lines = []
-    unparseable_bill_dates = 0
-    unparseable_line_dates = 0
-
-    for bill in bills:
-        included, invalid_date = _is_in_range(
-            sales_record_value(bill, "Date"),
+    analytics_data = snapshot.derived_sales["analytics"]
+    bills = [
+        bill
+        for day in _selected_dates(
+            analytics_data["bills_by_date"],
             start_date,
             end_date,
         )
-        unparseable_bill_dates += invalid_date
-        if included:
-            filtered_bills.append(bill)
-
-    for bill, item in matched_bill_lines:
-        included, invalid_date = _is_in_range(
-            sales_record_value(bill, "Date"),
+        for bill in analytics_data["bills_by_date"][day]
+    ]
+    matched_lines = [
+        line
+        for day in _selected_dates(
+            analytics_data["matched_lines_by_date"],
             start_date,
             end_date,
         )
-        unparseable_line_dates += invalid_date
-        if included:
-            filtered_lines.append((bill, item))
-
+        for line in analytics_data["matched_lines_by_date"][day]
+    ]
     return (
         workspace,
-        filtered_bills,
-        filtered_lines,
-        {
-            "unparseable_bill_date_rows": unparseable_bill_dates,
-            "unparseable_matched_item_date_rows": unparseable_line_dates,
-        },
+        bills,
+        matched_lines,
+        dict(analytics_data["date_quality"]),
     )
 
 
@@ -436,47 +379,28 @@ def _combine_product_groups(
 def _catalog_index_for_snapshot(
     snapshot: DataSnapshot,
 ) -> tuple[dict[tuple[str, str], dict[str, Any]], set[tuple[str, str]]]:
-    analytics_data = snapshot.derived_sales.get("analytics", {})
-    if "catalog_index" in analytics_data:
-        return (
-            analytics_data["catalog_index"],
-            analytics_data["ambiguous_catalog_keys"],
-        )
-    return _catalog_index(snapshot.catalog["products"])
+    analytics_data = snapshot.derived_sales["analytics"]
+    return (
+        analytics_data["catalog_index"],
+        analytics_data["ambiguous_catalog_keys"],
+    )
 
 
 def _groups_for_snapshot(
     snapshot: DataSnapshot,
-    matched_lines: list[tuple[dict[str, Any], dict[str, Any]]],
-    catalog_index: dict[tuple[str, str], dict[str, Any]],
     start_date: date | None,
     end_date: date | None,
 ) -> tuple[dict[tuple[str, str, str], dict[str, Any]], int, dict[str, int]]:
-    analytics_data = snapshot.derived_sales.get("analytics", {})
-    daily_groups = analytics_data.get("product_groups_by_date")
-    if daily_groups is None:
-        return _aggregate_lines(matched_lines, catalog_index)
+    daily_groups = snapshot.derived_sales["analytics"]["product_groups_by_date"]
     return _combine_product_groups(daily_groups, start_date, end_date)
 
 
 def _totals_for_snapshot(
     snapshot: DataSnapshot,
-    bills: list[dict[str, Any]],
-    matched_lines: list[tuple[dict[str, Any], dict[str, Any]]],
     start_date: date | None,
     end_date: date | None,
 ) -> tuple[dict[str, Decimal | int], dict[date, dict[str, Any]]]:
-    daily_totals = snapshot.derived_sales.get("analytics", {}).get(
-        "daily_totals"
-    )
-    if daily_totals is None:
-        totals = aggregate_sales_totals(
-            bills,
-            [item for _, item in matched_lines],
-            matched_lines,
-        )
-        return totals, {}
-
+    daily_totals = snapshot.derived_sales["analytics"]["daily_totals"]
     totals: dict[str, Decimal | int] = {
         "collected_revenue": ZERO,
         "product_revenue_all_item_rows": ZERO,
@@ -522,60 +446,21 @@ def get_overview_analytics(
     end_date: date | None = None,
 ) -> dict[str, Any]:
     snapshot = get_data_cache().get()
-    workspace, bills, matched_lines, date_quality = _filtered_sales(
+    workspace, bills, _, date_quality = filtered_sales(
         snapshot,
         start_date,
         end_date,
     )
     totals, daily = _totals_for_snapshot(
         snapshot,
-        bills,
-        matched_lines,
         start_date,
         end_date,
     )
-    catalog_index, _ = _catalog_index_for_snapshot(snapshot)
     groups, unmatched_count, invalid_numeric_rows = _groups_for_snapshot(
         snapshot,
-        matched_lines,
-        catalog_index,
         start_date,
         end_date,
     )
-
-    if not daily:
-        daily = {}
-        for bill in bills:
-            parsed_date = parse_indian_date(sales_record_value(bill, "Date"))
-            if parsed_date is None:
-                continue
-            bucket = daily.setdefault(parsed_date, {
-                "bill_count": 0,
-                "collected_revenue": ZERO,
-                "matched_product_revenue": ZERO,
-                "recorded_item_profit": ZERO,
-            })
-            bucket["bill_count"] += 1
-            amount = parse_decimal(sales_record_value(bill, "Final Total"))
-            if amount is not None:
-                bucket["collected_revenue"] += amount
-
-        for bill, item in matched_lines:
-            parsed_date = parse_indian_date(sales_record_value(bill, "Date"))
-            if parsed_date is None:
-                continue
-            bucket = daily.setdefault(parsed_date, {
-                "bill_count": 0,
-                "collected_revenue": ZERO,
-                "matched_product_revenue": ZERO,
-                "recorded_item_profit": ZERO,
-            })
-            total = parse_decimal(sales_record_value(item, "Total"))
-            profit = parse_decimal(sales_record_value(item, "Profit"))
-            if total is not None:
-                bucket["matched_product_revenue"] += total
-            if profit is not None:
-                bucket["recorded_item_profit"] += profit
 
     category_totals: dict[str, dict[str, Any]] = {}
     for group in groups.values():
@@ -742,16 +627,13 @@ def get_category_analytics(
     end_date: date | None = None,
 ) -> dict[str, Any]:
     snapshot = get_data_cache().get()
-    workspace, _, matched_lines, date_quality = _filtered_sales(
+    workspace, _, _, date_quality = filtered_sales(
         snapshot,
         start_date,
         end_date,
     )
-    catalog_index, _ = _catalog_index_for_snapshot(snapshot)
     groups, unmatched_count, invalid_numeric_rows = _groups_for_snapshot(
         snapshot,
-        matched_lines,
-        catalog_index,
         start_date,
         end_date,
     )
@@ -824,17 +706,14 @@ def get_product_analytics(
     offset: int = 0,
 ) -> dict[str, Any]:
     snapshot = get_data_cache().get()
-    workspace, _, matched_lines, date_quality = _filtered_sales(
+    workspace, _, _, date_quality = filtered_sales(
         snapshot,
         start_date,
         end_date,
     )
     catalog_products = snapshot.catalog["products"]
-    catalog_index, _ = _catalog_index_for_snapshot(snapshot)
     groups, unmatched_count, invalid_numeric_rows = _groups_for_snapshot(
         snapshot,
-        matched_lines,
-        catalog_index,
         start_date,
         end_date,
     )
@@ -912,16 +791,13 @@ def get_profitability_analytics(
     offset: int = 0,
 ) -> dict[str, Any]:
     snapshot = get_data_cache().get()
-    workspace, bills, matched_lines, date_quality = _filtered_sales(
+    workspace, bills, _, date_quality = filtered_sales(
         snapshot,
         start_date,
         end_date,
     )
-    catalog_index, _ = _catalog_index_for_snapshot(snapshot)
     groups, unmatched_count, invalid_numeric_rows = _groups_for_snapshot(
         snapshot,
-        matched_lines,
-        catalog_index,
         start_date,
         end_date,
     )
@@ -995,29 +871,6 @@ def get_profitability_analytics(
             invalid_numeric_rows,
         ),
     }
-
-
-def _matches_filters(
-    line: dict[str, Any],
-    catalog_index: dict[tuple[str, str], dict[str, Any]],
-    category: str | None,
-    item: str | None,
-) -> bool:
-    product = catalog_index.get(_catalog_key(
-        sales_record_value(line, "Item"),
-        sales_record_value(line, "Shade / Variant"),
-    ))
-    line_item = str(sales_record_value(line, "Item") or "")
-    line_category = (
-        str(product.get("category") or "").strip() or "Unassigned"
-        if product
-        else "Unassigned"
-    )
-    return (
-        (not category or normalise_item(line_category) == normalise_item(category))
-        and (not item or normalise_item(line_item) == normalise_item(item))
-    )
-
 
 def get_restocking_data(
     category: str | None = None,

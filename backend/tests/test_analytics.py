@@ -75,6 +75,12 @@ def _snapshot():
             "products": catalog_products,
             "data_quality_warnings": [],
         },
+        derived_sales={
+            "analytics": build_analytics_precomputation(
+                sales,
+                catalog_products,
+            ),
+        },
         sales=sales,
         suppliers={
             "article_mappings": [
@@ -174,23 +180,3 @@ class AnalyticsTests(TestCase):
         self.assertEqual(result["items"][0]["supplier"], "Supplier A")
         self.assertNotIn("suggested_quantity", result["items"][0])
 
-    def test_snapshot_precomputation_preserves_analytics_results(self):
-        requests = (
-            lambda: get_overview_analytics(),
-            lambda: get_overview_analytics(
-                start_date=date(2026, 7, 29),
-                end_date=date(2026, 7, 29),
-            ),
-            lambda: get_category_analytics(),
-            lambda: get_product_analytics(limit=20),
-            lambda: get_profitability_analytics(limit=20),
-        )
-        baseline = [request() for request in requests]
-        self.snapshot.derived_sales["analytics"] = (
-            build_analytics_precomputation(
-                self.snapshot.sales,
-                self.snapshot.catalog["products"],
-            )
-        )
-
-        self.assertEqual([request() for request in requests], baseline)
