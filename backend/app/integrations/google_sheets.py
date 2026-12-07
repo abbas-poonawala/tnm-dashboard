@@ -7,7 +7,6 @@ from pathlib import Path
 from dotenv import load_dotenv
 from google.oauth2 import service_account
 from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -23,10 +22,6 @@ WORKBOOKS = {
     "godown": "TNM_GODOWN",
     "supplier": "TNM_SUPPLIER",
 }
-
-
-def normalise(value):
-    return re.sub(r"[^a-z0-9]", "", str(value or "").casefold())
 
 
 def get_credentials():
