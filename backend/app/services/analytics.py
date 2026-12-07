@@ -507,6 +507,7 @@ def get_overview_analytics(
         )
     )
 
+    units_sold = sum((group["quantity_sold"] for group in groups.values()), ZERO)
     valid_bill_count = totals["bills_with_valid_final_totals"]
     average = (
         (totals["collected_revenue"] / valid_bill_count).quantize(
@@ -527,6 +528,8 @@ def get_overview_analytics(
                 totals["recorded_item_profit"]
             ),
             "bill_count": len(bills),
+            "units_sold": _money(units_sold),
+            "items_per_bill": str((units_sold / len(bills)).quantize(Decimal("0.01"))) if bills else "0.00",
             "average_collected_bill_value": (
                 _money(average) if average is not None else None
             ),

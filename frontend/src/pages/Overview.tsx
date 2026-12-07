@@ -408,6 +408,18 @@ export default function Overview() {
               )}
             />
             <MetricCard
+              label="Units sold"
+              value={formatCount(overview.metrics.units_sold)}
+              detail="Matched BillItems.Qty"
+              {...kpiChange(overview.metrics.units_sold, previousOverview?.metrics.units_sold)}
+            />
+            <MetricCard
+              label="Items per bill"
+              value={Number(overview.metrics.items_per_bill).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              detail="Matched units divided by bills"
+              {...kpiChange(overview.metrics.items_per_bill, previousOverview?.metrics.items_per_bill)}
+            />
+            <MetricCard
               label="Product records"
               value={
                 catalogueLoading
@@ -434,13 +446,12 @@ export default function Overview() {
             </div>
           )}
 
-          <DataQualityNotice warnings={overviewWarnings} />
-
           <section className="overview-table-section">
             <SectionHeader
               title="Daily performance"
               description="Collected revenue and recorded item profit"
             />
+            <DataQualityNotice warnings={overviewWarnings} />
 
             {chartData.length > 0 ? (
               <div className="analytics-chart">

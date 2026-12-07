@@ -587,6 +587,8 @@ export interface OverviewAnalytics {
     matched_product_revenue: string;
     recorded_item_profit: string;
     bill_count: number;
+    units_sold: string;
+    items_per_bill: string;
     average_collected_bill_value: string | null;
   };
   daily_trend: Array<{
