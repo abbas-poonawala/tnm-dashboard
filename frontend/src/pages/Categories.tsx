@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, Treemap, XAxis, YAxis } from "recharts";
 import StateMessage from "../components/StateMessage";
 import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
@@ -17,6 +18,8 @@ import {
 } from "../lib/format";
 import {
   getCategoryAnalytics,
+  getCategoryShare,
+  getCategoryShareOverTime,
   type CategoryAnalytics,
 } from "../services/api";
 
@@ -41,6 +44,16 @@ export default function Categories() {
     fetchCategories
   );
   const result = resource.data;
+  const fetchShare = useCallback(() => getCategoryShare(range), [range]);
+  const fetchShareTrend = useCallback(() => getCategoryShareOverTime({ ...range, grain: "monthly" }), [range]);
+  const shareResource = useApiResource(`category-share:${rangeKey}`, fetchShare);
+  const trendResource = useApiResource(`category-share-trend:${rangeKey}`, fetchShareTrend);
+  const treemapRows = (shareResource.data?.categories ?? []).map((row) => ({ name: row.category, value: Number(row.matched_product_revenue) }));
+  const trendRows = useMemo(() => (trendResource.data?.series ?? []).map((row) => ({
+    period_start: row.period_start,
+    ...Object.fromEntries(Object.entries(row.shares).map(([name, value]) => [name, value === null ? null : Number(value)])),
+  })), [trendResource.data]);
+  const trendCategories = useMemo(() => [...new Set(trendRows.flatMap((row) => Object.keys(row).filter((key) => key !== "period_start")))], [trendRows]);
   const warnings = result
     ? analyticsQualityWarnings(result.data_quality)
     : [];
@@ -212,6 +225,28 @@ export default function Categories() {
             />
           </div>
 
+          <section className="overview-table-section">
+            <SectionHeader title="Category revenue share" description="Share of matched product revenue in the selected period" />
+            {shareResource.error && <StateMessage variant="error">{shareResource.error}</StateMessage>}
+            {shareResource.data && <div className="analytics-chart"><ResponsiveContainer width="100%" height={280}>
+              <Treemap data={treemapRows} dataKey="value" nameKey="name" stroke="var(--border-subtle)" fill="var(--chart-1)">
+                <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+              </Treemap>
+            </ResponsiveContainer></div>}
+          </section>
+          <section className="overview-table-section">
+            <SectionHeader title="Category share over time" description="Monthly revenue mix by category" />
+            {trendResource.error && <StateMessage variant="error">{trendResource.error}</StateMessage>}
+            {trendResource.data && <div className="analytics-chart"><ResponsiveContainer width="100%" height={300}>
+              <LineChart data={trendRows}>
+                <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
+                <XAxis dataKey="period_start" tickFormatter={(value) => String(value).slice(0, 7)} />
+                <YAxis unit="%" />
+                <Tooltip formatter={(value) => `${Number(value).toFixed(2)}%`} />
+                {trendCategories.map((category, index) => <Line key={category} dataKey={category} stroke={`var(--chart-${(index % 5) + 1})`} dot={false} />)}
+              </LineChart>
+            </ResponsiveContainer></div>}
+          </section>
           <section className="overview-table-section">
             <SectionHeader
               title="Category performance"
