@@ -1,9 +1,10 @@
 
 import { useCallback, useMemo, useState } from "react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import StateMessage from "../components/StateMessage";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useApiResource } from "../hooks/useApiResource";
-import { getIncomingStock, type IncomingStockResponse } from "../services/api";
+import { getIncomingStock, getStockAgeing, type IncomingStockResponse, type StockAgeingRow } from "../services/api";
 import { RefreshCw } from "lucide-react";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterToolbar from "../components/FilterToolbar";
@@ -33,6 +34,16 @@ export default function Inventory() {
   const { range, key: rangeKey } = useAnalyticsDateRange();
   const fetchIncoming = useCallback(() => getIncomingStock(range), [range]);
   const incoming = useApiResource(`incoming-stock:${rangeKey}`, fetchIncoming);
+  const fetchAgeing = useCallback(() => getStockAgeing(), []);
+  const ageing = useApiResource("stock-ageing", fetchAgeing);
+  const deadStockRows = (ageing.data?.products ?? []).filter((row) => row.age_days === null || row.age_days >= 90);
+  const ageingChart = useMemo(() => {
+    const order = ["Never sold", "90+ days", "60-89 days", "30-59 days", "0-29 days"];
+    return order.map((bucket) => ({
+      bucket,
+      units: (ageing.data?.products ?? []).filter((row) => row.age_bucket === bucket).reduce((sum, row) => sum + row.total_stock_units, 0),
+    }));
+  }, [ageing.data]);
 
   const [search, setSearch] = useState("");
   const [selectedItem, setSelectedItem] = useState("all");
@@ -75,6 +86,14 @@ export default function Inventory() {
     { key: "quantity", label: "Qty received (units)", align: "right" },
     { key: "stock_before", label: "Stock before", align: "right", render: (value) => String(value ?? "—") },
     { key: "stock_after", label: "Stock after", align: "right", render: (value) => String(value ?? "—") },
+  ];
+
+  const deadStockColumns: TableColumn<StockAgeingRow>[] = [
+    { key: "item", label: "Item" },
+    { key: "shade", label: "Shade / Variant" },
+    { key: "age_days", label: "Age", align: "right", render: (_value, row) => row.age_days === null ? "Never sold" : `${row.age_days} days` },
+    { key: "total_stock_units", label: "Stock units", align: "right", render: (value) => formatNumber(value as number) },
+    { key: "stock_value_at_cost", label: "Stock value at cost", align: "right", render: (value) => formatMoney(value as string | null) },
   ];
 
   const columns: TableColumn<Product>[] = [
@@ -199,6 +218,22 @@ export default function Inventory() {
         />
       </div>
 
+      <section className="overview-table-section">
+        <SectionHeader title="Stock ageing and dead stock" description="Age is measured from each shade's last recorded sale; never-sold stock is included" />
+        {ageing.loading && <StateMessage variant="loading">Loading stock ageing...</StateMessage>}
+        {ageing.error && <StateMessage variant="error">{ageing.error}</StateMessage>}
+        {ageing.data && <>
+          <div className="analytics-chart"><ResponsiveContainer width="100%" height={280}>
+            <BarChart data={ageingChart}>
+              <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
+              <XAxis dataKey="bucket" /><YAxis allowDecimals={false} />
+              <Tooltip formatter={(value) => [formatNumber(Number(value)), "Stock units"]} />
+              <Bar dataKey="units" fill="var(--chart-1)" />
+            </BarChart>
+          </ResponsiveContainer></div>
+          <DataTable columns={deadStockColumns} data={deadStockRows} rowKey={(row) => `${row.item}-${row.shade}`} emptyMessage="No stock is 90 or more days old." />
+        </>}
+      </section>
       <section className="overview-table-section">
         <SectionHeader title="Incoming stock" description="Receipts recorded in Incoming Log; this view does not track outgoing stock." />
         {incoming.error && (
