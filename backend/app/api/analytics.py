@@ -13,6 +13,16 @@ from app.services.analytics import (
     get_profitability_analytics,
     get_restocking_data,
 )
+from app.services.products import(
+    category_share,
+    category_share_over_time,
+    dead_stock,
+    margin_by_group,
+    margin_vs_volume,
+    pareto,
+    top_products,
+    velocity,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -169,4 +179,100 @@ def trends(
         lambda: get_trends(start_date, end_date, grain),
         "Trends analytics failed",
         "Could not load trends analytics.",
+    )
+
+@router.get("/products/top")
+def products_top(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    metric: Literal["revenue", "profit", "units"] = Query(default="revenue"),
+    limit: int = Query(default=10, ge=1, le=50),
+):
+    return _run_analytics(
+        lambda: top_products(start_date, end_date, metric, limit),
+        "Top products failed",
+        "Could not load top products.",
+    )
+@router.get("/products/margin")
+def products_margin(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    level: Literal["category", "product"] = Query(default="product"),
+):
+    return _run_analytics(
+        lambda: margin_by_group(start_date, end_date, level),
+        "Margin analytics failed",
+        "Could not load margin analytics.",
+    )
+
+
+@router.get("/products/margin-volume")
+def products_margin_volume(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+):
+    return _run_analytics(
+        lambda: margin_vs_volume(start_date, end_date),
+        "Margin-volume analytics failed",
+        "Could not load margin and volume analytics.",
+    )
+
+
+@router.get("/products/pareto")
+def products_pareto(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+):
+    return _run_analytics(
+        lambda: pareto(start_date, end_date),
+        "Pareto analytics failed",
+        "Could not load Pareto analytics.",
+    )
+
+
+@router.get("/products/velocity")
+def products_velocity(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+):
+    return _run_analytics(
+        lambda: velocity(start_date, end_date),
+        "Velocity analytics failed",
+        "Could not load sales velocity.",
+    )
+
+
+@router.get("/products/dead-stock")
+def products_dead_stock(
+    window_days: Literal[60, 90] = Query(default=90),
+):
+    return _run_analytics(
+        lambda: dead_stock(window_days),
+        "Dead stock analytics failed",
+        "Could not load dead stock.",
+    )
+
+
+@router.get("/categories/share")
+def categories_share(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+):
+    return _run_analytics(
+        lambda: category_share(start_date, end_date),
+        "Category share analytics failed",
+        "Could not load category share.",
+    )
+
+
+@router.get("/categories/share-over-time")
+def categories_share_over_time(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    grain: Literal["daily", "weekly", "monthly"] = Query(default="monthly"),
+):
+    return _run_analytics(
+        lambda: category_share_over_time(start_date, end_date, grain),
+        "Category share over time failed",
+        "Could not load category share over time.",
     )
