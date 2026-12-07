@@ -1,5 +1,8 @@
 import logging
-from fastapi import APIRouter, HTTPException
+
+from fastapi import APIRouter
+
+from app.api._responses import run_route
 from app.data.cache import DataRefreshError, get_data_cache
 
 logger = logging.getLogger(__name__)
@@ -20,14 +23,14 @@ def invalidate_data():
 
 @router.post("/refresh")
 def refresh_data():
-    try:
-        snapshot = get_data_cache().get(force_refresh=True)
-    except DataRefreshError as exc:
-        logger.exception("Manual shared data refresh failed")
-        raise HTTPException(
-            status_code=503,
-            detail=str(exc),
-        ) from exc
+    snapshot = run_route(
+        lambda: get_data_cache().get(force_refresh=True),
+        logger=logger,
+        log_message="Manual shared data refresh failed",
+        status_code=503,
+        detail=str,
+        handled_exceptions=(DataRefreshError,),
+    )
 
     return {
         "status": "success",

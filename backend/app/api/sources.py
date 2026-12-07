@@ -1,13 +1,16 @@
 import logging
 from time import monotonic
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
+from app.api._responses import run_route
 from app.data.cache import get_data_cache
 from app.integrations.google_sheets import (
     get_workbook_headers,
     get_workbook_metadata,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/sources", tags=["Sources"])
 
@@ -107,7 +110,7 @@ def _scan_sources():
                 **get_workbook_headers(workbook),
             }
         except Exception:
-            logging.exception(
+            logger.exception(
                 "Header scan failed for workbook: %s",
                 workbook,
             )
@@ -124,54 +127,46 @@ def _scan_sources():
 
 @router.get("/registry")
 def read_registry():
-    try:
+    def operation():
         snapshot = get_data_cache().get()
-
         return {
             "status": "success",
             "count": len(snapshot.registry),
             "items": snapshot.registry,
         }
 
-    except Exception as exc:
-        logging.exception("Hooks Registry read failed")
-        raise HTTPException(
-            status_code=500,
-            detail="Could not read the Hooks Registry.",
-        ) from exc
+    return run_route(
+        operation,
+        logger=logger,
+        log_message="Hooks Registry read failed",
+        status_code=500,
+        detail="Could not read the Hooks Registry.",
+    )
 
 
 @router.get("/products")
 def get_products():
-    try:
-        snapshot = get_data_cache().get()
-
-        return snapshot.valued_catalog
-
-    except Exception as exc:
-        logging.exception("Product catalogue read failed")
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                "Could not build the product catalogue. "
-                "Check the backend terminal."
-            ),
-        ) from exc
+    return run_route(
+        lambda: get_data_cache().get().valued_catalog,
+        logger=logger,
+        log_message="Product catalogue read failed",
+        status_code=500,
+        detail=(
+            "Could not build the product catalogue. "
+            "Check the backend terminal."
+        ),
+    )
 
 
 @router.get("/audit")
 def get_catalog_audit():
-    try:
-        snapshot = get_data_cache().get()
-
-        return snapshot.catalog_audit
-
-    except Exception as exc:
-        logging.exception("Catalogue audit failed")
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                "Could not audit the catalogue. "
-                "Check the backend terminal."
-            ),
-        ) from exc
+    return run_route(
+        lambda: get_data_cache().get().catalog_audit,
+        logger=logger,
+        log_message="Catalogue audit failed",
+        status_code=500,
+        detail=(
+            "Could not audit the catalogue. "
+            "Check the backend terminal."
+        ),
+    )
