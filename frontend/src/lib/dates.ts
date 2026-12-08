@@ -31,6 +31,34 @@ export function getPreviousRange(
   };
 }
 
+export function getMonthToDateRanges(
+  now: Date = new Date()
+): {
+  current: Required<DateRangeQuery>;
+  previous: Required<DateRangeQuery>;
+} {
+  const currentStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const currentEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const previousStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const previousMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+  const comparableDay = Math.min(now.getDate(), previousMonthEnd.getDate());
+  const previousEnd = new Date(
+    previousStart.getFullYear(),
+    previousStart.getMonth(),
+    comparableDay
+  );
+  return {
+    current: {
+      start_date: localIsoDate(currentStart),
+      end_date: localIsoDate(currentEnd),
+    },
+    previous: {
+      start_date: localIsoDate(previousStart),
+      end_date: localIsoDate(previousEnd),
+    },
+  };
+}
+
 export function getRangeForDays(
   days: number | null,
   now: Date = new Date()
