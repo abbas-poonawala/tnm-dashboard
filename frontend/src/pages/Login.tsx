@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import logoUrl from "../assets/logo.svg";
 
 export default function Login() {
   const { status, login } = useAuth();
@@ -39,7 +40,8 @@ export default function Login() {
     <main className="login-page">
       <section className="login-panel">
         <div className="login-brand-mark">
-          <img src= "\src\assets\logo.svg" alt="TNM Logo"/></div>
+          <img src={logoUrl} alt="TNM logo" />
+        </div>
         <h1 className="login-heading">Welcome back</h1>
         <p className="login-description">
           Sign in to access your management workspace.

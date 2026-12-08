@@ -471,6 +471,12 @@
   margin: 0 auto 20px;
 }
 
+.login-brand-mark img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .login-eyebrow {
   margin-top: 28px;
   margin-bottom: 10px;
