@@ -12,6 +12,7 @@ import {
   getRestockingData,
   type RestockingData,
 } from "../services/api";
+import { RefreshCw } from "lucide-react";
 
 type RestockingRow = RestockingData["items"][number];
 
@@ -98,6 +99,7 @@ export default function Restocking() {
           onClick={() => void resource.refresh()}
           disabled={resource.loading}
         >
+          <RefreshCw size={14} aria-hidden="true" />
           {resource.loading ? "Loading..." : "Refresh"}
         </Button>
       </div>

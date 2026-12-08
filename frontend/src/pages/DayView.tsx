@@ -163,11 +163,12 @@ export default function DayView() {
             <MetricCard
               label="Recorded item profit"
               value={formatCurrency(data.metrics.recorded_item_profit)}
-              detail="Historical BillItems.Profit"
+              detail="BillItems.Profit"
             />
             <MetricCard
               label="Bills"
               value={formatCount(data.metrics.bill_count)}
+              detail= "Recorded bills"
             />
             <MetricCard
               label="Average collected bill"

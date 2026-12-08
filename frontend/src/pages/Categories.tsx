@@ -22,6 +22,7 @@ import {
   getCategoryShareOverTime,
   type CategoryAnalytics,
 } from "../services/api";
+import { RefreshCw } from "lucide-react";
 
 type CategoryRow = CategoryAnalytics["categories"][number] & {
   sub_categories: string;
@@ -171,7 +172,8 @@ export default function Categories() {
           onClick={() => void resource.refresh()}
           disabled={resource.loading}
         >
-          {resource.loading ? "Loading..." : "Refresh data"}
+          <RefreshCw size={14} aria-hidden="true" />
+          {resource.loading ? "Loading..." : "Refresh Data"}
         </Button>
       </div>
 

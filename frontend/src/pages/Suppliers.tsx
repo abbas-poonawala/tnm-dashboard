@@ -13,6 +13,7 @@ import {
   type SupplierArticleMapping,
   type SupplierIssue,
 } from "../services/api";
+import { RefreshCw } from "lucide-react";
 
 export default function Suppliers() {
   const fetchSuppliers = useCallback(() => getSuppliers(), []);
@@ -121,7 +122,8 @@ export default function Suppliers() {
           onClick={() => void resource.refresh()}
           disabled={resource.loading}
         >
-          {resource.loading ? "Loading..." : "Refresh"}
+          <RefreshCw size={14} aria-hidden="true" />
+          {resource.loading ? "Loading..." : "Refresh Data"}
         </Button>
       </div>
 

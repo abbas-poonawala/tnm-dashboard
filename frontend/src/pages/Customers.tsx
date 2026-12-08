@@ -2,7 +2,7 @@ import { Autocomplete } from "@base-ui/react/autocomplete";
 import ServerPagination from "../components/ServerPagination";
 import StateMessage from "../components/StateMessage";
 import { useCallback, useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 import type { FormEvent } from "react";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
@@ -182,7 +182,8 @@ export default function Customers() {
           onClick={() => void customersResource.refresh()}
           disabled={customersResource.loading}
         >
-          {customersResource.loading ? "Loading..." : "Refresh"}
+          <RefreshCw size={14} aria-hidden="true" />
+          {customersResource.loading ? "Loading..." : "Refresh Data"}
         </Button>
       </div>
 

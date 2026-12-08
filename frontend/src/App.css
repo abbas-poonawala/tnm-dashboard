@@ -456,7 +456,7 @@
 .login-panel {
   width: 100%;
   max-width: 410px;
-  padding: 42px 38px;
+  padding: 10px 30px;
   background: #FFFFFF;
   border: 1px solid #E9E6DE;
   border-radius: 16px;
@@ -464,16 +464,11 @@
 }
 
 .login-brand-mark {
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: #526B58;
-  color: #FFFFFF;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 1px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100px;
+  margin: 0 auto 20px;
 }
 
 .login-eyebrow {
@@ -486,18 +481,17 @@
 }
 
 .login-heading {
-  margin: 0;
-  font-family: "Anthropic Serif Display", Georgia, serif;
-  font-size: 34px;
-  font-weight: 400;
+  font-family: "Anthropic Serif Display Bold", Georgia, serif;
+  font-size: 20px;
+  font-weight: 250;
+  text-align: center;
 }
 
 .login-description {
-  margin-top: 10px;
-  margin-bottom: 30px;
   color: #777B73;
   font-size: 13px;
   line-height: 1.7;
+  text-align: center;
 }
 
 .login-form {

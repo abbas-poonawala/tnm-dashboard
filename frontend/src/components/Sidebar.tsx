@@ -9,10 +9,10 @@ import {
   LayoutDashboard,
   Package,
   Receipt,
-  RefreshCw,
   Tags,
   Truck,
   Users,
+  PackageArrowBendUpLeft,
 } from "lucide-react";
 import "./Sidebar.css";
 
@@ -33,7 +33,7 @@ const sections = [
     label: "OPERATIONS",
     items: [
       { name: "Inventory", path: "/inventory", icon: Boxes },
-      { name: "Restocking", path: "/restocking", icon: RefreshCw },
+      { name: "Restocking", path: "/restocking", icon: PackageArrowBendUpLeft },
       { name: "Suppliers", path: "/suppliers", icon: Truck },
     ],
   },

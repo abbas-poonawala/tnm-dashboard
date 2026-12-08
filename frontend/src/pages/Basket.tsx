@@ -100,7 +100,7 @@ export default function Basket() {
           disabled={resource.loading}
         >
           <RefreshCw size={14} aria-hidden="true" />
-          {resource.loading ? "Loading..." : "Refresh"}
+          {resource.loading ? "Loading..." : "Refresh Data"}
         </Button>
       </div>
 

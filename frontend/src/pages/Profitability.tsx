@@ -18,6 +18,7 @@ import {
   getProfitabilityAnalytics,
   type ProfitabilityAnalytics,
 } from "../services/api";
+import { RefreshCw } from "lucide-react";
 
 type ProfitabilityRow = ProfitabilityAnalytics["products"][number];
 
@@ -110,7 +111,8 @@ export default function Profitability() {
           onClick={() => void resource.refresh()}
           disabled={resource.loading}
         >
-          {resource.loading ? "Loading..." : "Refresh"}
+          <RefreshCw size={14} aria-hidden="true" />
+          {resource.loading ? "Loading..." : "Refresh Data"}
         </Button>
       </div>
 

@@ -612,7 +612,7 @@ export default function Products() {
           disabled={loading}
         >
           <RefreshCw size={14} aria-hidden="true" />
-          {loading ? "Loading..." : "Refresh data"}
+          {loading ? "Loading..." : "Refresh Data"}
         </Button>
       </div>
 

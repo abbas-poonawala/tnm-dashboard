@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import ServerPagination from "../components/ServerPagination";
 import StateMessage from "../components/StateMessage";
-import { X } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 import ContextualQuip from "../components/ContextualQuip";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import DataQualityNotice from "../components/DataQualityNotice";
@@ -210,6 +210,7 @@ export default function Transactions() {
           onClick={() => void transactionsResource.refresh()}
           disabled={transactionsResource.loading}
         >
+          <RefreshCw size={14} aria-hidden="true" />
           {transactionsResource.loading ? "Refreshing..." : "Refresh"}
         </Button>
       </div>
