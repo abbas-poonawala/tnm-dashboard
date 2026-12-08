@@ -19,12 +19,15 @@
 
 .metric-card-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
 .metric-label {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   color: var(--color-muted);
   font-family: var(--font-ui);
@@ -54,14 +57,28 @@
 
 .metric-trend {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
+  max-width: 100%;
+  min-width: 0;
   padding: 5px 7px;
   border-radius: 4px;
   font-family: var(--font-ui);
   font-size: 9px;
   font-weight: 600;
-  white-space: nowrap;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.metric-trend svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.metric-trend-text {
+  min-width: 0;
+  overflow-wrap:anywhere;
 }
 
 .metric-trend.up {

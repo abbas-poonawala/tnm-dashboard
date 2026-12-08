@@ -31,6 +31,7 @@ export default function MetricCard({
             ) : (
               <Minus size={13} aria-hidden="true" />
             )}
+            <span className="metric-trend-text">{trend}</span>
             {trend}
           </span>
         )}
