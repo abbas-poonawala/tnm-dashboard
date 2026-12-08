@@ -39,7 +39,7 @@ export default function Login() {
     <main className="login-page">
       <section className="login-panel">
         <div className="login-brand-mark">
-          <img src= "\public\logo.svg" alt="TNM Logo"/></div>
+          <img src= "\src\assets\logo.svg" alt="TNM Logo"/></div>
         <h1 className="login-heading">Welcome back</h1>
         <p className="login-description">
           Sign in to access your management workspace.
