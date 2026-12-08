@@ -21,6 +21,38 @@ export function formatItemShade(item: string, shade?: string | null): string {
   return normalizedShade ? `${item} ${normalizedShade}` : item;
 }
 
+export function kpiChange(
+  current: string | number | null | undefined,
+  previous: string | number | null | undefined
+) {
+  if (current === null || current === undefined || previous === null || previous === undefined) {
+    return {
+      trend: "No comparison available",
+      trendDirection: "neutral" as const,
+    };
+  }
+  const currentValue = Number(current);
+  const previousValue = Number(previous);
+  if (!Number.isFinite(currentValue) || !Number.isFinite(previousValue)) {
+    return {
+      trend: "No comparison available",
+      trendDirection: "neutral" as const,
+    };
+  }
+  if (previousValue === 0) {
+    return {
+      trend: "No previous-period baseline",
+      trendDirection: "neutral" as const,
+    };
+  }
+  const change = ((currentValue - previousValue) / Math.abs(previousValue)) * 100;
+  return {
+    trend: `${change > 0 ? "+" : ""}${change.toFixed(1)}% vs previous`,
+    trendDirection:
+      change > 0 ? ("up" as const) : change < 0 ? ("down" as const) : ("neutral" as const),
+  };
+}
+
 export function analyticsQualityWarnings(
   quality: AnalyticsDataQuality | undefined
 ): string[] {

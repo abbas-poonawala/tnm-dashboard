@@ -20,35 +20,39 @@ import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
-import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useApiResource } from "../hooks/useApiResource";
 import {
   analyticsQualityWarnings,
   formatCount,
   formatCurrency,
+  kpiChange,
 } from "../lib/format";
-import { formatDateLabel } from "../lib/dates";
+import { formatDateLabel, getMonthToDateRanges } from "../lib/dates";
 import { loadSettings } from "../lib/settings";
 import {
   getTrends,
-  type TrendGrain,
-  type TrendMetricChange,
   type TrendsResponse,
 } from "../services/api";
 
-type TrendRow = TrendsResponse["series"][number];
+type TrendRow = Omit<
+  TrendsResponse["series"][number],
+  "collected_revenue" | "courier_charges" | "gpay_charges" | "profit_per_bill"
+> & {
+  collected_revenue: string | number;
+  courier_charges: string | number;
+  gpay_charges: string | number;
+  profit_per_bill: string | number;
+  period_label?: string;
+  comparison?: string;
+};
 type PaymentMixRow = TrendsResponse["payment_mix"][number];
 type HeatmapRow = { weekday: string; [hour: string]: string | number };
 
-function isTrendGrain(value: string): value is TrendGrain {
-  return value === "daily" || value === "weekly" || value === "monthly";
-}
-
 const seriesColumns: TableColumn<TrendRow>[] = [
   {
-    key: "period_start",
+    key: "period_label",
     label: "Period",
-    render: (value) => formatDateLabel(String(value), "numeric"),
+    render: (value, row) => value ? String(value) : formatDateLabel(row.period_start, "numeric"),
   },
   {
     key: "bill_count",
@@ -86,8 +90,8 @@ const paymentMixColumns: TableColumn<PaymentMixRow>[] = [
   },
 ];
 
-function formatAverage(value: string | undefined): string {
-  if (value === undefined) return "—";
+function formatAverage(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
   const amount = Number(value);
   return Number.isFinite(amount)
     ? amount.toLocaleString("en-IN", {
@@ -97,21 +101,25 @@ function formatAverage(value: string | undefined): string {
     : "—";
 }
 
-function trendProps(change: TrendMetricChange) {
-  if (change.change === null) {
-    return {
-      trend: "No previous complete period",
-      trendDirection: "neutral" as const,
-    };
-  }
-  const amount = Number(change.change);
+function comparisonPeriodLabel(comparison: string, periodStart: string): string {
+  return `${comparison === "Previous month MTD" ? "Previous" : "Current"} · ${formatDateLabel(periodStart)}`;
+}
+
+function summarizeTrends(data: TrendsResponse | null) {
+  if (!data) return null;
+  const billCount = data.series.reduce((sum, row) => sum + row.bill_count, 0);
+  const revenue = data.series.reduce((sum, row) => sum + Number(row.collected_revenue), 0);
+  const units = data.series.reduce((sum, row) => sum + Number(row.units_sold), 0);
   return {
-    trend:
-      change.percent === null
-        ? `${change.change} change`
-        : `${change.percent}% vs previous`,
-    trendDirection:
-      amount > 0 ? ("up" as const) : amount < 0 ? ("down" as const) : ("neutral" as const),
+    collected_revenue: revenue,
+    bill_count: billCount,
+    average_bill_value: billCount ? revenue / billCount : null,
+    items_per_bill: billCount ? units / billCount : null,
+    units_sold: units,
+    profit_per_bill: data.profit_per_bill,
+    gross_margin_percent: data.gross_margin_percent,
+    courier_charges: data.courier_charges,
+    gpay_charges: data.gpay_charges,
   };
 }
 
@@ -132,22 +140,38 @@ function TrendSection({ title, description, warnings, children }: {
   );
 }
 
+type PeriodChartRow = { period_start: string; period_label?: string };
+
 function PeriodChart({ data, children, percent = false, counts = false }: {
-  data: object[];
+  data: PeriodChartRow[];
   children: ReactNode;
   percent?: boolean;
   counts?: boolean;
 }) {
   const money = (value: number) => `₹${value.toLocaleString("en-IN")}`;
+  const labelFor = (value: string, index: number) =>
+    data[index]?.period_label ?? formatDateLabel(value);
   return (
     <div className="analytics-chart">
       <ResponsiveContainer width="100%" height={280}>
         <ComposedChart data={data}>
           <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
-          <XAxis dataKey="period_start" tickFormatter={(value) => formatDateLabel(String(value))} tickLine={false} axisLine={false} />
+          <XAxis
+            dataKey="period_start"
+            tickFormatter={(value, index) => labelFor(String(value), index)}
+            tickLine={false}
+            axisLine={false}
+            interval={0}
+            angle={-25}
+            textAnchor="end"
+            height={60}
+          />
           <YAxis yAxisId="left" tickFormatter={percent ? (value: number) => `${value}%` : money} tickLine={false} axisLine={false} width={70} />
           {counts && <YAxis yAxisId="right" orientation="right" allowDecimals={false} tickLine={false} axisLine={false} width={45} />}
-          <Tooltip labelFormatter={(value) => formatDateLabel(String(value))} formatter={(value, name) => [percent ? `${Number(value).toFixed(2)}%` : name === "Bills" ? formatCount(Number(value)) : formatCurrency(Number(value)), name]} />
+          <Tooltip
+            labelFormatter={(value) => data.find((row) => row.period_start === value)?.period_label ?? formatDateLabel(String(value))}
+            formatter={(value, name) => [percent ? `${Number(value).toFixed(2)}%` : name === "Bills" ? formatCount(Number(value)) : formatCurrency(Number(value)), name]}
+          />
           {children}
         </ComposedChart>
       </ResponsiveContainer>
@@ -156,42 +180,58 @@ function PeriodChart({ data, children, percent = false, counts = false }: {
 }
 
 export default function Trends() {
-  const { range, key: rangeKey } = useAnalyticsDateRange();
-  const [grain, setGrain] = useState<TrendGrain>("daily");
+  const grain = "monthly";
+  const monthRanges = useMemo(() => getMonthToDateRanges(), []);
   const [marginTarget, setMarginTarget] = useState(() => loadSettings().marginTarget);
-  const fetchTrends = useCallback(
-    () => getTrends({ ...range, grain }),
-    [grain, range]
+  const currentKey = `${monthRanges.current.start_date}:${monthRanges.current.end_date}:${grain}`;
+  const previousKey = `${monthRanges.previous.start_date}:${monthRanges.previous.end_date}:${grain}`;
+  const fetchCurrent = useCallback(
+    () => getTrends({ ...monthRanges.current, grain }),
+    [grain, monthRanges]
   );
-  const resource = useApiResource(
-    `analytics-trends:${rangeKey}:${grain}`,
-    fetchTrends
+  const fetchPrevious = useCallback(
+    () => getTrends({ ...monthRanges.previous, grain }),
+    [grain, monthRanges]
   );
+  const resource = useApiResource(`analytics-trends-current:${currentKey}`, fetchCurrent);
+  const previousResource = useApiResource(`analytics-trends-previous:${previousKey}`, fetchPrevious);
   const data =
     resource.data?.grain === grain &&
-    resource.data.date_range.start_date === (range.start_date ?? null) &&
-    resource.data.date_range.end_date === (range.end_date ?? null)
+    resource.data.date_range.start_date === monthRanges.current.start_date &&
+    resource.data.date_range.end_date === monthRanges.current.end_date
       ? resource.data
       : null;
-  const latest = data?.latest_complete_period
-    ? data.series.find(
-        (row) => row.period_start === data.latest_complete_period
-      )
-    : undefined;
+  const previousData =
+    previousResource.data?.grain === grain &&
+    previousResource.data.date_range.start_date === monthRanges.previous.start_date &&
+    previousResource.data.date_range.end_date === monthRanges.previous.end_date
+      ? previousResource.data
+      : null;
+  const currentSummary = summarizeTrends(data);
+  const previousSummary = summarizeTrends(previousData);
   const warnings = data ? analyticsQualityWarnings(data.data_quality) : [];
   const chartData = useMemo(() => ({
-    sales: (data?.series ?? []).map((row) => ({
+    sales: [
+      ...(previousData?.series ?? []).map((row) => ({ ...row, comparison: "Previous month MTD" })),
+      ...(data?.series ?? []).map((row) => ({ ...row, comparison: "Current month MTD" })),
+    ].map((row) => ({
       ...row,
+      period_label: comparisonPeriodLabel(row.comparison, row.period_start),
       collected_revenue: Number(row.collected_revenue),
       courier_charges: Number(row.courier_charges),
       gpay_charges: Number(row.gpay_charges),
       profit_per_bill: Number(row.profit_per_bill),
     })),
-    yoy: (data?.yoy_series ?? []).map((row) => ({ ...row, current: Number(row.collected_revenue), previous: Number(row.previous_year_collected_revenue) })),
-    margin: (data?.series ?? []).map((row) => ({ period_start: row.period_start, gross_margin_percent: row.gross_margin_percent === null ? null : Number(row.gross_margin_percent) })),
-    seasonality: (data?.seasonality ?? []).map((row) => ({ ...row, average_collected_revenue: Number(row.average_collected_revenue) })),
+    margin: [
+      ...(previousData?.series ?? []).map((row) => ({ ...row, comparison: "Previous month MTD" })),
+      ...(data?.series ?? []).map((row) => ({ ...row, comparison: "Current month MTD" })),
+    ].map((row) => ({
+      period_start: row.period_start,
+      period_label: comparisonPeriodLabel(row.comparison, row.period_start),
+      gross_margin_percent: row.gross_margin_percent === null ? null : Number(row.gross_margin_percent),
+    })),
     weekday: (data?.weekday_totals ?? []).map((row) => ({ ...row, bill_count: Number(row.bill_count) })),
-    festival: (data?.daily_revenue_series ?? []).map((row) => ({ ...row, collected_revenue: Number(row.collected_revenue) })),
+    festival: (data?.daily_revenue_series ?? []).map((row) => ({ ...row, period_label: row.period_start, collected_revenue: Number(row.collected_revenue) })),
     payment: (() => {
       const rows = [...(data?.payment_mix ?? [])].sort((a, b) => Number(b.collected_revenue) - Number(a.collected_revenue));
       const top = rows.slice(0, 4).map((row) => ({ name: row.payment_mode, value: Number(row.collected_revenue) }));
@@ -204,7 +244,7 @@ export default function Trends() {
       hours.forEach((count, hour) => { row[String(hour)] = count; });
       return row;
     }),
-  }), [data]);
+  }), [data, previousData]);
   const heatmapColumns: TableColumn<HeatmapRow>[] = [
     { key: "weekday", label: "Day", sortable: false },
     ...Array.from({ length: 24 }, (_, hour) => ({
@@ -226,25 +266,11 @@ export default function Trends() {
         <div>
           <p className="eyebrow">BUSINESS PERFORMANCE</p>
           <h2>Trends</h2>
-          <p>Track sales, customer payment mix, and busy shopping hours.</p>
+          <p>Compare this month-to-date with the same elapsed stage last month.</p>
         </div>
       </div>
 
       <div className="analytics-filter-toolbar">
-        <label>
-          Period
-          <select
-            value={grain}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (isTrendGrain(value)) setGrain(value);
-            }}
-          >
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-          </select>
-        </label>
         <label>
           Gross margin target (%)
           <input
@@ -263,54 +289,64 @@ export default function Trends() {
         </label>
       </div>
 
-      {resource.loading && !data && (
-        <StateMessage variant="loading">Loading trends...</StateMessage>
+      {(resource.loading || previousResource.loading) && !data && (
+        <StateMessage variant="loading">Loading monthly comparison...</StateMessage>
       )}
       {resource.error && (
-        <StateMessage variant="error" title="Trends could not be loaded.">
+        <StateMessage variant="error" title="Current-month trends could not be loaded.">
           {resource.error}
+        </StateMessage>
+      )}
+      {previousResource.error && (
+        <StateMessage variant="error" title="Previous-month comparison could not be loaded.">
+          {previousResource.error}
         </StateMessage>
       )}
 
       {data && (
         <>
-          <DataQualityNotice
-            warnings={analyticsQualityWarnings(data.data_quality)}
-          />
+          <DataQualityNotice warnings={warnings} />
 
           <SectionHeader
-            title="Period summary"
-            description="Latest complete period, compared with the one before."
+            title="Month-to-date summary"
+            description={`Current ${formatDateLabel(monthRanges.current.start_date)}–${formatDateLabel(monthRanges.current.end_date)}, compared with ${formatDateLabel(monthRanges.previous.start_date)}–${formatDateLabel(monthRanges.previous.end_date)}.`}
           />
           <div className="metrics-grid">
             <MetricCard
               label="Collected revenue"
-              value={formatCurrency(latest?.collected_revenue)}
-              {...trendProps(data.period_change.collected_revenue)}
+              value={formatCurrency(currentSummary?.collected_revenue)}
+              detail={`Previous MTD: ${formatCurrency(previousSummary?.collected_revenue)}`}
+              {...kpiChange(currentSummary?.collected_revenue, previousSummary?.collected_revenue)}
             />
             <MetricCard
               label="Bills"
-              value={formatCount(latest?.bill_count)}
-              {...trendProps(data.period_change.bill_count)}
+              value={formatCount(currentSummary?.bill_count)}
+              detail={`Previous MTD: ${formatCount(previousSummary?.bill_count)}`}
+              {...kpiChange(currentSummary?.bill_count, previousSummary?.bill_count)}
             />
             <MetricCard
               label="Average bill value"
-              value={formatCurrency(latest?.average_bill_value)}
-              {...trendProps(data.period_change.average_bill_value)}
+              value={formatCurrency(currentSummary?.average_bill_value)}
+              detail={`Previous MTD: ${formatCurrency(previousSummary?.average_bill_value)}`}
+              {...kpiChange(currentSummary?.average_bill_value, previousSummary?.average_bill_value)}
             />
             <MetricCard
               label="Items per bill"
-              value={formatAverage(latest?.items_per_bill)}
-              {...trendProps(data.period_change.items_per_bill)}
+              value={formatAverage(currentSummary?.items_per_bill)}
+              detail={`Previous MTD: ${formatAverage(previousSummary?.items_per_bill)}`}
+              {...kpiChange(currentSummary?.items_per_bill, previousSummary?.items_per_bill)}
             />
             <MetricCard
               label="Units sold"
-              value={formatCount(latest?.units_sold)}
-              {...trendProps(data.period_change.units_sold)}
+              value={formatCount(currentSummary?.units_sold)}
+              detail={`Previous MTD: ${formatCount(previousSummary?.units_sold)}`}
+              {...kpiChange(currentSummary?.units_sold, previousSummary?.units_sold)}
             />
             <MetricCard
               label="Profit per bill"
-              value={formatCurrency(data.profit_per_bill)}
+              value={formatCurrency(currentSummary?.profit_per_bill)}
+              detail={`Previous MTD: ${formatCurrency(previousSummary?.profit_per_bill)}`}
+              {...kpiChange(currentSummary?.profit_per_bill, previousSummary?.profit_per_bill)}
             />
             <MetricCard
               label="Gross margin"
@@ -319,7 +355,7 @@ export default function Trends() {
                   ? "—"
                   : `${data.gross_margin_percent}%`
               }
-              detail={`Target: ${marginTarget}%`}
+              detail={`Previous MTD: ${previousSummary?.gross_margin_percent === null || previousSummary?.gross_margin_percent === undefined ? "—" : `${previousSummary.gross_margin_percent}%`} · Target: ${marginTarget}%`}
               trend={
                 data.gross_margin_percent === null
                   ? "No matched product revenue"
@@ -337,30 +373,27 @@ export default function Trends() {
             />
             <MetricCard
               label="Courier charges"
-              value={formatCurrency(data.courier_charges)}
+              value={formatCurrency(currentSummary?.courier_charges)}
+              detail={`Previous MTD: ${formatCurrency(previousSummary?.courier_charges)}`}
+              {...kpiChange(currentSummary?.courier_charges, previousSummary?.courier_charges)}
             />
             <MetricCard
               label="GPay charges"
-              value={formatCurrency(data.gpay_charges)}
+              value={formatCurrency(currentSummary?.gpay_charges)}
+              detail={`Previous MTD: ${formatCurrency(previousSummary?.gpay_charges)}`}
+              {...kpiChange(currentSummary?.gpay_charges, previousSummary?.gpay_charges)}
             />
           </div>
 
-          <TrendSection title="Revenue and bills by period" warnings={warnings}>
+          <TrendSection title="Revenue and bills by month" description="Month-to-date totals at each elapsed month stage." warnings={warnings}>
             <PeriodChart data={chartData.sales} counts>
               <Line type="monotone" dataKey="collected_revenue" name="Collected revenue" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
               <Bar yAxisId="right" dataKey="bill_count" name="Bills" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
             </PeriodChart>
-            <DataTable columns={seriesColumns} data={data.series} rowKey={(row) => row.period_start} emptyMessage="No sales periods in this date range." />
+            <DataTable columns={seriesColumns} data={chartData.sales} rowKey={(row) => `${row.comparison}-${row.period_start}`} emptyMessage="No sales periods in these month-to-date ranges." />
           </TrendSection>
 
-          <TrendSection title="Year over year" description="Collected revenue: selected period vs the same period last year." warnings={warnings}>
-            <PeriodChart data={chartData.yoy}>
-              <Line type="monotone" dataKey="current" name="Selected year" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="previous" name="Previous year" stroke="var(--chart-3)" strokeWidth={2} dot={false} />
-            </PeriodChart>
-          </TrendSection>
-
-          <TrendSection title="Courier and GPay charges" description="Charges stacked with collected revenue by period." warnings={warnings}>
+          <TrendSection title="Courier and GPay charges" description="Month-to-date charges stacked with collected revenue." warnings={warnings}>
             <PeriodChart data={chartData.sales}>
               <Bar dataKey="collected_revenue" name="Collected revenue" stackId="charges" fill="var(--chart-1)" />
               <Bar dataKey="courier_charges" name="Courier charges" stackId="charges" fill="var(--chart-3)" />
@@ -368,34 +401,18 @@ export default function Trends() {
             </PeriodChart>
           </TrendSection>
 
-          <TrendSection title="Profit per bill" description="Recorded item profit divided by bill count." warnings={warnings}>
+          <TrendSection title="Profit per bill" description="Month-to-date recorded item profit divided by bill count." warnings={warnings}>
             <PeriodChart data={chartData.sales}>
               <Bar dataKey="profit_per_bill" name="Profit per bill" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
             </PeriodChart>
           </TrendSection>
 
-          <TrendSection title="Gross margin by period" description={`Recorded profit as a share of matched revenue. Target: ${marginTarget}%.`} warnings={warnings}>
+          <TrendSection title="Gross margin by month" description={`Month-to-date recorded profit as a share of matched revenue. Target: ${marginTarget}%.`} warnings={warnings}>
             <PeriodChart data={chartData.margin} percent>
               <ReferenceArea y1={marginTarget} y2={marginTarget + 5} fill="var(--color-amber)" fillOpacity={0.15} ifOverflow="extendDomain" />
               <Line type="monotone" dataKey="gross_margin_percent" name="Gross margin" stroke="var(--chart-1)" strokeWidth={2} dot={false} connectNulls={false} />
             </PeriodChart>
           </TrendSection>
-
-          {data.seasonality && (
-            <TrendSection title="Monthly seasonality" description="Average collected revenue by month across the selected years." warnings={warnings}>
-              <div className="analytics-chart">
-                <ResponsiveContainer width="100%" height={280}>
-                  <BarChart data={chartData.seasonality}>
-                    <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
-                    <XAxis dataKey="month_name" tickLine={false} axisLine={false} />
-                    <YAxis tickFormatter={(value: number) => `₹${value.toLocaleString("en-IN")}`} tickLine={false} axisLine={false} width={86} />
-                    <Tooltip formatter={(value) => [formatCurrency(Number(value))]} />
-                    <Bar dataKey="average_collected_revenue" name="Average collected revenue" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </TrendSection>
-          )}
 
           <TrendSection title="Bills by weekday" description="Bill totals grouped by weekday." warnings={warnings}>
             <div className="analytics-chart">

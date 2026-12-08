@@ -15,43 +15,12 @@ import {
   analyticsQualityWarnings,
   formatCount,
   formatCurrency,
+  kpiChange,
 } from "../lib/format";
 import { dateLabel, getPreviousRange } from "../lib/dates";
 import { getOverviewAnalytics, getRestockingData, type OverviewAnalytics, type Product, } from "../services/api";
 
 type Greeting = { title: string; subtitle: string; };
-
-function kpiChange(
-  current: string | number | null,
-  previous: string | number | null | undefined
-) {
-  if (current === null || previous === null || previous === undefined) {
-    return {
-      trend: "No comparison available",
-      trendDirection: "neutral" as const,
-    };
-  }
-  const currentValue = Number(current);
-  const previousValue = Number(previous);
-  if (!Number.isFinite(currentValue) || !Number.isFinite(previousValue)) {
-    return {
-      trend: "No comparison available",
-      trendDirection: "neutral" as const,
-    };
-  }
-  if (previousValue === 0) {
-    return {
-      trend: "No previous-period baseline",
-      trendDirection: "neutral" as const,
-    };
-  }
-  const change = ((currentValue - previousValue) / Math.abs(previousValue)) * 100;
-  return {
-    trend: `${change > 0 ? "+" : ""}${change.toFixed(1)}% vs previous`,
-    trendDirection:
-      change > 0 ? ("up" as const) : change < 0 ? ("down" as const) : ("neutral" as const),
-  };
-}
 
 function getGreeting(hour: number): Greeting {
   if (hour >= 5 && hour < 9) {

@@ -12,6 +12,7 @@ import {
   formatCurrency,
 } from "../lib/format";
 import { formatFullDate, localIsoDate, shiftDate } from "../lib/dates";
+import { loadSettings } from "../lib/settings";
 import { getOverviewAnalytics, type OverviewAnalytics } from "../services/api";
 import { Button } from "../components/ui/button";
 
@@ -66,6 +67,7 @@ const productColumns: TableColumn<ProductRow>[] = [
 export default function DayView() {
   const today = localIsoDate(new Date());
   const [selectedDate, setSelectedDate] = useState(today);
+  const [marginTarget] = useState(() => loadSettings().marginTarget);
   const fetchDay = useCallback(
     () =>
       getOverviewAnalytics({
@@ -80,6 +82,12 @@ export default function DayView() {
       ? resource.data
       : null;
   const displayDate = formatFullDate(selectedDate);
+  const profitPerBill = data && data.metrics.bill_count > 0
+    ? Number(data.metrics.recorded_item_profit) / data.metrics.bill_count
+    : null;
+  const grossMargin = data && Number(data.metrics.matched_product_revenue) > 0
+    ? (Number(data.metrics.recorded_item_profit) / Number(data.metrics.matched_product_revenue)) * 100
+    : null;
 
   return (
     <div className="overview-page">
@@ -176,6 +184,18 @@ export default function DayView() {
             />
             <MetricCard label="Units sold" value={formatCount(data.metrics.units_sold)} detail="Matched BillItems.Qty" />
             <MetricCard label="Items per bill" value={Number(data.metrics.items_per_bill).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
+            <MetricCard
+              label="Profit per bill"
+              value={profitPerBill === null ? "—" : formatCurrency(profitPerBill)}
+              detail="Recorded item profit ÷ bills"
+            />
+            <MetricCard
+              label="Gross margin"
+              value={grossMargin === null ? "—" : `${grossMargin.toFixed(2)}%`}
+              detail={`Target: ${marginTarget}%`}
+              trend={grossMargin === null ? "No matched product revenue" : grossMargin >= marginTarget ? "At or above target" : "Below target"}
+              trendDirection={grossMargin === null ? "neutral" : grossMargin >= marginTarget ? "up" : "down"}
+            />
           </div>
 
           {data.metrics.bill_count === 0 && (
