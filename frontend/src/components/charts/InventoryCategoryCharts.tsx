@@ -10,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import ChartFrame from "./ChartFrame";
+import StateMessage from "../StateMessage";
 import { formatCount, formatCurrency } from "../../lib/format";
 import type { InventoryCategoryMetrics } from "../../services/api";
 
@@ -87,6 +88,14 @@ export function InventoryValueChart({
   excludedCount: number;
 }) {
   const valued = rows.filter((row) => row.stock_value_at_cost !== null && row.stock_value_at_cash_retail !== null);
+  if (valued.length === 0) {
+    return (
+      <StateMessage variant="empty">
+        No stock values to show. Each category needs both cost and cash retail values before it can be included.
+      </StateMessage>
+    );
+  }
+
   const cost = valued.reduce((sum, row) => sum + Number(row.stock_value_at_cost), 0);
   const retail = valued.reduce((sum, row) => sum + Number(row.stock_value_at_cash_retail), 0);
   return (

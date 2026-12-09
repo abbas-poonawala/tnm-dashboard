@@ -20,12 +20,15 @@ const WeekdayChart = lazy(() => import("../charts/TrendCharts").then((module) =>
 const FestivalChart = lazy(() => import("../charts/TrendCharts").then((module) => ({ default: module.FestivalChart })));
 const PaymentMixChart = lazy(() => import("../charts/TrendCharts").then((module) => ({ default: module.PaymentMixChart })));
 
+export type TrendView = "sales" | "profit" | "patterns" | "payments";
+
 type TrendSectionsProps = {
   trends: TrendsData;
   marginTarget: number;
+  view: TrendView;
 };
 
-export default function TrendSections({ trends, marginTarget }: TrendSectionsProps) {
+export default function TrendSections({ trends, marginTarget, view }: TrendSectionsProps) {
   const { data, chartData, periodLabel, mode } = trends;
   const hasSeasonality = chartData.seasonality.some((row) => row.years > 1);
   const heatmapColumns = useMemo<TableColumn<HeatmapRow>[]>(() => [
@@ -57,92 +60,106 @@ export default function TrendSections({ trends, marginTarget }: TrendSectionsPro
 
   return (
     <>
-      <TrendSection
-        title={`Revenue and bills by ${periodLabel}`}
-        description={mode === "mtd"
-          ? "Month-to-date totals at each elapsed day."
-          : `Collected revenue and bills by ${periodLabel} for the selected and preceding periods.`}
-      >
-        <Suspense fallback={<ChartSkeleton />}>
-          <RevenueBillsChart rows={chartData.sales} periodLabel={periodLabel} excludedCount={0} />
-        </Suspense>
-        <DataTable
-          columns={seriesColumns}
-          data={chartData.sales}
-          rowKey={(row) => `${row.comparison}-${row.period_start}`}
-          emptyMessage="No sales periods in these date ranges."
-        />
-      </TrendSection>
-
-      <TrendSection title="Year-over-year revenue" description="Collected revenue against the matching prior-year periods.">
-        {chartData.yoy.length > 0 ? (
-          <Suspense fallback={<ChartSkeleton />}>
-            <YearOverYearChart rows={chartData.yoy} excludedCount={0} />
-          </Suspense>
-        ) : <StateMessage variant="empty">No year-over-year data is available for this range.</StateMessage>}
-      </TrendSection>
-
-      <TrendSection title="Courier and GPay charges" description={`Charges stacked with collected revenue by ${periodLabel}.`}>
-        <Suspense fallback={<ChartSkeleton />}>
-          <ChargesChart rows={chartData.sales} periodLabel={periodLabel} excludedCount={0} />
-        </Suspense>
-      </TrendSection>
-
-      <TrendSection title="Profit per bill" description={`Recorded item profit divided by bill count by ${periodLabel}.`}>
-        <Suspense fallback={<ChartSkeleton />}>
-          <ProfitPerBillChart rows={chartData.sales} periodLabel={periodLabel} excludedCount={0} />
-        </Suspense>
-      </TrendSection>
-
-      <TrendSection title={`Gross margin by ${periodLabel}`} description={`Recorded profit as a share of matched revenue. Target: ${marginTarget}%.`}>
-        <Suspense fallback={<ChartSkeleton />}>
-          <GrossMarginChart rows={chartData.margin} target={marginTarget} periodLabel={periodLabel} excludedCount={0} />
-        </Suspense>
-      </TrendSection>
-
-      {data.seasonality && (
-        <TrendSection title="Seasonality" description="Average calendar-month revenue and bills across the years in the selected range.">
-          {hasSeasonality ? (
+      {view === "sales" && (
+        <>
+          <TrendSection
+            title={`Revenue and bills by ${periodLabel}`}
+            description={mode === "mtd"
+              ? "Month-to-date totals at each elapsed day."
+              : `Collected revenue and bills by ${periodLabel} for the selected and preceding periods.`}
+          >
             <Suspense fallback={<ChartSkeleton />}>
-              <SeasonalityChart rows={chartData.seasonality} excludedCount={0} />
+              <RevenueBillsChart rows={chartData.sales} periodLabel={periodLabel} excludedCount={0} />
             </Suspense>
-          ) : <StateMessage variant="empty">Seasonality requires data from at least two years. Choose a longer range or all dates.</StateMessage>}
-        </TrendSection>
+            <DataTable
+              columns={seriesColumns}
+              data={chartData.sales}
+              rowKey={(row) => `${row.comparison}-${row.period_start}`}
+              emptyMessage="No sales periods in these date ranges."
+            />
+          </TrendSection>
+
+          <TrendSection title="Year-over-year revenue" description="Collected revenue against the matching prior-year periods.">
+            {chartData.yoy.length > 0 ? (
+              <Suspense fallback={<ChartSkeleton />}>
+                <YearOverYearChart rows={chartData.yoy} excludedCount={0} />
+              </Suspense>
+            ) : <StateMessage variant="empty">No year-over-year data is available for this range.</StateMessage>}
+          </TrendSection>
+
+          <TrendSection title="Courier and GPay charges" description={`Charges stacked with collected revenue by ${periodLabel}.`}>
+            <Suspense fallback={<ChartSkeleton />}>
+              <ChargesChart rows={chartData.sales} periodLabel={periodLabel} excludedCount={0} />
+            </Suspense>
+          </TrendSection>
+        </>
       )}
 
-      <TrendSection title="Bills by weekday" description="Bill totals grouped by weekday.">
-        <Suspense fallback={<ChartSkeleton />}>
-          <WeekdayChart rows={chartData.weekday} excludedCount={0} />
-        </Suspense>
-      </TrendSection>
+      {view === "profit" && (
+        <>
+          <TrendSection title="Profit per bill" description={`Recorded item profit divided by bill count by ${periodLabel}.`}>
+            <Suspense fallback={<ChartSkeleton />}>
+              <ProfitPerBillChart rows={chartData.sales} periodLabel={periodLabel} excludedCount={0} />
+            </Suspense>
+          </TrendSection>
 
-      <TrendSection title="Festive peaks" description="Daily collected revenue with festive-period bands. Event shares can overlap.">
-        {chartData.festival.length > 0 ? (
-          <Suspense fallback={<ChartSkeleton />}>
-            <FestivalChart rows={chartData.festival} festivals={data.festivals} excludedCount={0} />
-          </Suspense>
-        ) : <StateMessage variant="empty">No festival dates in this range.</StateMessage>}
-      </TrendSection>
+          <TrendSection title={`Gross margin by ${periodLabel}`} description={`Recorded profit as a share of matched revenue. Target: ${marginTarget}%.`}>
+            <Suspense fallback={<ChartSkeleton />}>
+              <GrossMarginChart rows={chartData.margin} target={marginTarget} periodLabel={periodLabel} excludedCount={0} />
+            </Suspense>
+          </TrendSection>
+        </>
+      )}
 
-      <TrendSection title="Bills by weekday and hour">
-        <div className="trends-heatmap">
-          <DataTable columns={heatmapColumns} data={chartData.heatmap} rowKey={(row) => row.weekday} pagination={false} />
-        </div>
-      </TrendSection>
+      {view === "patterns" && (
+        <>
+          {data.seasonality && (
+            <TrendSection title="Seasonality" description="Average calendar-month revenue and bills across the years in the selected range.">
+              {hasSeasonality ? (
+                <Suspense fallback={<ChartSkeleton />}>
+                  <SeasonalityChart rows={chartData.seasonality} excludedCount={0} />
+                </Suspense>
+              ) : <StateMessage variant="empty">Seasonality needs data from at least two years. Choose a longer range or all dates.</StateMessage>}
+            </TrendSection>
+          )}
 
-      <TrendSection title="Payment mix" description="Revenue share by payment mode; smaller modes are grouped as Other.">
-        {chartData.payment.length > 0 ? (
-          <Suspense fallback={<ChartSkeleton />}>
-            <PaymentMixChart rows={chartData.payment} excludedCount={0} />
-          </Suspense>
-        ) : <StateMessage variant="empty">No payment data in this date range.</StateMessage>}
-        <DataTable
-          columns={paymentMixColumns}
-          data={data.payment_mix}
-          rowKey={(row) => row.payment_mode}
-          emptyMessage="No payment data in this date range."
-        />
-      </TrendSection>
+          <TrendSection title="Bills by weekday" description="Bill totals grouped by weekday.">
+            <Suspense fallback={<ChartSkeleton />}>
+              <WeekdayChart rows={chartData.weekday} excludedCount={0} />
+            </Suspense>
+          </TrendSection>
+
+          <TrendSection title="Festive peaks" description="Daily collected revenue with festive-period bands. Event shares can overlap.">
+            {chartData.festival.length > 0 ? (
+              <Suspense fallback={<ChartSkeleton />}>
+                <FestivalChart rows={chartData.festival} festivals={data.festivals} excludedCount={0} />
+              </Suspense>
+            ) : <StateMessage variant="empty">No festival dates in this range.</StateMessage>}
+          </TrendSection>
+
+          <TrendSection title="Bills by weekday and hour">
+            <div className="trends-heatmap">
+              <DataTable columns={heatmapColumns} data={chartData.heatmap} rowKey={(row) => row.weekday} pagination={false} />
+            </div>
+          </TrendSection>
+        </>
+      )}
+
+      {view === "payments" && (
+        <TrendSection title="Payment mix" description="Revenue share by payment mode; smaller modes are grouped as Other.">
+          {chartData.payment.length > 0 ? (
+            <Suspense fallback={<ChartSkeleton />}>
+              <PaymentMixChart rows={chartData.payment} excludedCount={0} />
+            </Suspense>
+          ) : <StateMessage variant="empty">No payment data in this date range.</StateMessage>}
+          <DataTable
+            columns={paymentMixColumns}
+            data={data.payment_mix}
+            rowKey={(row) => row.payment_mode}
+            emptyMessage="No payment data in this date range."
+          />
+        </TrendSection>
+      )}
     </>
   );
 }

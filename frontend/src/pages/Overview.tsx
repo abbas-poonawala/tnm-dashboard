@@ -7,6 +7,7 @@ import TargetsPanel from "../components/overview/TargetsPanel";
 import AlertsPanel from "../components/overview/AlertsPanel";
 import ChartSkeleton from "../components/charts/ChartSkeleton";
 import SectionHeader from "../components/SectionHeader";
+import PageTabs, { TabPanel } from "../components/PageTabs";
 import StateMessage from "../components/StateMessage";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useCatalogue } from "../context/CatalogueContext";
@@ -18,6 +19,15 @@ import { getOperationsStatus, getOverviewAnalytics, getRestockingData } from "..
 const OverviewRevenueChart = lazy(() => import("../components/charts/OverviewRevenueChart"));
 
 type Greeting = { title: string; subtitle: string };
+
+const TABS = [
+  { id: "performance", label: "Performance" },
+  { id: "targets", label: "Targets" },
+  { id: "alerts", label: "Alerts" },
+  { id: "details", label: "Details" },
+] as const;
+
+type OverviewTab = (typeof TABS)[number]["id"];
 
 function getGreeting(hour: number): Greeting {
   if (hour >= 5 && hour < 9) return { title: "Good morning.", subtitle: "A fresh start to the day" };
@@ -31,6 +41,7 @@ function getGreeting(hour: number): Greeting {
 
 export default function Overview() {
   const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
+  const [activeTab, setActiveTab] = useState<OverviewTab>("performance");
   const greeting = useMemo(() => getGreeting(currentHour), [currentHour]);
   const { products, loading: catalogueLoading, error: catalogueError } = useCatalogue();
   const { range, key: rangeKey } = useAnalyticsDateRange();
@@ -88,6 +99,14 @@ export default function Overview() {
       />
       <DataQualityNotice warnings={warnings} />
 
+      <PageTabs
+        tabs={TABS}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Business overview views"
+        idPrefix="overview"
+      />
+
       {overviewResource.loading && <StateMessage variant="loading">Loading sales analytics...</StateMessage>}
       {overviewResource.error && (
         <StateMessage variant="error" title="Could not load sales analytics.">{overviewResource.error}</StateMessage>
@@ -98,6 +117,11 @@ export default function Overview() {
 
       {overview && (
         <>
+          <TabPanel
+            id="overview-panel-performance"
+            labelledBy="overview-tab-performance"
+            active={activeTab === "performance"}
+          >
           <OverviewMetrics
             overview={overview}
             previousOverview={previousOverviewResource.data}
@@ -129,13 +153,36 @@ export default function Overview() {
               <p className="data-message">No sales data is available for this date range.</p>
             )}
           </section>
+          </TabPanel>
 
+          <TabPanel
+            id="overview-panel-targets"
+            labelledBy="overview-tab-targets"
+            active={activeTab === "targets"}
+          >
+            <TargetsPanel key={`targets-${rangeKey}`} resource={operationsResource} />
+          </TabPanel>
+
+          <TabPanel
+            id="overview-panel-alerts"
+            labelledBy="overview-tab-alerts"
+            active={activeTab === "alerts"}
+          >
+            <AlertsPanel key={`alerts-${rangeKey}`} resource={operationsResource} />
+          </TabPanel>
+
+          <TabPanel
+            id="overview-panel-details"
+            labelledBy="overview-tab-details"
+            active={activeTab === "details"}
+          >
           <OverviewTables
             overview={overview}
             products={products}
             catalogueLoading={catalogueLoading}
             catalogueError={catalogueError}
           />
+          </TabPanel>
         </>
       )}
     </div>
