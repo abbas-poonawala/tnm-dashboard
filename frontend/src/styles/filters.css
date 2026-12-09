@@ -66,6 +66,21 @@
   flex-shrink: 0;
 }
 
+.trends-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 40px;
+  padding: 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.trends-mode-switch button {
+  min-height: 32px;
+}
+
 .filter-toolbar select {
   min-width: 140px;
   height: 40px;
@@ -124,5 +139,15 @@
   .filter-toolbar-filters input,
   .filter-toolbar-actions {
     width: 100%;
+  }
+
+  .trends-mode-switch {
+    display: flex;
+    width: 100%;
+  }
+
+  .trends-mode-switch button {
+    flex: 1;
+    min-height: 44px;
   }
 }

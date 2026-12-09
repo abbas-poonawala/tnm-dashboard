@@ -87,6 +87,22 @@ normalized alphabetical order, so reciprocal rows cannot inflate counts.
 }
 ```
 
+## `GET /api/analytics/trends`
+
+Accepts the shared date bounds and `grain` (`daily`, `weekly`, or `monthly`;
+default `daily`). Returns period series, period-over-period changes, payment
+mix, weekday/hour activity, festive peaks, and data-quality counts.
+
+`yoy_series` compares each period with the matching prior-year period. When
+the requested range starts or ends within a period, only that selected slice
+is compared; for example, a month-to-date request never uses the full
+prior-year month as its baseline. Weekly comparisons shift by 364 days to
+preserve weekdays.
+
+`seasonality` is present only when the selected range spans more than 365
+days. It reports average collected revenue and bill count for each calendar
+month across the years present in that range.
+
 ## `GET /api/analytics/overview`
 
 Returns the selected period's headline metrics, daily trend, category

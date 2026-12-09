@@ -154,6 +154,63 @@ def test_yoy_series_matches_same_period_previous_year(monkeypatch):
     ]
 
 
+def test_monthly_yoy_uses_the_same_elapsed_slice_of_the_prior_month(monkeypatch):
+    snapshot = _snapshot(
+        [
+            ["B-1", "C-1", "01/11/2024", "09:00", "Cash", "", "", "80", "", ""],
+            ["B-2", "C-2", "15/11/2024", "09:00", "Cash", "", "", "40", "", ""],
+            ["B-3", "C-3", "20/11/2024", "09:00", "Cash", "", "", "999", "", ""],
+            ["B-4", "C-4", "05/11/2025", "09:00", "Cash", "", "", "120", "", ""],
+        ],
+        [],
+    )
+
+    result = _get_trends(
+        monkeypatch,
+        snapshot,
+        start_date=date(2025, 11, 1),
+        end_date=date(2025, 11, 15),
+        grain="monthly",
+    )
+
+    assert result["yoy_series"] == [{
+        "period_start": "2025-11-01",
+        "previous_year_period_start": "2024-11-01",
+        "bill_count": 1,
+        "previous_year_bill_count": 2,
+        "collected_revenue": "120",
+        "previous_year_collected_revenue": "120",
+        "matched_product_revenue": "0",
+        "previous_year_matched_product_revenue": "0",
+        "recorded_item_profit": "0",
+        "previous_year_recorded_item_profit": "0",
+    }]
+
+
+def test_weekly_yoy_preserves_weekday_and_partial_week_boundaries(monkeypatch):
+    snapshot = _snapshot(
+        [
+            ["B-1", "C-1", "06/11/2024", "09:00", "Cash", "", "", "80", "", ""],
+            ["B-2", "C-1", "10/11/2024", "09:00", "Cash", "", "", "40", "", ""],
+            ["B-3", "C-1", "11/11/2024", "09:00", "Cash", "", "", "999", "", ""],
+            ["B-4", "C-1", "05/11/2025", "09:00", "Cash", "", "", "120", "", ""],
+        ],
+        [],
+    )
+
+    result = _get_trends(
+        monkeypatch,
+        snapshot,
+        start_date=date(2025, 11, 5),
+        end_date=date(2025, 11, 9),
+        grain="weekly",
+    )
+
+    assert result["yoy_series"][0]["previous_year_period_start"] == "2024-11-06"
+    assert result["yoy_series"][0]["previous_year_bill_count"] == 2
+    assert result["yoy_series"][0]["previous_year_collected_revenue"] == "120"
+
+
 def test_seasonality_only_returned_for_more_than_one_year(monkeypatch):
     snapshot = _snapshot(
         [

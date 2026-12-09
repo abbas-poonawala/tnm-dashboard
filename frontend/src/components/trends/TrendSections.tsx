@@ -11,6 +11,8 @@ import {
 import type { TrendsData } from "./useTrendsData";
 
 const RevenueBillsChart = lazy(() => import("../charts/TrendCharts").then((module) => ({ default: module.RevenueBillsChart })));
+const YearOverYearChart = lazy(() => import("../charts/YearOverYearChart"));
+const SeasonalityChart = lazy(() => import("../charts/SeasonalityChart"));
 const ChargesChart = lazy(() => import("../charts/TrendCharts").then((module) => ({ default: module.ChargesChart })));
 const ProfitPerBillChart = lazy(() => import("../charts/TrendCharts").then((module) => ({ default: module.ProfitPerBillChart })));
 const GrossMarginChart = lazy(() => import("../charts/TrendCharts").then((module) => ({ default: module.GrossMarginChart })));
@@ -24,7 +26,8 @@ type TrendSectionsProps = {
 };
 
 export default function TrendSections({ trends, marginTarget }: TrendSectionsProps) {
-  const { data, chartData } = trends;
+  const { data, chartData, periodLabel, mode } = trends;
+  const hasSeasonality = chartData.seasonality.some((row) => row.years > 1);
   const heatmapColumns = useMemo<TableColumn<HeatmapRow>[]>(() => [
     { key: "weekday", label: "Day", sortable: false },
     ...Array.from({ length: 24 }, (_, hour) => ({
@@ -54,35 +57,58 @@ export default function TrendSections({ trends, marginTarget }: TrendSectionsPro
 
   return (
     <>
-      <TrendSection title="Revenue and bills by month" description="Month-to-date totals at each elapsed month stage.">
+      <TrendSection
+        title={`Revenue and bills by ${periodLabel}`}
+        description={mode === "mtd"
+          ? "Month-to-date totals at each elapsed day."
+          : `Collected revenue and bills by ${periodLabel} for the selected and preceding periods.`}
+      >
         <Suspense fallback={<ChartSkeleton />}>
-          <RevenueBillsChart rows={chartData.sales} excludedCount={0} />
+          <RevenueBillsChart rows={chartData.sales} periodLabel={periodLabel} excludedCount={0} />
         </Suspense>
         <DataTable
           columns={seriesColumns}
           data={chartData.sales}
           rowKey={(row) => `${row.comparison}-${row.period_start}`}
-          emptyMessage="No sales periods in these month-to-date ranges."
+          emptyMessage="No sales periods in these date ranges."
         />
       </TrendSection>
 
-      <TrendSection title="Courier and GPay charges" description="Month-to-date charges stacked with collected revenue.">
+      <TrendSection title="Year-over-year revenue" description="Collected revenue against the matching prior-year periods.">
+        {chartData.yoy.length > 0 ? (
+          <Suspense fallback={<ChartSkeleton />}>
+            <YearOverYearChart rows={chartData.yoy} excludedCount={0} />
+          </Suspense>
+        ) : <StateMessage variant="empty">No year-over-year data is available for this range.</StateMessage>}
+      </TrendSection>
+
+      <TrendSection title="Courier and GPay charges" description={`Charges stacked with collected revenue by ${periodLabel}.`}>
         <Suspense fallback={<ChartSkeleton />}>
-          <ChargesChart rows={chartData.sales} excludedCount={0} />
+          <ChargesChart rows={chartData.sales} periodLabel={periodLabel} excludedCount={0} />
         </Suspense>
       </TrendSection>
 
-      <TrendSection title="Profit per bill" description="Month-to-date recorded item profit divided by bill count.">
+      <TrendSection title="Profit per bill" description={`Recorded item profit divided by bill count by ${periodLabel}.`}>
         <Suspense fallback={<ChartSkeleton />}>
-          <ProfitPerBillChart rows={chartData.sales} excludedCount={0} />
+          <ProfitPerBillChart rows={chartData.sales} periodLabel={periodLabel} excludedCount={0} />
         </Suspense>
       </TrendSection>
 
-      <TrendSection title="Gross margin by month" description={`Month-to-date recorded profit as a share of matched revenue. Target: ${marginTarget}%.`}>
+      <TrendSection title={`Gross margin by ${periodLabel}`} description={`Recorded profit as a share of matched revenue. Target: ${marginTarget}%.`}>
         <Suspense fallback={<ChartSkeleton />}>
-          <GrossMarginChart rows={chartData.margin} target={marginTarget} excludedCount={0} />
+          <GrossMarginChart rows={chartData.margin} target={marginTarget} periodLabel={periodLabel} excludedCount={0} />
         </Suspense>
       </TrendSection>
+
+      {data.seasonality && (
+        <TrendSection title="Seasonality" description="Average calendar-month revenue and bills across the years in the selected range.">
+          {hasSeasonality ? (
+            <Suspense fallback={<ChartSkeleton />}>
+              <SeasonalityChart rows={chartData.seasonality} excludedCount={0} />
+            </Suspense>
+          ) : <StateMessage variant="empty">Seasonality requires data from at least two years. Choose a longer range or all dates.</StateMessage>}
+        </TrendSection>
+      )}
 
       <TrendSection title="Bills by weekday" description="Bill totals grouped by weekday.">
         <Suspense fallback={<ChartSkeleton />}>
