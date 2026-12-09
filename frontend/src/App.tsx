@@ -19,7 +19,6 @@ import Trends from "./pages/Trends";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 
-import "./App.css";
 
 function App() {
   return (

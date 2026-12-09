@@ -7,8 +7,6 @@ import { useAuth } from "../context/AuthContext";
 import { getBackendHealth } from "../services/api";
 import { useApiResource } from "../hooks/useApiResource";
 
-import "./Topbar.css";
-
 const pageNames: Record<string, string> = {
   "/": "Overview",
   "/transactions": "Transactions",

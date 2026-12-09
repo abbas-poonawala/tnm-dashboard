@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "./ui/button";
-import "./DataTable.css";
 
 export type TableColumn<T> = {
   key: keyof T;

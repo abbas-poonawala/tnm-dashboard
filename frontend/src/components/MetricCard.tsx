@@ -1,5 +1,4 @@
 
-import "./MetricCard.css";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 
 type MetricCardProps = {
