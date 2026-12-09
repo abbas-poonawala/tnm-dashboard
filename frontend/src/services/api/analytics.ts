@@ -1,5 +1,7 @@
 import { queryString, request } from "./client";
 
+export * from "./profitability";
+
 export interface DateRangeQuery {
   start_date?: string;
   end_date?: string;
@@ -164,34 +166,6 @@ export interface CategoryAnalytics {
   data_quality: AnalyticsDataQuality;
 }
 
-export interface ProfitabilityAnalytics {
-  status: string;
-  date_range: { start_date: string | null; end_date: string | null };
-  summary: {
-    matched_product_revenue: string;
-    recorded_item_profit: string;
-    recorded_margin_percent: string | null;
-    line_count: number;
-    profitable_line_count: number;
-    loss_line_count: number;
-  };
-  total: number;
-  limit: number;
-  offset: number;
-  products: Array<{
-    category: string;
-    sub_category: string | null;
-    item: string;
-    shade: string;
-    matched_product_revenue: string;
-    recorded_item_profit: string;
-    recorded_margin_percent: string | null;
-    quantity_sold: string;
-    bill_count: number;
-  }>;
-  data_quality: AnalyticsDataQuality;
-}
-
 export interface RestockingData {
   status: string;
   total: number;
@@ -275,19 +249,6 @@ export async function getCategoryAnalytics(
 ): Promise<CategoryAnalytics> {
   return request<CategoryAnalytics>(
     `/api/analytics/categories${queryString(range)}`
-  );
-}
-
-export async function getProfitabilityAnalytics(
-  params: DateRangeQuery & {
-    category?: string;
-    item?: string;
-    limit?: number;
-    offset?: number;
-  } = {}
-): Promise<ProfitabilityAnalytics> {
-  return request<ProfitabilityAnalytics>(
-    `/api/analytics/profitability${queryString(params)}`
   );
 }
 

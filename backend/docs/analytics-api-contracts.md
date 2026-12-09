@@ -318,6 +318,48 @@ to reprice historical transactions.
 }
 ```
 
+The response also includes four additive sections; existing summary, product,
+pagination, and data-quality keys are unchanged.
+
+### `waterfall`
+
+Bill-level P&L bridge using `Bills.Final Total`, `Bills.Total Profit`, courier
+charges, and GPay charges:
+
+- `product_revenue` = Final Total − courier − GPay.
+- `implied_cogs` = product revenue − recorded Total Profit.
+- `gross_profit` = recorded Total Profit.
+- `profit_after_charges` = gross profit − courier − GPay.
+- `product_revenue_variance` compares bill-derived product revenue with summed
+  matched item revenue; `gross_profit_variance` compares waterfall gross profit
+  with the summed recorded item profit for the selected products.
+- `net_profit` remains `null` because full overheads are not recorded.
+
+Duplicate or missing bill numbers and bills with invalid required values are
+excluded and counted. With product filters, the waterfall includes whole bills
+that contain a selected product; product-table totals remain line-item based.
+
+### `margin_trend`
+
+Returns `grain` (`daily`, `weekly`, or `monthly`) and period rows containing
+product revenue, gross profit, margin percentage, and profit after charges. The
+grain is daily through 62 days, weekly through 366 days, and monthly beyond that.
+
+### `discount_leakage`
+
+Compares recorded `BillItems.Total` with quantity × the current Profit sheet
+cash or GPay selling price selected by `Bills.Payment Mode`. This is a current
+reference comparison, not historical repricing. Positive variance is discount
+leakage; negative variance is reported separately as premium revenue. Missing
+or ambiguous references, unsupported payment modes, and invalid numeric values
+are excluded with exact reason counts.
+
+### `margin_pareto`
+
+Products ranked by recorded item profit, with revenue, margin, and cumulative
+share of total recorded product profit. Cumulative share is `null` when total
+profit is zero.
+
 ## `GET /api/analytics/restocking`
 
 Uses the current catalogue snapshot, not a sales date range. Accepts optional

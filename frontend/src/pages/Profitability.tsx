@@ -5,6 +5,7 @@ import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterBar from "../components/FilterBar";
 import MetricCard from "../components/MetricCard";
+import ProfitabilityInsights from "../components/profitability/ProfitabilityInsights";
 import SectionHeader from "../components/SectionHeader";
 import { Button } from "../components/ui/button";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
@@ -99,8 +100,8 @@ export default function Profitability() {
           <p className="eyebrow">SALES / PROFIT ANALYSIS</p>
           <h2>Profitability</h2>
           <p>
-            Historical item profit and revenue as recorded in matched bill
-            lines; current price references are not used to recalculate sales.
+            Historical profit and revenue remain as recorded. Current list
+            prices are used only to compare discount leakage, never to reprice sales.
           </p>
         </div>
         <Button
@@ -180,30 +181,26 @@ export default function Profitability() {
               detail="Matched BillItems.Total"
             />
             <MetricCard
-              label="Recorded item profit"
-              value={formatCurrency(result.summary.recorded_item_profit)}
-              detail="Matched BillItems.Profit"
+              label="Gross profit"
+              value={formatCurrency(result.waterfall.gross_profit)}
+              detail={result.summary.recorded_margin_percent === null ? "Recorded Bills.Total Profit" : `${result.summary.recorded_margin_percent}% recorded item margin`}
             />
             <MetricCard
-              label="Recorded margin"
-              value={
-                result.summary.recorded_margin_percent === null
-                  ? "—"
-                  : `${result.summary.recorded_margin_percent}%`
-              }
-              detail="Calculated by the backend"
+              label="Profit after charges"
+              value={formatCurrency(result.waterfall.profit_after_charges)}
+              detail={`${formatCurrency(result.waterfall.courier_charges)} courier + ${formatCurrency(result.waterfall.gpay_charges)} GPay`}
             />
             <MetricCard
-              label="Matched lines"
-              value={formatCount(result.summary.line_count)}
-              detail="Within selected date range"
-            />
-            <MetricCard
-              label="Profitable / loss lines"
-              value={`${formatCount(result.summary.profitable_line_count)} / ${formatCount(result.summary.loss_line_count)}`}
-              detail="Using recorded item profit"
+              label="Discount leakage"
+              value={formatCurrency(result.discount_leakage.discount_leakage)}
+              detail={result.discount_leakage.leakage_percent === null ? "No comparable list value" : `${Number(result.discount_leakage.leakage_percent).toFixed(2)}% against current list prices`}
             />
           </div>
+          <p className="data-message">
+            {formatCount(result.summary.line_count)} matched lines; {formatCount(result.summary.profitable_line_count)} profitable and {formatCount(result.summary.loss_line_count)} loss lines using recorded item profit.
+          </p>
+
+          <ProfitabilityInsights result={result} />
 
           <section className="overview-table-section">
             <SectionHeader
