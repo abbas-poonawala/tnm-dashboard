@@ -147,18 +147,18 @@ export default function ProductPerformance({
         {rollupResource.error && <StateMessage variant="error" title="Could not load product rollup.">{rollupResource.error}</StateMessage>}
         {rollupResource.data && (
           <>
-            <DataTable
-              columns={rollupColumns}
-              data={rollupRows}
-              rowKey={(row) => `${row.category}-${row.item}-${row.shade ?? "item"}`}
-              emptyMessage="No products match this period."
-            />
             <Suspense fallback={<ChartSkeleton />}>
               <ProductMarginVolumeChart
                 rows={scatterRows}
                 sourceRowCount={rollupRows.length}
               />
             </Suspense>
+            <DataTable
+              columns={rollupColumns}
+              data={rollupRows}
+              rowKey={(row) => `${row.category}-${row.item}-${row.shade ?? "item"}`}
+              emptyMessage="No products match this period."
+            />
           </>
         )}
       </section>

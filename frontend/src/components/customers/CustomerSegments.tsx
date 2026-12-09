@@ -32,31 +32,31 @@ export default function CustomerSegments() {
   const warnings = result
     ? [
         ...(result.data_quality.duplicate_customer_ids
-          ? [`${formatCount(result.data_quality.duplicate_customer_ids)} duplicated Customer ID(s) are excluded from analytics.`]
+          ? [`${formatCount(result.data_quality.duplicate_customer_ids)} customer records use the same ID. Their purchase history is kept separate to avoid mixing customers.`]
           : []),
         ...(result.data_quality.missing_customer_ids
-          ? [`${formatCount(result.data_quality.missing_customer_ids)} customer record(s) without an ID are excluded.`]
+          ? [`${formatCount(result.data_quality.missing_customer_ids)} customer records have no ID and are not included.`]
           : []),
         ...(result.summary.unclassified_customers
-          ? [`${formatCount(result.summary.unclassified_customers)} active customer(s) have no usable first-visit date and are outside the new/returning split.`]
+          ? [`${formatCount(result.summary.unclassified_customers)} customers have no first-visit date, so they are not shown as new or returning.`]
           : []),
         ...(result.data_quality.transactions_invalid_date
-          ? [`${formatCount(result.data_quality.transactions_invalid_date)} bill date(s) are invalid and excluded from activity.`]
+          ? [`${formatCount(result.data_quality.transactions_invalid_date)} bills have invalid dates and are not included in the activity charts.`]
           : []),
         ...(result.data_quality.transactions_duplicate_bill_number
-          ? [`${formatCount(result.data_quality.transactions_duplicate_bill_number)} duplicate bill row(s) are excluded from customer counts.`]
+          ? [`${formatCount(result.data_quality.transactions_duplicate_bill_number)} duplicate bill rows are not counted.`]
           : []),
         ...(result.data_quality.transactions_invalid_total
-          ? [`${formatCount(result.data_quality.transactions_invalid_total)} bill total(s) are invalid; affected customers are excluded from RFM and value distributions.`]
+          ? [`${formatCount(result.data_quality.transactions_invalid_total)} bills have invalid totals. These customers are left out of the group and spending charts.`]
           : []),
       ]
     : [];
 
   if (resource.loading && !result) {
-    return <StateMessage variant="loading">Loading customer segments...</StateMessage>;
+    return <StateMessage variant="loading">Loading customer groups...</StateMessage>;
   }
   if (resource.error) {
-    return <StateMessage variant="error" title="Could not load customer segments.">{resource.error}</StateMessage>;
+    return <StateMessage variant="error" title="Could not load customer groups.">{resource.error}</StateMessage>;
   }
   if (!result) return null;
 
@@ -64,31 +64,31 @@ export default function CustomerSegments() {
   return (
     <>
       <SectionHeader
-        title="Segments and purchasing behaviour"
-        description="Selected-range activity, repeat purchase, customer value, and RFM positioning"
+        title="Customer groups and buying habits"
+        description="See who bought, how often they bought, and how much they spent in the selected period."
       />
       <DataQualityNotice warnings={warnings} />
       <div className="metrics-grid">
-        <MetricCard label="Active customers" value={formatCount(summary.active_customers)} detail="At least one valid bill in range" />
-        <MetricCard label="Repeat rate" value={percent(summary.repeat_rate_percent)} detail={`${formatCount(summary.repeat_customers)} customers with 2+ bills`} />
+        <MetricCard label="Customers who bought" value={formatCount(summary.active_customers)} detail="At least one bill in the selected period" />
+        <MetricCard label="Repeat customers" value={percent(summary.repeat_rate_percent)} detail={`${formatCount(summary.repeat_customers)} customers bought at least twice`} />
         <MetricCard
           label="New / returning"
           value={`${formatCount(summary.new_customers)} / ${formatCount(summary.returning_customers)}`}
-          detail={`${formatCount(summary.unclassified_customers)} unclassified first visits`}
+          detail={`${formatCount(summary.unclassified_customers)} customers have no first-visit date`}
         />
-        <MetricCard label="Average customer value" value={formatCurrency(summary.average_clv)} detail="Recorded collected value to date" />
+        <MetricCard label="Average spend" value={formatCurrency(summary.average_clv)} detail="Average recorded bill total per customer" />
       </div>
 
       {summary.active_customers > 0 && (
         <div className="customer-repeat-bullet">
           <div className="customer-repeat-heading">
-            <span>Repeat purchase share</span>
+            <span>Customers who bought again</span>
             <strong>{percent(summary.repeat_rate_percent)}</strong>
           </div>
           <div
             className="customer-repeat-track"
             role="progressbar"
-            aria-label="Active customers with at least two bills"
+            aria-label="Customers who bought at least twice"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Number(summary.repeat_rate_percent ?? 0)}
@@ -115,10 +115,10 @@ export default function CustomerSegments() {
 
           <section className="overview-table-section">
             <SectionHeader
-              title="RFM segments"
-              description="Recency and frequency use the selected range; monetary value uses valid selected-period bill totals"
+              title="Buying patterns"
+              description="Each dot is one customer. Left means longer since their last bill; higher means more bills. Larger dots mean more spend."
             />
-            <div className="customer-segment-list" aria-label="RFM segment counts">
+            <div className="customer-segment-list" aria-label="Customer group counts">
               {result.rfm_segments.map((row) => (
                 <div className="customer-segment-chip" key={row.segment}>
                   <span>{row.segment}</span>
@@ -127,9 +127,9 @@ export default function CustomerSegments() {
               ))}
             </div>
             <p className="data-message">
-              Average purchase frequency: {summary.average_frequency ?? "—"} bills per active customer.
-              {" "}{formatCount(result.data_quality.rfm_excluded_customers ?? 0)} customer(s) excluded from RFM.
-              {" "}{formatCount(result.data_quality.clv_excluded_customers ?? 0)} excluded from the value distribution.
+              Average bills per customer: {summary.average_frequency ?? "—"}.
+              {" "}{formatCount(result.data_quality.rfm_excluded_customers ?? 0)} customers are left out of this chart.
+              {" "}{formatCount(result.data_quality.clv_excluded_customers ?? 0)} customers are left out of the spending chart.
             </p>
             <RfmScatterChart rows={result.rfm_points} excludedCount={result.data_quality.rfm_excluded_customers ?? 0} />
           </section>

@@ -30,7 +30,7 @@ export function createCustomerColumns(
     { key: "last_visit", label: "Last visit" },
     {
       key: "expenditure",
-      label: "Expenditure",
+      label: "Total spend",
       align: "right",
       render: (_value, row) => formatCurrency(row.expenditure),
     },

@@ -6,12 +6,16 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type TooltipContentProps,
 } from "recharts";
 import ChartFrame from "./ChartFrame";
 import { formatCount, formatCurrency } from "../../lib/format";
 
 export type MarginVolumePoint = {
   name: string;
+  category: string;
+  item: string;
+  shade: string | null;
   revenue: number;
   margin: number;
 };
@@ -28,6 +32,22 @@ function median(values: number[]): number | null {
   return sorted.length % 2 === 0
     ? (sorted[middle - 1] + sorted[middle]) / 2
     : sorted[middle];
+}
+
+function MarginVolumeTooltip({ active, payload }: TooltipContentProps) {
+  if (!active || !payload?.length) return null;
+
+  const point = payload[0]?.payload as MarginVolumePoint | undefined;
+  if (!point) return null;
+
+  return (
+    <div className="recharts-default-tooltip chart-tooltip-card">
+      <strong>{point.item}</strong>
+      <span>Shade: {point.shade || "—"}</span>
+      <span>Revenue: {formatCurrency(point.revenue)}</span>
+      <span>Margin: {point.margin.toFixed(2)}%</span>
+    </div>
+  );
 }
 
 export default function ProductMarginVolumeChart({
@@ -54,11 +74,8 @@ export default function ProductMarginVolumeChart({
         />
         <YAxis dataKey="margin" name="Margin" unit="%" />
         <Tooltip
-          formatter={(value, name) =>
-            name === "Revenue"
-              ? formatCurrency(Number(value))
-              : `${Number(value).toFixed(2)}%`
-          }
+          content={(props) => <MarginVolumeTooltip {...props} />}
+          cursor={{ stroke: "var(--border-subtle)", strokeDasharray: "3 3" }}
         />
         {medianRevenue !== null && (
           <ReferenceLine

@@ -18,13 +18,13 @@ const transactionColumns: TableColumn<Transaction>[] = [
   { key: "payment_mode", label: "Payment mode" },
   {
     key: "item_count",
-    label: "Lines",
+    label: "Items",
     align: "right",
     render: (value) => formatCount(value as number),
   },
   {
     key: "final_total",
-    label: "Collected",
+    label: "Bill total",
     align: "right",
     render: (value) => formatCurrency(value as string | null),
   },
@@ -36,13 +36,13 @@ const itemColumns: TableColumn<TransactionItem>[] = [
   { key: "quantity", label: "Qty", align: "right" },
   {
     key: "total",
-    label: "Recorded revenue",
+    label: "Sales",
     align: "right",
     render: (value) => formatCurrency(value),
   },
   {
     key: "profit",
-    label: "Recorded profit",
+    label: "Profit",
     align: "right",
     render: (value) => formatCurrency(value),
   },
@@ -105,21 +105,21 @@ export default function CustomerDetailPanel({
               <div><dt>Phone 2</dt><dd>{customer.phone2 || "—"}</dd></div>
               <div><dt>First visit</dt><dd>{customer.first_visit || "—"}</dd></div>
               <div><dt>Last visit</dt><dd>{customer.last_visit || "—"}</dd></div>
-              <div><dt>Recorded expenditure</dt><dd>{formatCurrency(customer.expenditure)}</dd></div>
-              <div><dt>Recorded total bills</dt><dd>{formatCount(customer.total_bills)}</dd></div>
+              <div><dt>Total spend</dt><dd>{formatCurrency(customer.expenditure)}</dd></div>
+              <div><dt>Total bills</dt><dd>{formatCount(customer.total_bills)}</dd></div>
               <div><dt>Points</dt><dd>{formatCount(customer.points)}</dd></div>
             </dl>
 
             <section className="overview-table-section">
               <SectionHeader
                 title="Purchase history"
-                description="Transactions linked through Bills.Customer ID; recorded bill totals and item values are preserved."
+                description="Bills linked to this customer, with recorded totals and item values."
               />
               <DataTable
                 columns={transactionColumns}
                 data={transactions}
                 rowKey={(row) => `${row.sheet_row}-${row.bill_no ?? "missing"}`}
-                emptyMessage="No uniquely matched transactions are available for this customer."
+                emptyMessage="No bills could be matched to this customer."
               />
             </section>
 
@@ -127,13 +127,13 @@ export default function CustomerDetailPanel({
               <section className="overview-table-section">
                 <SectionHeader
                   title="Purchased items"
-                  description="Recorded line revenue and profit"
+                  description="Items bought, with recorded sales and profit"
                 />
                 <DataTable
                   columns={itemColumns}
                   data={items}
                   rowKey={(row) => `${row.sheet_row}-${row.item}-${row.shade}`}
-                  emptyMessage="No uniquely matched item lines are available."
+                  emptyMessage="No items could be matched to this customer."
                 />
               </section>
             )}

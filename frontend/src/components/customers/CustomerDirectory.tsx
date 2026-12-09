@@ -62,10 +62,10 @@ export default function CustomerDirectory() {
   const warnings = result
     ? [
         ...(result.summary.duplicate_customer_ids > 0
-          ? [`${formatCount(result.summary.duplicate_customer_ids)} duplicate Customer ID record(s). Purchase history cannot be uniquely associated for these IDs.`]
+          ? [`${formatCount(result.summary.duplicate_customer_ids)} customer records use the same ID. Their purchase history is kept separate to avoid mixing customers.`]
           : []),
         ...(result.summary.rows_missing_customer_id > 0
-          ? [`${formatCount(result.summary.rows_missing_customer_id)} customer record(s) have no Customer ID.`]
+          ? [`${formatCount(result.summary.rows_missing_customer_id)} customer records have no ID.`]
           : []),
       ]
     : [];
@@ -73,8 +73,8 @@ export default function CustomerDirectory() {
   return (
     <>
       <SectionHeader
-        title="Customer records"
-        description="Profile fields are shown only on this dedicated page; customer details remain excluded from generic audit output."
+        title="Customer list"
+        description="Search customer records and open a profile to see purchase history."
         action={
           <div className="customer-directory-actions">
             <FilterBar
@@ -112,7 +112,7 @@ export default function CustomerDirectory() {
         <StateMessage variant="loading">Searching customers...</StateMessage>
       )}
       {customersResource.error && (
-        <StateMessage variant="error" title="Could not load customer records.">
+        <StateMessage variant="error" title="Could not load the customer list.">
           {customersResource.error}
         </StateMessage>
       )}
@@ -121,9 +121,9 @@ export default function CustomerDirectory() {
           <DataQualityNotice warnings={warnings} />
           <div className="metrics-grid">
             <MetricCard
-              label="Unique customers with valid IDs"
+              label="Customers"
               value={formatCount(result.summary.unique_customer_count)}
-              detail="Duplicate and blank IDs excluded"
+              detail="Duplicate and missing IDs left out"
             />
             <MetricCard
               label="Matching records"
@@ -131,14 +131,14 @@ export default function CustomerDirectory() {
               detail="Name, ID or phone number"
             />
             <MetricCard
-              label="Duplicate customer IDs"
+              label="Duplicate IDs"
               value={formatCount(result.summary.duplicate_customer_ids)}
-              detail="History stays unlinked when ambiguous"
+              detail="Purchase history kept separate"
             />
             <MetricCard
-              label="Missing customer IDs"
+              label="Missing IDs"
               value={formatCount(result.summary.rows_missing_customer_id)}
-              detail="Profile records without an ID"
+              detail="Customer records without an ID"
             />
           </div>
 

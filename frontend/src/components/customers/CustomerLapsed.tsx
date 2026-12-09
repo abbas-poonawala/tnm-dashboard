@@ -1,5 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Download } from "lucide-react";
+import CustomerDetailPanel from "./CustomerDetailPanel";
 import DataQualityNotice from "../DataQualityNotice";
 import DataTable, { type TableColumn } from "../DataTable";
 import MetricCard from "../MetricCard";
@@ -11,29 +12,12 @@ import { useApiResource } from "../../hooks/useApiResource";
 import { formatCount, formatCurrency } from "../../lib/format";
 import { formatDateLabel } from "../../lib/dates";
 import {
+  getCustomer,
   getLapsedCustomers,
+  type CustomerDetail,
   type LapsedCustomer,
   type LapsedCustomersResponse,
 } from "../../services/api";
-
-const columns: TableColumn<LapsedCustomer>[] = [
-  { key: "customer_name", label: "Customer" },
-  { key: "customer_id", label: "Customer ID" },
-  { key: "phone1", label: "Phone 1" },
-  {
-    key: "last_visit",
-    label: "Last visit",
-    render: (value) => formatDateLabel(String(value), "numeric"),
-  },
-  { key: "days_since_last_visit", label: "Days since", align: "right" },
-  { key: "bill_count", label: "Bills", align: "right", render: (value) => formatCount(value as number) },
-  {
-    key: "lifetime_value",
-    label: "Lifetime value",
-    align: "right",
-    render: (value) => formatCurrency(value as string | null),
-  },
-];
 
 function csvCell(value: string | number | null): string {
   const text = value === null ? "" : String(value);
@@ -41,8 +25,45 @@ function csvCell(value: string | number | null): string {
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
+function createLapsedColumns(
+  onSelectCustomer: (customerId: string) => void
+): TableColumn<LapsedCustomer>[] {
+  return [
+    {
+      key: "customer_name",
+      label: "Customer",
+      sortable: false,
+      render: (_value, row) => (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => onSelectCustomer(row.customer_id)}
+        >
+          {row.customer_name || "Unnamed customer"}
+        </Button>
+      ),
+    },
+    { key: "customer_id", label: "Customer ID" },
+    { key: "phone1", label: "Phone 1" },
+    {
+      key: "last_visit",
+      label: "Last visit",
+      render: (value) => formatDateLabel(String(value), "numeric"),
+    },
+    { key: "days_since_last_visit", label: "Days since", align: "right" },
+    { key: "bill_count", label: "Bills", align: "right", render: (value) => formatCount(value as number) },
+    {
+      key: "lifetime_value",
+      label: "Total spend",
+      align: "right",
+      render: (value) => formatCurrency(value as string | null),
+    },
+  ];
+}
+
 function exportCsv(rows: LapsedCustomer[], days: number): void {
-  const header = ["Customer ID", "Customer name", "Phone 1", "Last visit", "Days since last visit", "Bills", "Lifetime value"];
+  const header = ["Customer ID", "Customer name", "Phone 1", "Last visit", "Days since last visit", "Bills", "Total spend"];
   const lines = rows.map((row) => [
     row.customer_id,
     row.customer_name,
@@ -66,24 +87,34 @@ function exportCsv(rows: LapsedCustomer[], days: number): void {
 export default function CustomerLapsed() {
   const { range, key: rangeKey } = useAnalyticsDateRange();
   const [days, setDays] = useState(90);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const resource = useApiResource<LapsedCustomersResponse>(
     `customer-lapsed:${rangeKey}:${days}`,
     useCallback(() => getLapsedCustomers(range, days), [range, days])
   );
+  const detailResource = useApiResource<CustomerDetail>(
+    `customer:${selectedCustomerId ?? "none"}`,
+    useCallback(() => getCustomer(selectedCustomerId ?? ""), [selectedCustomerId]),
+    selectedCustomerId !== null
+  );
   const result = resource.data;
+  const columns = useMemo(
+    () => createLapsedColumns(setSelectedCustomerId),
+    []
+  );
   const warnings = result
     ? [
         ...(result.data_quality.duplicate_customer_ids
-          ? [`${formatCount(result.data_quality.duplicate_customer_ids)} duplicated Customer ID(s) are excluded.`]
+          ? [`${formatCount(result.data_quality.duplicate_customer_ids)} customer records use the same ID and are not included.`]
           : []),
         ...(result.data_quality.missing_customer_ids
-          ? [`${formatCount(result.data_quality.missing_customer_ids)} customer record(s) without an ID are excluded.`]
+          ? [`${formatCount(result.data_quality.missing_customer_ids)} customer records have no ID and are not included.`]
           : []),
         ...(result.exclusion_reasons.missing_last_visit + result.exclusion_reasons.invalid_last_visit
-          ? [`${formatCount(result.exclusion_reasons.missing_last_visit + result.exclusion_reasons.invalid_last_visit)} customer(s) have no usable Last Visit date.`]
+          ? [`${formatCount(result.exclusion_reasons.missing_last_visit + result.exclusion_reasons.invalid_last_visit)} customers have no usable last-visit date.`]
           : []),
         ...(result.data_quality.transactions_invalid_total
-          ? [`${formatCount(result.data_quality.transactions_invalid_total)} bill total(s) are invalid; affected lifetime values are left blank.`]
+          ? [`${formatCount(result.data_quality.transactions_invalid_total)} bills have invalid totals, so some total-spend values are left blank.`]
           : []),
       ]
     : [];
@@ -92,12 +123,12 @@ export default function CustomerLapsed() {
   return (
     <>
       <SectionHeader
-        title="Lapsed customers"
-        description="Profile Last Visit dates determine lapse; names and phone numbers remain on this authenticated customer page"
+        title="Inactive customers"
+        description="Customers whose last visit was at least the selected number of days ago."
         action={
           <div className="customer-lapsed-actions">
             <label>
-              Lapsed after
+              No visit for
               <select value={days} onChange={(event) => setDays(Number(event.target.value))}>
                 <option value={30}>30 days</option>
                 <option value={60}>60 days</option>
@@ -119,23 +150,31 @@ export default function CustomerLapsed() {
         }
       />
       <DataQualityNotice warnings={warnings} />
-      {resource.loading && !result && <StateMessage variant="loading">Loading lapsed customers...</StateMessage>}
-      {resource.error && <StateMessage variant="error" title="Could not load lapsed customers.">{resource.error}</StateMessage>}
+      {resource.loading && !result && <StateMessage variant="loading">Loading inactive customers...</StateMessage>}
+      {resource.error && <StateMessage variant="error" title="Could not load inactive customers.">{resource.error}</StateMessage>}
       {result && (
         <>
           <div className="metrics-grid">
-            <MetricCard label="Lapsed customers" value={formatCount(result.total)} detail={`No visit for at least ${days} days`} />
-            <MetricCard label="Longest lapse" value={oldest ? `${formatCount(oldest.days_since_last_visit)} days` : "—"} detail={oldest?.customer_name ?? "No lapsed customers"} />
-            <MetricCard label="As of" value={result.as_of_date ? formatDateLabel(result.as_of_date, "numeric") : "—"} detail="Selected range end or latest known date" />
-            <MetricCard label="Unassessable" value={formatCount(result.exclusion_reasons.missing_last_visit + result.exclusion_reasons.invalid_last_visit + result.exclusion_reasons.future_last_visit)} detail="Missing, invalid, or future Last Visit" />
+            <MetricCard label="Inactive customers" value={formatCount(result.total)} detail={`No visit for at least ${days} days`} />
+            <MetricCard label="Longest time away" value={oldest ? `${formatCount(oldest.days_since_last_visit)} days` : "—"} detail={oldest?.customer_name ?? "No inactive customers"} />
+            <MetricCard label="As of" value={result.as_of_date ? formatDateLabel(result.as_of_date, "numeric") : "—"} detail="End of the selected period or latest known date" />
+            <MetricCard label="Missing visit dates" value={formatCount(result.exclusion_reasons.missing_last_visit + result.exclusion_reasons.invalid_last_visit + result.exclusion_reasons.future_last_visit)} detail="Missing, invalid, or future last-visit dates" />
           </div>
           <DataTable
             columns={columns}
             data={result.customers}
             rowKey={(row) => row.customer_id}
-            emptyMessage="No customers meet this lapse threshold."
+            emptyMessage="No customers have been away this long."
           />
         </>
+      )}
+
+      {selectedCustomerId && (
+        <CustomerDetailPanel
+          customerId={selectedCustomerId}
+          resource={detailResource}
+          onClose={() => setSelectedCustomerId(null)}
+        />
       )}
     </>
   );

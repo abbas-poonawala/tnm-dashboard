@@ -26,43 +26,43 @@ export default function CustomerConcentration() {
   const warnings = result
     ? [
         ...(result.excluded_customer_count
-          ? [`${formatCount(result.excluded_customer_count)} customer(s) have invalid lifetime bill totals and are excluded from the curve.`]
+          ? [`${formatCount(result.excluded_customer_count)} customers have incomplete bill totals and are not included in the sales-share chart.`]
           : []),
         ...(result.data_quality.transactions_invalid_date
-          ? [`${formatCount(result.data_quality.transactions_invalid_date)} bill date(s) are invalid and excluded from lifetime histories.`]
+          ? [`${formatCount(result.data_quality.transactions_invalid_date)} bills have invalid dates and are not included in customer sales history.`]
           : []),
         ...(result.data_quality.duplicate_customer_ids
-          ? [`${formatCount(result.data_quality.duplicate_customer_ids)} duplicated Customer ID(s) are excluded.`]
+          ? [`${formatCount(result.data_quality.duplicate_customer_ids)} customer records use the same ID and are not included.`]
           : []),
         ...(result.data_quality.missing_customer_ids
-          ? [`${formatCount(result.data_quality.missing_customer_ids)} customer record(s) without an ID are excluded.`]
+          ? [`${formatCount(result.data_quality.missing_customer_ids)} customer records have no ID and are not included.`]
           : []),
       ]
     : [];
 
   if (resource.loading && !result) {
-    return <StateMessage variant="loading">Loading customer concentration...</StateMessage>;
+    return <StateMessage variant="loading">Loading top customers...</StateMessage>;
   }
   if (resource.error) {
-    return <StateMessage variant="error" title="Could not load customer concentration.">{resource.error}</StateMessage>;
+    return <StateMessage variant="error" title="Could not load top customers.">{resource.error}</StateMessage>;
   }
   if (!result) return null;
 
   return (
     <>
       <SectionHeader
-        title="Revenue concentration"
-        description="All-history recorded collected bill value through the selected end date"
+        title="Top customers and sales share"
+        description="Shows how much of all recorded sales comes from the highest-spending customers."
       />
       <DataQualityNotice warnings={warnings} />
       <div className="metrics-grid">
-        <MetricCard label="Customer revenue" value={formatCurrency(result.total_revenue)} detail={`${formatCount(result.included_customer_count)} customers with complete totals`} />
-        <MetricCard label="Top 10% share" value={percent(result.top_10_percent_revenue_share)} detail="Highest-value customers" />
-        <MetricCard label="Top 20% share" value={percent(result.top_20_percent_revenue_share)} detail="Highest-value customers" />
-        <MetricCard label="Gini coefficient" value={result.gini_coefficient ?? "—"} detail="0 is equal; 1 is fully concentrated" />
+        <MetricCard label="Total sales" value={formatCurrency(result.total_revenue)} detail={`${formatCount(result.included_customer_count)} customers with complete bill totals`} />
+        <MetricCard label="Top 10% of customers" value={percent(result.top_10_percent_revenue_share)} detail="Share of sales from the highest-spending customers" />
+        <MetricCard label="Top 20% of customers" value={percent(result.top_20_percent_revenue_share)} detail="Share of sales from the highest-spending customers" />
+        <MetricCard label="Spending gap" value={result.gini_coefficient ?? "—"} detail="0 means sales are evenly spread; 1 means sales are concentrated in fewer customers" />
       </div>
       {result.included_customer_count === 0 ? (
-        <StateMessage variant="empty">No complete customer revenue histories are available.</StateMessage>
+        <StateMessage variant="empty">No complete customer sales history is available.</StateMessage>
       ) : (
         <ConcentrationChart rows={result.points} excludedCount={result.excluded_customer_count} />
       )}
