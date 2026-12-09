@@ -406,7 +406,11 @@ export default function Overview() {
             <DataQualityNotice warnings={overviewWarnings} />
 
             {chartData.length > 0 ? (
-              <div className="analytics-chart">
+              <div
+                className="analytics-chart"
+                role="img"
+                aria-label={`Daily collected revenue and recorded item profit across ${chartData.length} days. Total collected revenue ${formatCurrency(overview.metrics.collected_revenue)}.`}
+              >
                 <ResponsiveContainer width="100%" height={300}>
                   <LineChart data={chartData}>
                     <CartesianGrid

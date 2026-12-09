@@ -29,14 +29,14 @@
 
 .sidebar-brand strong {
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
 }
 
 .sidebar-brand > div > span {
   font-family: var(--font-ui);
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--color-muted);
   letter-spacing: 0.1em;
@@ -69,7 +69,7 @@
 .nav-section-label {
   color: var(--color-muted);
   font-family: var(--font-ui);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
   padding: 0 11px;
@@ -88,7 +88,7 @@
   text-decoration: none;
   color: var(--color-muted);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
   transition:
@@ -133,13 +133,13 @@
 
 .sidebar-store strong {
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .sidebar-store span:last-child {
   font-family: var(--font-ui);
-  font-size: 9px;
+  font-size: 11px;
   color: var(--color-muted);
 }
 

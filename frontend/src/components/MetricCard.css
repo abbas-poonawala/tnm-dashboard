@@ -31,7 +31,7 @@
   margin: 0;
   color: var(--color-muted);
   font-family: var(--font-ui);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -51,10 +51,11 @@
   margin: 0;
   color: var(--color-muted);
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
+/* accessibility: long indicators wrap inside the card at larger text sizes. */
 .metric-trend {
   display: inline-flex;
   align-items: flex-start;
@@ -64,7 +65,7 @@
   padding: 5px 7px;
   border-radius: 4px;
   font-family: var(--font-ui);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
   white-space: normal;
@@ -78,7 +79,7 @@
 
 .metric-trend-text {
   min-width: 0;
-  overflow-wrap:anywhere;
+  overflow-wrap: anywhere;
 }
 
 .metric-trend.up {

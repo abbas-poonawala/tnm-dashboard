@@ -17,14 +17,14 @@
   border-collapse: collapse;
   text-align: left;
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 14px;
 }
 
 .data-table th {
   padding: 0;
   background: var(--color-canvas);
   color: var(--color-muted);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -76,7 +76,7 @@
 .data-table td {
   padding: 15px 16px;
   color: var(--color-text);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 400;
   line-height: 1.5;
   border-bottom: 1px solid var(--border-subtle);
@@ -130,7 +130,7 @@
   border-top: 1px solid var(--border-subtle);
   color: var(--color-muted);
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .data-table-pagination {

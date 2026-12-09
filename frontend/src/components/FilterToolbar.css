@@ -46,7 +46,7 @@
   background: transparent;
   color: var(--color-text);
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .filter-search input::placeholder {
@@ -74,7 +74,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .filter-toolbar select:focus-visible {

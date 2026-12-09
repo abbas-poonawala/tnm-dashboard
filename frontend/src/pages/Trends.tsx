@@ -142,9 +142,10 @@ function TrendSection({ title, description, warnings, children }: {
 
 type PeriodChartRow = { period_start: string; period_label?: string };
 
-function PeriodChart({ data, children, percent = false, counts = false }: {
+function PeriodChart({ data, children, label, percent = false, counts = false }: {
   data: PeriodChartRow[];
   children: ReactNode;
+  label: string;
   percent?: boolean;
   counts?: boolean;
 }) {
@@ -152,7 +153,7 @@ function PeriodChart({ data, children, percent = false, counts = false }: {
   const labelFor = (value: string, index: number) =>
     data[index]?.period_label ?? formatDateLabel(value);
   return (
-    <div className="analytics-chart">
+    <div className="analytics-chart" role="img" aria-label={label}>
       <ResponsiveContainer width="100%" height={280}>
         <ComposedChart data={data}>
           <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
@@ -386,7 +387,7 @@ export default function Trends() {
           </div>
 
           <TrendSection title="Revenue and bills by month" description="Month-to-date totals at each elapsed month stage." warnings={warnings}>
-            <PeriodChart data={chartData.sales} counts>
+            <PeriodChart data={chartData.sales} label={`Revenue and bills by month across ${chartData.sales.length} periods.`} counts>
               <Line type="monotone" dataKey="collected_revenue" name="Collected revenue" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
               <Bar yAxisId="right" dataKey="bill_count" name="Bills" fill="var(--chart-3)" radius={[4, 4, 0, 0]} />
             </PeriodChart>
@@ -394,7 +395,7 @@ export default function Trends() {
           </TrendSection>
 
           <TrendSection title="Courier and GPay charges" description="Month-to-date charges stacked with collected revenue." warnings={warnings}>
-            <PeriodChart data={chartData.sales}>
+            <PeriodChart data={chartData.sales} label={`Collected revenue, courier and GPay charges across ${chartData.sales.length} periods.`}>
               <Bar dataKey="collected_revenue" name="Collected revenue" stackId="charges" fill="var(--chart-1)" />
               <Bar dataKey="courier_charges" name="Courier charges" stackId="charges" fill="var(--chart-3)" />
               <Bar dataKey="gpay_charges" name="GPay charges" stackId="charges" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
@@ -402,20 +403,20 @@ export default function Trends() {
           </TrendSection>
 
           <TrendSection title="Profit per bill" description="Month-to-date recorded item profit divided by bill count." warnings={warnings}>
-            <PeriodChart data={chartData.sales}>
+            <PeriodChart data={chartData.sales} label={`Profit per bill by month across ${chartData.sales.length} periods.`}>
               <Bar dataKey="profit_per_bill" name="Profit per bill" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
             </PeriodChart>
           </TrendSection>
 
           <TrendSection title="Gross margin by month" description={`Month-to-date recorded profit as a share of matched revenue. Target: ${marginTarget}%.`} warnings={warnings}>
-            <PeriodChart data={chartData.margin} percent>
+            <PeriodChart data={chartData.margin} label={`Gross margin by month across ${chartData.margin.length} periods. Target ${marginTarget}%.`} percent>
               <ReferenceArea y1={marginTarget} y2={marginTarget + 5} fill="var(--color-amber)" fillOpacity={0.15} ifOverflow="extendDomain" />
               <Line type="monotone" dataKey="gross_margin_percent" name="Gross margin" stroke="var(--chart-1)" strokeWidth={2} dot={false} connectNulls={false} />
             </PeriodChart>
           </TrendSection>
 
           <TrendSection title="Bills by weekday" description="Bill totals grouped by weekday." warnings={warnings}>
-            <div className="analytics-chart">
+            <div className="analytics-chart" role="img" aria-label={`Bills by weekday across ${chartData.weekday.length} weekdays.`}>
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={chartData.weekday}>
                   <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
@@ -430,7 +431,7 @@ export default function Trends() {
 
           <TrendSection title="Festive peaks" description="Daily collected revenue with festive-period bands. Event shares can overlap." warnings={warnings}>
             {chartData.festival.length > 0 ? (
-              <PeriodChart data={chartData.festival}>
+              <PeriodChart data={chartData.festival} label={`Daily collected revenue across ${chartData.festival.length} days.`}>
                 {data.festivals.map((event) => <ReferenceArea key={`${event.name}-${event.start}`} x1={event.start} x2={event.end} fill="var(--color-amber)" fillOpacity={0.15} ifOverflow="extendDomain" />)}
                 <Line type="monotone" dataKey="collected_revenue" name="Collected revenue" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
               </PeriodChart>
@@ -445,7 +446,7 @@ export default function Trends() {
 
           <TrendSection title="Payment mix" description="Revenue share by payment mode; smaller modes are grouped as Other." warnings={warnings}>
             {chartData.payment.length > 0 ? (
-              <div className="analytics-chart">
+              <div className="analytics-chart" role="img" aria-label={`Revenue share by payment mode across ${chartData.payment.length} groups.`}>
                 <ResponsiveContainer width="100%" height={280}>
                   <PieChart>
                     <Pie data={chartData.payment} dataKey="value" nameKey="name" innerRadius={70} outerRadius={110} label>

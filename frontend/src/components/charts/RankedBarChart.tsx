@@ -37,9 +37,17 @@ export default function RankedBarChart({
   showCumulative = false,
   valueLabel,
 }: RankedBarChartProps) {
+  // screen readers get the chart purpose and its highest value.
+  const topRow = rows[0];
+  const chartLabel = `${valueLabel ?? "Value"} ranked chart with ${rows.length} rows${
+    topRow
+      ? `. Highest: ${topRow.name}, ${topRow.value?.toLocaleString("en-IN") ?? "no value"}${unit}`
+      : ""
+  }`;
+
   if (showCumulative) {
     return (
-      <div className="analytics-chart">
+      <div className="analytics-chart" role="img" aria-label={chartLabel}>
         <ResponsiveContainer width="100%" height={height}>
           <ComposedChart data={rows}>
             <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
@@ -67,7 +75,7 @@ export default function RankedBarChart({
   }
 
   return (
-    <div className="analytics-chart">
+    <div className="analytics-chart" role="img" aria-label={chartLabel}>
       <ResponsiveContainer width="100%" height={height}>
         <BarChart data={rows} layout="vertical">
           <CartesianGrid stroke="var(--border-subtle)" horizontal={false} />
