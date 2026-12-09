@@ -279,6 +279,7 @@ export default function Categories() {
               columns={columns}
               data={filteredCategories}
               rowKey={(row) => row.category}
+              exportFileName="tnm-category-performance.csv"
               emptyMessage="No categories match this search."
             />
           </section>

@@ -4,6 +4,8 @@ import DataTable from "../DataTable";
 import SectionHeader from "../SectionHeader";
 import StateMessage from "../StateMessage";
 import { formatCount } from "../../lib/format";
+import { useAnalyticsDateRange } from "../../context/AnalyticsDateRangeContext";
+import { exportPath } from "../../services/api";
 import { riskColumns } from "./inventoryColumns";
 import type { InventoryData } from "./useInventoryData";
 
@@ -13,6 +15,7 @@ const DaysOfStockChart = lazy(() => import("../charts/InventoryCategoryCharts").
 const SellThroughChart = lazy(() => import("../charts/InventoryCategoryCharts").then((module) => ({ default: module.SellThroughChart })));
 
 export default function InventoryAnalytics({ inventory }: { inventory: InventoryData }) {
+  const { range } = useAnalyticsDateRange();
   const { data, loading, error } = inventory.metrics;
   if (loading && !data) return <StateMessage variant="loading">Loading inventory analytics...</StateMessage>;
   if (error) return <StateMessage variant="error" title="Could not load inventory analytics.">{error}</StateMessage>;
@@ -51,6 +54,8 @@ export default function InventoryAnalytics({ inventory }: { inventory: Inventory
           columns={riskColumns}
           data={data.risk_rows}
           rowKey={(row) => `${row.category}-${row.item}-${row.shade}`}
+          exportFileName="tnm-stock-out-risk.csv"
+          exportPath={exportPath("inventory-risk", range)}
           emptyMessage="No stocked products have sales velocity in this range."
         />
         <p className="data-message">

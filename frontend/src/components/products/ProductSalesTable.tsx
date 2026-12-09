@@ -6,7 +6,8 @@ import ServerPagination from "../ServerPagination";
 import StateMessage from "../StateMessage";
 import { Button } from "../ui/button";
 import { formatCount, formatCurrency } from "../../lib/format";
-import type { ProductAnalyticsRow } from "../../services/api";
+import { useAnalyticsDateRange } from "../../context/AnalyticsDateRangeContext";
+import { exportPath, type ProductAnalyticsRow } from "../../services/api";
 import type { ProductAnalytics } from "./useProductAnalytics";
 
 type ProductSalesTableProps = {
@@ -14,11 +15,13 @@ type ProductSalesTableProps = {
 };
 
 export default function ProductSalesTable({ analytics }: ProductSalesTableProps) {
+  const { range } = useAnalyticsDateRange();
   const {
     analyticsCategory,
     setAnalyticsCategory,
     analyticsItemDraft,
     setAnalyticsItemDraft,
+    analyticsItem,
     setAnalyticsItem,
     analyticsOffset,
     setAnalyticsOffset,
@@ -117,6 +120,12 @@ export default function ProductSalesTable({ analytics }: ProductSalesTableProps)
             columns={columns}
             data={productAnalytics.products}
             rowKey={(row) => `${row.category}-${row.item}-${row.shade}`}
+            exportFileName="tnm-product-sales.csv"
+            exportPath={exportPath("products", {
+              ...range,
+              category: analyticsCategory === "all" ? "" : analyticsCategory,
+              item: analyticsItem,
+            })}
             emptyMessage="No product sales match these filters."
           />
           {productAnalytics.total > 100 && (

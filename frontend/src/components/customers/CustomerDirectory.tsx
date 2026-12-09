@@ -12,7 +12,7 @@ import StateMessage from "../StateMessage";
 import { Button } from "../ui/button";
 import { useApiResource } from "../../hooks/useApiResource";
 import { formatCount } from "../../lib/format";
-import { getCustomer, getCustomers } from "../../services/api";
+import { exportPath, getCustomer, getCustomers } from "../../services/api";
 
 const PAGE_SIZE = 100;
 const SEARCH_DEBOUNCE_MS = 275;
@@ -146,6 +146,8 @@ export default function CustomerDirectory() {
             columns={columns}
             data={customers}
             rowKey={(row) => `${row.sheet_row}-${row.customer_id ?? "missing"}`}
+            exportFileName="tnm-customers.csv"
+            exportPath={exportPath("customers", { search })}
             emptyMessage={
               loadingResults
                 ? "Searching customers..."

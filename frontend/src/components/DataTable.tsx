@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "./ui/button";
+import CsvExportButton from "./CsvExportButton";
 
 export type TableRowActions = {
   isExpanded: boolean;
@@ -45,6 +46,9 @@ type DataTableProps<T> = {
   initialSorting?: SortingState;
   getSubRows?: (row: T) => T[] | undefined;
   rowClassName?: (row: T) => string;
+  exportFileName?: string;
+  exportPath?: string;
+  exportDisabled?: boolean;
 };
 
 export default function DataTable<T>({
@@ -57,6 +61,9 @@ export default function DataTable<T>({
   initialSorting = [],
   getSubRows,
   rowClassName,
+  exportFileName = "tnm-table-export",
+  exportPath,
+  exportDisabled = false,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>([]);
 
@@ -133,6 +140,16 @@ export default function DataTable<T>({
 
   return (
     <div className="data-table-wrapper">
+      <div className="data-table-toolbar">
+        <span>{exportPath ? "Full filtered export" : `${data.length.toLocaleString("en-IN")} loaded rows`}</span>
+        <CsvExportButton
+          filename={exportFileName}
+          columns={columns}
+          rows={data}
+          exportPath={exportPath}
+          disabled={exportDisabled}
+        />
+      </div>
       <div className="data-table-scroll">
         <table className="data-table">
           <thead>

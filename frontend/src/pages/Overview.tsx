@@ -3,6 +3,8 @@ import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
 import OverviewMetrics from "../components/overview/OverviewMetrics";
 import OverviewTables from "../components/overview/OverviewTables";
+import TargetsPanel from "../components/overview/TargetsPanel";
+import AlertsPanel from "../components/overview/AlertsPanel";
 import ChartSkeleton from "../components/charts/ChartSkeleton";
 import SectionHeader from "../components/SectionHeader";
 import StateMessage from "../components/StateMessage";
@@ -11,7 +13,7 @@ import { useCatalogue } from "../context/CatalogueContext";
 import { useApiResource } from "../hooks/useApiResource";
 import { analyticsQualityWarnings } from "../lib/format";
 import { getPreviousRange } from "../lib/dates";
-import { getOverviewAnalytics, getRestockingData } from "../services/api";
+import { getOperationsStatus, getOverviewAnalytics, getRestockingData } from "../services/api";
 
 const OverviewRevenueChart = lazy(() => import("../components/charts/OverviewRevenueChart"));
 
@@ -50,6 +52,10 @@ export default function Overview() {
     "restocking-alert-count",
     useCallback(() => getRestockingData({ limit: 1 }), [])
   );
+  const operationsResource = useApiResource(
+    `operations-status:${rangeKey}`,
+    useCallback(() => getOperationsStatus(range), [range])
+  );
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setCurrentHour(new Date().getHours()), 60_000);
@@ -69,8 +75,8 @@ export default function Overview() {
           <p className="greeting-subtitle">{greeting.subtitle}</p>
           <p>
             <ContextualQuip
-              trigger={overviewResource.error || restockingResource.error || catalogueError ? "apiError" : "overviewLowStock"}
-              active={Boolean(overviewResource.error || restockingResource.error || catalogueError || zeroStockCount > 0)}
+              trigger={overviewResource.error || restockingResource.error || operationsResource.error || catalogueError ? "apiError" : "overviewLowStock"}
+              active={Boolean(overviewResource.error || restockingResource.error || operationsResource.error || catalogueError || zeroStockCount > 0)}
             />
           </p>
         </div>
@@ -103,6 +109,8 @@ export default function Overview() {
           {restockingResource.error && (
             <StateMessage variant="error" title="Could not load stock alert count.">{restockingResource.error}</StateMessage>
           )}
+          <TargetsPanel key={`targets-${rangeKey}`} resource={operationsResource} />
+          <AlertsPanel key={`alerts-${rangeKey}`} resource={operationsResource} />
 
           <section className="overview-table-section">
             <SectionHeader
