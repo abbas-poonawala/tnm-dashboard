@@ -1,6 +1,9 @@
 /* topbar: page context, date controls, connection status, and sign out. */
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   min-height: 88px;
   display: flex;
   align-items: center;
@@ -51,6 +54,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--color-canvas);
   color: var(--color-muted);
   font-family: var(--font-ui);
   font-size: 12px;
@@ -91,6 +98,7 @@
 
 .topbar-date select {
   min-width: 108px;
+  min-height: 36px;
   padding: 0;
   border: 0;
   outline: 0;
@@ -98,6 +106,11 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+.topbar-date:focus-within {
+  border-color: var(--color-green);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
 }
 
 .date-icon,
@@ -117,24 +130,4 @@
     flex-wrap: wrap;
     gap: 12px;
   }
-}
-/* topbar authentication action */
-
-.topbar-logout {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 9px 11px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--color-muted);
-  font-family: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.topbar-logout:hover {
-  background: var(--color-canvas);
 }

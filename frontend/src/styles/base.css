@@ -28,6 +28,12 @@
   --color-table-hover: #FCFBF8;
   --color-overlay: rgb(26 33 29 / 35%);
   --color-panel-shadow: rgb(26 33 29 / 12%);
+  --color-card-shadow: rgb(26 33 29 / 5%);
+  --color-float-shadow: rgb(26 33 29 / 12%);
+  --color-focus-ring: rgb(82 107 88 / 18%);
+  --color-on-brand: #FFFFFF;
+  --color-page-wash: #F1F3ED;
+  --color-chart-grid: #E8E6DF;
 
   /* typography */
   --font-display: "Anthropic Serif Display", Georgia, serif;
@@ -121,6 +127,12 @@
     --color-table-hover: #252C25;
     --color-overlay: rgb(0 0 0 / 55%);
     --color-panel-shadow: rgb(0 0 0 / 25%);
+    --color-card-shadow: rgb(0 0 0 / 16%);
+    --color-float-shadow: rgb(0 0 0 / 32%);
+    --color-focus-ring: rgb(154 181 160 / 22%);
+    --color-on-brand: #171A17;
+    --color-page-wash: #1D241E;
+    --color-chart-grid: #343A33;
 
     --background: #171A17;
     --foreground: #F2F0E9;
@@ -182,6 +194,22 @@ body {
   letter-spacing: var(--ui-tracking-normal);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--color-green-soft);
+  color: var(--color-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 #root {

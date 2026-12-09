@@ -1,32 +1,89 @@
 /* responsive: layout changes for narrow screens. */
 
-/* =========================================
-   responsive
-========================================= */
+@media (max-width: 1000px) {
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 @media (max-width: 700px) {
   .page-intro {
     flex-direction: column;
+    padding: 22px 20px;
   }
 
   .page-intro h2 {
-    font-size: 28px;
+    font-size: 32px;
+  }
+
+  .page-intro > .filter-toolbar {
+    width: 100%;
   }
 
   .overview-empty-state {
     min-height: 250px;
     padding: 26px 20px;
   }
-
 }
-@media (max-width: 1000px) {
-  .metrics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+@media (max-width: 600px) {
+  .login-panel {
+    padding: 32px 24px;
+  }
+
+  .day-navigation {
+    width: 100%;
+    flex-wrap: wrap;
   }
 }
+
 @media (max-width: 550px) {
   .metrics-grid {
     grid-template-columns: 1fr;
+  }
+
+  .page-intro h2 {
+    font-size: 29px;
+  }
+
+  .section-header-action,
+  .section-header-action .filter-toolbar,
+  .section-header-action .filter-toolbar-main,
+  .section-header-action .filter-search,
+  .filter-toolbar-filters,
+  .filter-toolbar-actions {
+    width: 100%;
+  }
+
+  .filter-toolbar-filters > label,
+  .filter-toolbar-filters select,
+  .filter-toolbar-filters input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  input,
+  select,
+  textarea,
+  button,
+  .filter-search,
+  .topbar-date,
+  .data-table-page-size select,
+  .login-input,
+  .day-navigation input {
+    min-height: 44px;
+  }
+
+  .filter-toolbar-actions {
+    flex-wrap: wrap;
+  }
+
+  .topbar-actions {
+    width: 100%;
+  }
+
+  .topbar-date {
+    flex: 1;
   }
 
   .transaction-detail-panel {
@@ -42,26 +99,18 @@
     flex-direction: column;
   }
 
-  .analytics-filter-toolbar {
-    align-items: stretch;
+  .data-table-pagination {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .chart-card {
+    padding: 14px 10px 10px;
+  }
+
+  .chart-card-caption {
+    align-items: flex-start;
     flex-direction: column;
-  }
-
-  .analytics-filter-toolbar > label {
-    min-width: 0;
-  }
-
-  .analytics-query-controls {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .analytics-query-controls > label {
-    min-width: 0;
-  }
-}
-@media (max-width: 600px) {
-  .login-panel {
-    padding: 32px 24px;
+    gap: 6px;
   }
 }
