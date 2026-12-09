@@ -3,10 +3,13 @@ from datetime import date
 from typing import Any, Callable, Literal
 
 from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
 
 from app.api._responses import run_route
 from app.services.market_basket import get_incoming_stock, get_product_affinity
 from app.services.trends import get_trends
+from app.services.restocking import get_restock_analysis
+from app.services.restock_log import read_restock_log, save_restock_log
 from app.services.analytics import (
     get_category_analytics,
     get_overview_analytics,
@@ -37,6 +40,8 @@ def _run_analytics(
     operation: Callable[[], Any],
     log_message: str,
     error_message: str,
+    rethrow_http_errors: bool = False,
+    **kwargs: Any,
 ) -> Any:
     return run_route(
         operation,
@@ -45,6 +50,8 @@ def _run_analytics(
         status_code=503,
         detail=error_message,
         value_error_status=422,
+        rethrow_http_errors=rethrow_http_errors,
+        **kwargs,
     )
 
 
@@ -168,6 +175,70 @@ def restocking(
         ),
         "Restocking data retrieval failed",
         "Could not load restocking data.",
+    )
+
+
+class RestockLogItem(BaseModel):
+    item: str = Field(min_length=1, max_length=300)
+    shade: str = Field(default="", max_length=300)
+    barcode: str = Field(default="", max_length=300)
+    restock_from: str = Field(min_length=1, max_length=50)
+    date: date
+    notes: str = Field(default="", max_length=1000)
+    current_quantity: float = Field(ge=0)
+    restocked: bool = False
+
+
+class RestockLogSaveRequest(BaseModel):
+    items: list[RestockLogItem] = Field(min_length=1, max_length=500)
+
+
+@router.get("/restocking/log")
+def restocking_log():
+    return _run_analytics(
+        read_restock_log,
+        "Restock Log read failed",
+        "Could not read the Restock Log.",
+        rethrow_http_errors=True,
+    )
+
+
+@router.post("/restocking/log")
+def restocking_log_save(payload: RestockLogSaveRequest):
+    return _run_analytics(
+        lambda: save_restock_log([item.model_dump() for item in payload.items]),
+        "Restock Log write failed",
+        "Could not save the Restock Log.",
+        rethrow_http_errors=True,
+    )
+
+
+@router.get("/restocking/analysis")
+def restocking_analysis(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    search: str | None = Query(default=None, max_length=200),
+    category: str | None = Query(default=None, max_length=200),
+    threshold: int = Query(default=2, ge=1, le=1000),
+    lead_time_days: int = Query(default=7, ge=0, le=365),
+    cover_days: int = Query(default=14, ge=1, le=365),
+    safety_days: int = Query(default=3, ge=0, le=365),
+    dead_stock_days: int = Query(default=90, ge=1, le=3650),
+):
+    return _run_analytics(
+        lambda: get_restock_analysis(
+            start_date=start_date,
+            end_date=end_date,
+            search=search,
+            category=category,
+            threshold=threshold,
+            lead_time_days=lead_time_days,
+            cover_days=cover_days,
+            safety_days=safety_days,
+            dead_stock_days=dead_stock_days,
+        ),
+        "Restocking analysis failed",
+        "Could not analyse restocking data.",
     )
 
 

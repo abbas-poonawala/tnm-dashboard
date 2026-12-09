@@ -12,9 +12,19 @@ from googleapiclient.discovery import build
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 load_dotenv(PROJECT_ROOT / ".env.local", override=True)
 
-SCOPES = [
+READ_SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets.readonly"
 ]
+WRITE_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
+
+
+def get_scopes() -> list[str]:
+    """Keep existing deployments read-only unless log writes are enabled."""
+    if os.getenv("TNM_ENABLE_RESTOCK_LOG_WRITE", "").strip().lower() in {
+        "1", "true", "yes", "on",
+    }:
+        return [WRITE_SCOPE]
+    return list(READ_SCOPES)
 
 WORKBOOKS = {
     "hooks": "TNM_HOOKS",
@@ -52,7 +62,7 @@ def get_credentials():
 
     return service_account.Credentials.from_service_account_info(
         credentials_info,
-        scopes=SCOPES,
+        scopes=get_scopes(),
     )
 
 
