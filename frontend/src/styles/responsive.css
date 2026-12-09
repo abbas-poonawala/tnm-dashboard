@@ -1,7 +1,7 @@
-
+/* responsive: layout changes for narrow screens. */
 
 /* =========================================
-   RESPONSIVE
+   responsive
 ========================================= */
 
 @media (max-width: 700px) {
@@ -15,19 +15,11 @@
   }
 
 }
-
-
-
-
-
-
-
 @media (max-width: 1000px) {
   .metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-
 @media (max-width: 550px) {
   .metrics-grid {
     grid-template-columns: 1fr;
@@ -64,41 +56,8 @@
     min-width: 0;
   }
 }
-
-
-
 @media (max-width: 600px) {
   .login-panel {
     padding: 32px 24px;
-  }
-}
-
-/* accessibility: keyboard focus stays visible on every interactive control. */
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-[tabindex]:focus-visible {
-  outline: 2px solid var(--color-green);
-  outline-offset: 3px;
-}
-
-@media (max-width: 550px) {
-  /* accessibility: touch targets stay large and mobile inputs avoid zoom. */
-  button,
-  input,
-  select,
-  textarea,
-  .filter-toolbar select,
-  .filter-toolbar input,
-  .analytics-filter-toolbar select,
-  .analytics-filter-toolbar input,
-  .analytics-query-controls select,
-  .analytics-query-controls input,
-  .topbar-date select,
-  .login-input {
-    min-height: 44px;
-    font-size: 16px;
   }
 }

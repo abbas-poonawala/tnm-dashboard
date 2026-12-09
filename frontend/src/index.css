@@ -9,5 +9,7 @@
 @import "./styles/filters.css";
 @import "./styles/metrics.css";
 @import "./styles/pages.css";
+@import "./styles/responsive.css";
+@import "./styles/accessibility.css";
 
 @custom-variant dark (&:is(.dark *));
