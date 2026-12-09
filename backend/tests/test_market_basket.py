@@ -115,8 +115,80 @@ def test_different_articles_in_a_bill_create_a_combination():
     assert result["combinations"][0]["items"] == ["A", "B"]
     assert result["recommendations"] == [
         {"product": "A", "suggested_product": "B", "count": 2},
-        {"product": "B", "suggested_product": "A", "count": 2},
     ]
+    assert result["summary"]["recommendation_count"] == 1
+
+
+def test_recommendations_have_no_reciprocal_or_duplicate_unordered_pairs():
+    result = _affinity(
+        _snapshot([
+            [("A", "1"), ("B", "1")],
+            [("A", "1"), ("C", "1")],
+            [("B", "1"), ("C", "1")],
+        ] * 2),
+        min_bills=2,
+    )
+
+    directed = {
+        (row["product"], row["suggested_product"])
+        for row in result["recommendations"]
+    }
+    unordered = {
+        frozenset((row["product"], row["suggested_product"]))
+        for row in result["recommendations"]
+    }
+
+    assert len(result["recommendations"]) == 3
+    assert len(unordered) == 3
+    assert all((suggested, product) not in directed for product, suggested in directed)
+    assert result["summary"]["recommendation_count"] == 3
+
+
+def test_recommendation_anchor_direction_is_deterministic():
+    result = _affinity(
+        _snapshot([[("Beta", "1"), ("alpha", "1")]] * 2),
+        min_bills=2,
+    )
+
+    assert result["recommendations"] == [
+        {"product": "alpha", "suggested_product": "Beta", "count": 2},
+    ]
+
+
+def test_recommendation_count_matches_unique_pairs_after_search():
+    result = _affinity(
+        _snapshot([
+            [("A", "1"), ("B", "1")],
+            [("A", "1"), ("C", "1")],
+            [("B", "1"), ("C", "1")],
+        ] * 2),
+        search="a",
+        min_bills=2,
+    )
+
+    assert result["summary"]["combination_count"] == 2
+    assert result["summary"]["recommendation_count"] == 2
+    assert len(result["recommendations"]) == 2
+    assert {row["product"] for row in result["recommendations"]} == {"A"}
+
+
+def test_article_name_variants_merge_into_one_recommendation():
+    result = _affinity(
+        _snapshot(
+            [
+                [(" dewdrop ", "57"), ("Hooks", "3mm")],
+                [("Dewdrop", "26"), ("Hooks", "3mm")],
+            ],
+            catalog=[{"item": "Dewdrop"}, {"item": " dewdrop "}, {"item": "Hooks"}],
+        ),
+        min_bills=2,
+    )
+
+    assert result["combinations"][0]["items"] == ["Dewdrop", "Hooks"]
+    assert result["recommendations"] == [
+        {"product": "Dewdrop", "suggested_product": "Hooks", "count": 2},
+    ]
+    assert result["summary"]["recommendation_count"] == 1
 
 
 def test_duplicate_bill_numbers_are_excluded_using_normalized_identity():
