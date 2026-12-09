@@ -6,20 +6,21 @@ import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useAuth } from "../context/AuthContext";
 import { getBackendHealth } from "../services/api";
 import { useApiResource } from "../hooks/useApiResource";
+import { Button } from "./ui/button";
 
 const pageNames: Record<string, string> = {
   "/": "Overview",
   "/transactions": "Transactions",
-  "/categories": "Category Analytics",
-  "/products": "Product Analytics",
+  "/categories": "Category analytics",
+  "/products": "Product analytics",
   "/inventory": "Inventory",
   "/restocking": "Restocking",
   "/suppliers": "Suppliers",
   "/customers": "Customers",
   "/profitability": "Profitability",
-  "/basket": "Basket & Cross-sell",
+  "/basket": "Basket & cross-sell",
   "/trends": "Trends",
-  "/day": "Per Day View",
+  "/day": "Day view",
 };
 
 export default function Topbar() {
@@ -81,16 +82,18 @@ export default function Topbar() {
           </select>
         </label>
 
-        <button
+        <Button
           className="topbar-logout"
           type="button"
+          variant="outline"
+          size="sm"
           onClick={logout}
           title="Sign out"
           aria-label="Sign out"
         >
-          <LogOut size={15} />
+          <LogOut size={15} aria-hidden="true" />
           <span>Sign out</span>
-        </button>
+        </Button>
       </div>
     </header>
   );

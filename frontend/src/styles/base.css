@@ -1,137 +1,11 @@
-/* base: fonts, tokens, and global element styles. */
-
-/* =========================================
-   1. anthropic serif display
-   display layer — regular weight is the default
-========================================= */
-
-@font-face {
-  font-family: "Anthropic Serif Display";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Light-Static.otf") format("opentype");
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Anthropic Serif Display";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Regular-Static.otf") format("opentype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Anthropic Serif Display";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Medium-Static.otf") format("opentype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Anthropic Serif Display";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Semibold-Static.otf") format("opentype");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Anthropic Serif Display";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Bold-Static.otf") format("opentype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Anthropic Serif Display";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Extrabold-Static.otf") format("opentype");
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* =========================================
-   2. anthropic serif text
-   registered for optional editorial use
-========================================= */
-
-@font-face {
-  font-family: "Anthropic Serif Text";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Light-Static.otf") format("opentype");
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Anthropic Serif Text";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Regular-Static.otf") format("opentype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Anthropic Serif Text";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Medium-Static.otf") format("opentype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Anthropic Serif Text";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Semibold-Static.otf") format("opentype");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Anthropic Serif Text";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Bold-Static.otf") format("opentype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Anthropic Serif Text";
-  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Extrabold-Static.otf") format("opentype");
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* =========================================
-   3. montserrat
-   functional interface typography
-========================================= */
-
-@font-face {
-  font-family: "Montserrat";
-  src: url("../assets/fonts/montserrat/Montserrat-VariableFont_wght.ttf") format("truetype");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Montserrat";
-  src: url("../assets/fonts/montserrat/Montserrat-Italic-VariableFont_wght.ttf") format("truetype");
-  font-weight: 100 900;
-  font-style: italic;
-  font-display: swap;
-}
+/* base: design tokens and global element styles. */
 
 /* =========================================
    4. design tokens
 ========================================= */
 
 :root {
+  color-scheme: light;
   /* accessibility: secondary and status text meets normal-text contrast. */
   --color-canvas: #F6F4EF;
   --color-surface: #FFFFFF;
@@ -150,6 +24,16 @@
   /* borders */
   --border-subtle: #E8E6DF;
   --border-strong: #D9D7CE;
+  --color-table-alt: #FAF9F6;
+  --color-table-hover: #FCFBF8;
+  --color-overlay: rgb(26 33 29 / 35%);
+  --color-panel-shadow: rgb(26 33 29 / 12%);
+  --color-card-shadow: rgb(26 33 29 / 5%);
+  --color-float-shadow: rgb(26 33 29 / 12%);
+  --color-focus-ring: rgb(82 107 88 / 18%);
+  --color-on-brand: #FFFFFF;
+  --color-page-wash: #F1F3ED;
+  --color-chart-grid: #E8E6DF;
 
   /* typography */
   --font-display: "Anthropic Serif Display", Georgia, serif;
@@ -220,6 +104,72 @@
   --sidebar-ring: #526B58;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --color-canvas: #171A17;
+    --color-surface: #20251F;
+    --color-text: #F2F0E9;
+    --color-muted: #B7BDB2;
+
+    --color-green: #9AB5A0;
+    --color-green-soft: #2A382D;
+
+    --color-amber: #D6B87A;
+    --color-amber-soft: #3A3223;
+
+    --color-red: #E1A198;
+    --color-red-soft: #3F2926;
+
+    --border-subtle: #343A33;
+    --border-strong: #4A5349;
+    --color-table-alt: #1B201B;
+    --color-table-hover: #252C25;
+    --color-overlay: rgb(0 0 0 / 55%);
+    --color-panel-shadow: rgb(0 0 0 / 25%);
+    --color-card-shadow: rgb(0 0 0 / 16%);
+    --color-float-shadow: rgb(0 0 0 / 32%);
+    --color-focus-ring: rgb(154 181 160 / 22%);
+    --color-on-brand: #171A17;
+    --color-page-wash: #1D241E;
+    --color-chart-grid: #343A33;
+
+    --background: #171A17;
+    --foreground: #F2F0E9;
+    --card: #20251F;
+    --card-foreground: #F2F0E9;
+    --popover: #20251F;
+    --popover-foreground: #F2F0E9;
+    --primary: #9AB5A0;
+    --primary-foreground: #171A17;
+    --secondary: #2A382D;
+    --secondary-foreground: #C7D8CA;
+    --muted: #252C25;
+    --muted-foreground: #B7BDB2;
+    --accent: #2A382D;
+    --accent-foreground: #C7D8CA;
+    --destructive: #E1A198;
+    --border: #343A33;
+    --input: #4A5349;
+    --ring: #9AB5A0;
+
+    --chart-1: #9AB5A0;
+    --chart-2: #7E9C84;
+    --chart-3: #657D6B;
+    --chart-4: #4D6353;
+    --chart-5: #3A4C40;
+
+    --sidebar: #20251F;
+    --sidebar-foreground: #F2F0E9;
+    --sidebar-primary: #9AB5A0;
+    --sidebar-primary-foreground: #171A17;
+    --sidebar-accent: #2A382D;
+    --sidebar-accent-foreground: #C7D8CA;
+    --sidebar-border: #343A33;
+    --sidebar-ring: #9AB5A0;
+  }
+}
+
 /* =========================================
    5. global base
 ========================================= */
@@ -244,6 +194,22 @@ body {
   letter-spacing: var(--ui-tracking-normal);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--color-green-soft);
+  color: var(--color-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 #root {

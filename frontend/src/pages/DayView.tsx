@@ -6,7 +6,11 @@ import DataTable, { type TableColumn } from "../components/DataTable";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
 import { useApiResource } from "../hooks/useApiResource";
-import { analyticsQualityWarnings, formatCount, formatCurrency, kpiChange } from "../lib/format";
+import {
+  analyticsQualityWarnings,
+  formatCount,
+  formatCurrency,
+} from "../lib/format";
 import { formatFullDate, localIsoDate, shiftDate } from "../lib/dates";
 import { loadSettings } from "../lib/settings";
 import { getOverviewAnalytics, type OverviewAnalytics } from "../services/api";
@@ -61,11 +65,9 @@ const productColumns: TableColumn<ProductRow>[] = [
 ];
 
 export default function DayView() {
-  const today = localIsoDate(new Date()); // today's date
-
-  const [selectedDate, setSelectedDate] = useState(today); // selected date, default is today
-  const [marginTarget] = useState(() => loadSettings().marginTarget); // margin target from settings
-  
+  const today = localIsoDate(new Date());
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [marginTarget] = useState(() => loadSettings().marginTarget);
   const fetchDay = useCallback(
     () =>
       getOverviewAnalytics({
@@ -73,59 +75,26 @@ export default function DayView() {
         end_date: selectedDate,
       }),
     [selectedDate]
-  ); // fetching overview analytics for the selected date
-  
-  const resource = useApiResource(`analytics-day:${selectedDate}`, fetchDay); // resource for the selected date's analytics
-  const [comparisonDirection, setComparisonDirection] = useState<"previous" | "next">("previous"); // state to track whether the comparison is with the previous or next day
-  const comparisonDate = shiftDate(selectedDate, comparisonDirection === "previous" ? -1 : 1); // calculate the comparison date based on the selected date and comparison direction. what is comparison direction??? direction is either previous or next. if previous, then comparison date is selected date - 1, if next, then comparison date is selected date + 1
-  
+  );
+  const resource = useApiResource(`analytics-day:${selectedDate}`, fetchDay);
   const data =
     resource.data?.date_range.start_date === selectedDate
       ? resource.data
-      : null; // if the resource data's date range matches the selected date, then use that data, otherwise set data to null
-  const fetchComparisonDay = useCallback(
-    () =>
-      getOverviewAnalytics({
-        start_date: comparisonDate,
-        end_date: comparisonDate,
-      }),
-    [comparisonDate]
-  ); // fetching overview analytics for the comparison date
-
-  const comparisonResource = useApiResource(`analytics-day:${comparisonDate}`, fetchComparisonDay); // resource for the comparison date's analytics
-  
-  const comparisonData = comparisonResource.data?.date_range.start_date === comparisonDate &&
-    comparisonResource.data?.date_range.end_date === comparisonDate
-    ? comparisonResource.data
-    : null; // if the comparison resource data's date range matches the comparison date, then use that data, otherwise set comparisonData to null
-  
-  const displayDate = formatFullDate(selectedDate); // format the selected date for display
-  
+      : null;
+  const displayDate = formatFullDate(selectedDate);
   const profitPerBill = data && data.metrics.bill_count > 0
     ? Number(data.metrics.recorded_item_profit) / data.metrics.bill_count
-    : null; // calculate profit per bill if data is available and bill count is greater than 0, otherwise set to null
-
+    : null;
   const grossMargin = data && Number(data.metrics.matched_product_revenue) > 0
     ? (Number(data.metrics.recorded_item_profit) / Number(data.metrics.matched_product_revenue)) * 100
-    : null; // calculate gross margin if data is available and matched product revenue is greater than 0, otherwise set to null
+    : null;
 
-  const comparisonProfitPerBill = comparisonData && comparisonData.metrics.bill_count > 0
-    ? Number(comparisonData.metrics.recorded_item_profit) / comparisonData.metrics.bill_count
-    : null; // calculate comparison profit per bill if comparison data is available and bill count is greater than 0, otherwise set to null
-
-  const comparisonGrossMargin = comparisonData && Number(comparisonData.metrics.matched_product_revenue) > 0
-    ? (Number(comparisonData.metrics.recorded_item_profit) / Number(comparisonData.metrics.matched_product_revenue)) * 100
-    : null; // calculate comparison gross margin if comparison data is available and matched product revenue is greater than 0, otherwise set to null
-
-    /* DIFFERENCE BETWEEN grossMargin and comparisonGrossMargin is that grossMargin is calculated using data.metrics, while comparisonGrossMargin is calculated using comparisonData.metrics. The same applies to profitPerBill and comparisonProfitPerBill. */
-
-  const comparisonLabel = comparisonDirection === "previous" ? "previous day" : "next day"; // label for the comparison, either "previous day" or "next day" based on the comparison direction
   return (
     <div className="overview-page">
       <div className="page-intro">
         <div>
           <p className="eyebrow">BUSINESS PERFORMANCE</p>
-          <h2>Per Day View</h2>
+          <h2>Day view</h2>
           <p>Review sales and product performance one day at a time.</p>
         </div>
       </div>
@@ -146,15 +115,6 @@ export default function DayView() {
                 <ChevronLeft aria-hidden="true" />
                 Previous day
               </Button>
-              <select
-                value={comparisonDirection}
-                onChange={(event) => {
-                  setComparisonDirection(event.target.value as "previous" | "next");
-                }}
-                >
-                <option value="previous">Previous day</option>
-                <option value="next">Next day</option>
-              </select>
               <input
                 type="date"
                 aria-label="Select day"
@@ -186,7 +146,7 @@ export default function DayView() {
         </StateMessage>
       )}
       {resource.error && (
-        <StateMessage variant="error" title="Daily analytics could not be loaded.">
+        <StateMessage variant="error" title="Could not load daily analytics.">
           {resource.error}
         </StateMessage>
       )}
@@ -202,51 +162,38 @@ export default function DayView() {
               label="Collected revenue"
               value={formatCurrency(data.metrics.collected_revenue)}
               detail="Bills.Final Total"
-              {...kpiChange(data.metrics.collected_revenue, comparisonData?.metrics.collected_revenue, comparisonLabel)} 
             />
             <MetricCard
               label="Matched product revenue"
               value={formatCurrency(data.metrics.matched_product_revenue)}
               detail="Recorded BillItems.Total"
-              {...kpiChange(data.metrics.matched_product_revenue, comparisonData?.metrics.matched_product_revenue, comparisonLabel)}
             />
             <MetricCard
               label="Recorded item profit"
               value={formatCurrency(data.metrics.recorded_item_profit)}
-              detail="BillItems.Profit"
-              {...kpiChange(data.metrics.recorded_item_profit, comparisonData?.metrics.recorded_item_profit, comparisonLabel)}
+              detail="Historical BillItems.Profit"
             />
             <MetricCard
               label="Bills"
               value={formatCount(data.metrics.bill_count)}
-              detail= "Recorded bills"
-              {...kpiChange(data.metrics.bill_count, comparisonData?.metrics.bill_count, comparisonLabel)}
             />
             <MetricCard
               label="Average collected bill"
               value={formatCurrency(data.metrics.average_collected_bill_value)}
-              detail="Bills.Final Total ÷ bills"
-              {...kpiChange(data.metrics.average_collected_bill_value, comparisonData?.metrics.average_collected_bill_value, comparisonLabel)}
             />
-            <MetricCard label="Units sold" value={formatCount(data.metrics.units_sold)} 
-            detail="Matched BillItems.Qty" 
-            {...kpiChange(data.metrics.units_sold, comparisonData?.metrics.units_sold, comparisonLabel)}
-            />
-            <MetricCard label="Items per bill" value={Number(data.metrics.items_per_bill).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 
-            detail="Matched BillItems.Total ÷ bills"
-            {...kpiChange(data.metrics.items_per_bill, comparisonData?.metrics.items_per_bill, comparisonLabel)}
-            />
+            <MetricCard label="Units sold" value={formatCount(data.metrics.units_sold)} detail="Matched BillItems.Qty" />
+            <MetricCard label="Items per bill" value={Number(data.metrics.items_per_bill).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
             <MetricCard
               label="Profit per bill"
               value={profitPerBill === null ? "—" : formatCurrency(profitPerBill)}
-              detail="Recorded profit ÷ bills"
-              {...kpiChange(profitPerBill, comparisonProfitPerBill, comparisonLabel)}
+              detail="Recorded item profit ÷ bills"
             />
             <MetricCard
               label="Gross margin"
               value={grossMargin === null ? "—" : `${grossMargin.toFixed(2)}%`}
               detail={`Target: ${marginTarget}%`}
-              {...kpiChange(grossMargin, comparisonGrossMargin, comparisonLabel)}
+              trend={grossMargin === null ? "No matched product revenue" : grossMargin >= marginTarget ? "At or above target" : "Below target"}
+              trendDirection={grossMargin === null ? "neutral" : grossMargin >= marginTarget ? "up" : "down"}
             />
           </div>
 

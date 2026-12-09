@@ -23,8 +23,7 @@ export function formatItemShade(item: string, shade?: string | null): string {
 
 export function kpiChange(
   current: string | number | null | undefined,
-  previous: string | number | null | undefined,
-  label = "previous"
+  previous: string | number | null | undefined
 ) {
   if (current === null || current === undefined || previous === null || previous === undefined) {
     return {
@@ -48,7 +47,7 @@ export function kpiChange(
   }
   const change = ((currentValue - previousValue) / Math.abs(previousValue)) * 100;
   return {
-    trend: `${change > 0 ? "+" : ""}${change.toFixed(1)}% vs ${label}`,
+    trend: `${change > 0 ? "+" : ""}${change.toFixed(1)}% vs previous`,
     trendDirection:
       change > 0 ? ("up" as const) : change < 0 ? ("down" as const) : ("neutral" as const),
   };
@@ -72,4 +71,8 @@ export function analyticsQualityWarnings(
   return labels
     .filter(([key]) => quality[key] > 0)
     .map(([key, label]) => `${label}: ${quality[key].toLocaleString("en-IN")}.`);
+}
+
+export function mergeWarnings(...groups: string[][]): string[] {
+  return Array.from(new Set(groups.flat()));
 }

@@ -1,10 +1,9 @@
-import { useCallback, useMemo, useState } from "react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, Treemap, XAxis, YAxis } from "recharts";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import StateMessage from "../components/StateMessage";
 import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
-import FilterToolbar from "../components/FilterToolbar";
+import FilterBar from "../components/FilterBar";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
 import { Button } from "../components/ui/button";
@@ -22,7 +21,19 @@ import {
   getCategoryShareOverTime,
   type CategoryAnalytics,
 } from "../services/api";
+import ChartSkeleton from "../components/charts/ChartSkeleton";
 import { RefreshCw } from "lucide-react";
+
+const CategoryTreemapChart = lazy(() =>
+  import("../components/charts/CategoryCharts").then((module) => ({
+    default: module.CategoryTreemapChart,
+  }))
+);
+const CategoryTrendChart = lazy(() =>
+  import("../components/charts/CategoryCharts").then((module) => ({
+    default: module.CategoryTrendChart,
+  }))
+);
 
 type CategoryRow = CategoryAnalytics["categories"][number] & {
   sub_categories: string;
@@ -173,7 +184,7 @@ export default function Categories() {
           disabled={resource.loading}
         >
           <RefreshCw size={14} aria-hidden="true" />
-          {resource.loading ? "Loading..." : "Refresh Data"}
+          {resource.loading ? "Loading..." : "Refresh data"}
         </Button>
       </div>
 
@@ -186,7 +197,7 @@ export default function Categories() {
         <StateMessage variant="loading">Loading category analytics...</StateMessage>
       )}
       {resource.error && (
-        <StateMessage variant="error" title="Category analytics could not be loaded.">
+        <StateMessage variant="error" title="Could not load category analytics.">
           {resource.error}
         </StateMessage>
       )}
@@ -204,7 +215,7 @@ export default function Categories() {
           {catalogueError && (
             <StateMessage
               variant="error"
-              title="Catalogue subcategory labels could not be loaded."
+              title="Could not load catalogue subcategory labels."
             >
               {catalogueError}
             </StateMessage>
@@ -229,35 +240,40 @@ export default function Categories() {
 
           <section className="overview-table-section">
             <SectionHeader title="Category revenue share" description="Share of matched product revenue in the selected period" />
-            {shareResource.error && <StateMessage variant="error">{shareResource.error}</StateMessage>}
-            {shareResource.data && <div className="analytics-chart" role="img" aria-label={`Category revenue share for ${treemapRows.length} categories.`}><ResponsiveContainer width="100%" height={280}>
-              <Treemap data={treemapRows} dataKey="value" nameKey="name" stroke="var(--border-subtle)" fill="var(--chart-1)">
-                <Tooltip formatter={(value) => formatCurrency(Number(value))} />
-              </Treemap>
-            </ResponsiveContainer></div>}
+            {shareResource.error && <StateMessage variant="error" title="Could not load category revenue share.">{shareResource.error}</StateMessage>}
+            {shareResource.data && (
+              <Suspense fallback={<ChartSkeleton />}>
+                <CategoryTreemapChart
+                  rows={treemapRows}
+                  excludedCount={0}
+                />
+              </Suspense>
+            )}
           </section>
           <section className="overview-table-section">
             <SectionHeader title="Category share over time" description="Monthly revenue mix by category" />
-            {trendResource.error && <StateMessage variant="error">{trendResource.error}</StateMessage>}
-            {trendResource.data && <div className="analytics-chart" role="img" aria-label={`Monthly category revenue mix across ${trendRows.length} periods.`}><ResponsiveContainer width="100%" height={300}>
-              <LineChart data={trendRows}>
-                <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
-                <XAxis dataKey="period_start" tickFormatter={(value) => String(value).slice(0, 7)} />
-                <YAxis unit="%" />
-                <Tooltip formatter={(value) => `${Number(value).toFixed(2)}%`} />
-                {trendCategories.map((category, index) => <Line key={category} dataKey={category} stroke={`var(--chart-${(index % 5) + 1})`} dot={false} />)}
-              </LineChart>
-            </ResponsiveContainer></div>}
+            {trendResource.error && <StateMessage variant="error" title="Could not load category revenue trend.">{trendResource.error}</StateMessage>}
+            {trendResource.data && (
+              <Suspense fallback={<ChartSkeleton />}>
+                <CategoryTrendChart
+                  rows={trendRows}
+                  categories={trendCategories}
+                  excludedCount={0}
+                />
+              </Suspense>
+            )}
           </section>
           <section className="overview-table-section">
             <SectionHeader
               title="Category performance"
               description="Use the date range selector above to change the sales period"
-            />
-            <FilterToolbar
-              searchValue={search}
-              onSearchChange={setSearch}
-              searchPlaceholder="Search categories..."
+              action={
+                <FilterBar
+                  searchValue={search}
+                  onSearchChange={setSearch}
+                  searchPlaceholder="Search categories..."
+                />
+              }
             />
             <DataTable
               columns={columns}

@@ -1,32 +1,25 @@
 
-import { useCallback, useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import StateMessage from "../components/StateMessage";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useApiResource } from "../hooks/useApiResource";
 import { getIncomingStock, getStockAgeing, type IncomingStockResponse, type StockAgeingRow } from "../services/api";
 import { RefreshCw } from "lucide-react";
 import DataTable, { type TableColumn } from "../components/DataTable";
-import FilterToolbar from "../components/FilterToolbar";
+import FilterBar from "../components/FilterBar";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
 import { Button } from "../components/ui/button";
 import { useCatalogue } from "../context/CatalogueContext";
 import type { Product } from "../services/api";
+import { formatCount, formatCurrency } from "../lib/format";
+import ChartSkeleton from "../components/charts/ChartSkeleton";
+
+const InventoryAgeingChart = lazy(() =>
+  import("../components/charts/InventoryAgeingChart")
+);
 
 type StockFilter = "all" | "in-stock" | "zero-stock" | "unavailable";
-
-function formatNumber(value: number | null): string {
-  return value === null ? "—" : value.toLocaleString("en-IN");
-}
-
-function formatMoney(value: number | string | null): string {
-  if (value === null) return "—";
-  const amount = Number(value);
-  return Number.isFinite(amount)
-    ? `₹${amount.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`
-    : "—";
-}
 
 export default function Inventory() {
   const { products, response, loading, error, refresh } = useCatalogue();
@@ -92,8 +85,8 @@ export default function Inventory() {
     { key: "item", label: "Item" },
     { key: "shade", label: "Shade / Variant" },
     { key: "age_days", label: "Age", align: "right", render: (_value, row) => row.age_days === null ? "Never sold" : `${row.age_days} days` },
-    { key: "total_stock_units", label: "Stock units", align: "right", render: (value) => formatNumber(value as number) },
-    { key: "stock_value_at_cost", label: "Stock value at cost", align: "right", render: (value) => formatMoney(value as string | null) },
+    { key: "total_stock_units", label: "Stock units", align: "right", render: (value) => formatCount(value as number) },
+    { key: "stock_value_at_cost", label: "Stock value at cost", align: "right", render: (value) => formatCurrency(value as string | null) },
   ];
 
   const columns: TableColumn<Product>[] = [
@@ -113,43 +106,43 @@ export default function Inventory() {
       key: "total_stock_units",
       label: "Total units",
       align: "right",
-      render: (_value, row) => formatNumber(row.total_stock_units ?? null),
+      render: (_value, row) => formatCount(row.total_stock_units ?? null),
     },
     {
       key: "cost_price",
       label: "Cost price",
       align: "right",
-      render: (_value, row) => formatMoney(row.cost_price ?? null),
+      render: (_value, row) => formatCurrency(row.cost_price ?? null),
     },
     {
       key: "stock_value_at_cost",
       label: "Stock value at cost",
       align: "right",
-      render: (_value, row) => formatMoney(row.stock_value_at_cost ?? null),
+      render: (_value, row) => formatCurrency(row.stock_value_at_cost ?? null),
     },
     {
       key: "hook_stock",
       label: "Hook Stock",
       align: "right",
-      render: (_value, row) => formatNumber(row.hook_stock),
+      render: (_value, row) => formatCount(row.hook_stock),
     },
     {
       key: "upind",
       label: "UpIND",
       align: "right",
-      render: (_value, row) => formatNumber(row.upind),
+      render: (_value, row) => formatCount(row.upind),
     },
     {
       key: "uppack",
       label: "UpPACK",
       align: "right",
-      render: (_value, row) => formatNumber(row.uppack),
+      render: (_value, row) => formatCount(row.uppack),
     },
     {
       key: "hook_bhiwandi",
       label: "Bhiwandi",
       align: "right",
-      render: (_value, row) => formatNumber(row.hook_bhiwandi),
+      render: (_value, row) => formatCount(row.hook_bhiwandi),
     },
     {
       key: "alerts",
@@ -177,7 +170,7 @@ export default function Inventory() {
           disabled={loading}
         >
           <RefreshCw size={14} aria-hidden="true" />
-          {loading ? "Loading..." : "Refresh Data"}
+          {loading ? "Loading..." : "Refresh"}
         </Button>
       </div>
 
@@ -189,31 +182,31 @@ export default function Inventory() {
       <div className="metrics-grid">
         <MetricCard
           label="Catalogue records"
-          value={loading ? "—" : formatNumber(products.length)}
+          value={loading ? "—" : formatCount(products.length)}
           detail="Registered Hooks catalogue"
         />
 
         <MetricCard
           label="Total Hook stock"
-          value={loading ? "—" : formatNumber(valuation?.hook_stock_units ?? null)}
+          value={loading ? "—" : formatCount(valuation?.hook_stock_units ?? null)}
           detail="Combined available Hook stock"
         />
 
-        <MetricCard label="Known total stock units" value={loading ? "—" : formatNumber(valuation?.known_total_stock_units ?? null)} detail={`${valuation?.unknown_stock_records ?? 0} records unavailable because packet stock exists without a packet size`} />
-        <MetricCard label="Known stock value at cost" value={loading ? "—" : formatMoney(valuation?.known_stock_value_at_cost ?? null)} detail={`${valuation?.unvalued_stock_records ?? 0} records lack complete stock or cost data`} />
-        <MetricCard label="Known cash retail value" value={loading ? "—" : formatMoney(valuation?.known_stock_value_at_cash_retail ?? null)} detail={`${valuation?.cash_retail_unvalued_records ?? 0} records lack complete cash pricing`} />
-        <MetricCard label="Known GPay retail value" value={loading ? "—" : formatMoney(valuation?.known_stock_value_at_gpay_retail ?? null)} detail={`${valuation?.gpay_retail_unvalued_records ?? 0} records lack complete GPay pricing`} />
-        <MetricCard label="Incoming units" value={incoming.loading ? "—" : formatNumber(incoming.data?.summary.received_units ?? 0)} detail="Received stock in the selected date range" />
+        <MetricCard label="Known total stock units" value={loading ? "—" : formatCount(valuation?.known_total_stock_units ?? null)} detail={`${valuation?.unknown_stock_records ?? 0} records unavailable because packet stock exists without a packet size`} />
+        <MetricCard label="Known stock value at cost" value={loading ? "—" : formatCurrency(valuation?.known_stock_value_at_cost ?? null)} detail={`${valuation?.unvalued_stock_records ?? 0} records lack complete stock or cost data`} />
+        <MetricCard label="Known cash retail value" value={loading ? "—" : formatCurrency(valuation?.known_stock_value_at_cash_retail ?? null)} detail={`${valuation?.cash_retail_unvalued_records ?? 0} records lack complete cash pricing`} />
+        <MetricCard label="Known GPay retail value" value={loading ? "—" : formatCurrency(valuation?.known_stock_value_at_gpay_retail ?? null)} detail={`${valuation?.gpay_retail_unvalued_records ?? 0} records lack complete GPay pricing`} />
+        <MetricCard label="Incoming units" value={incoming.loading ? "—" : formatCount(incoming.data?.summary.received_units ?? 0)} detail="Received stock in the selected date range" />
 
         <MetricCard
           label="Zero Hook stock"
-          value={loading ? "—" : formatNumber(valuation?.zero_hook_stock_records ?? null)}
+          value={loading ? "—" : formatCount(valuation?.zero_hook_stock_records ?? null)}
           detail="Records with zero stock"
         />
 
         <MetricCard
           label="Records with Hooks alerts"
-          value={loading ? "—" : formatNumber(valuation?.alert_records ?? null)}
+          value={loading ? "—" : formatCount(valuation?.alert_records ?? null)}
           detail="Products with an Alerts value"
         />
       </div>
@@ -221,23 +214,22 @@ export default function Inventory() {
       <section className="overview-table-section">
         <SectionHeader title="Stock ageing and dead stock" description="Age is measured from each shade's last recorded sale; never-sold stock is included" />
         {ageing.loading && <StateMessage variant="loading">Loading stock ageing...</StateMessage>}
-        {ageing.error && <StateMessage variant="error">{ageing.error}</StateMessage>}
+        {ageing.error && <StateMessage variant="error" title="Could not load stock ageing.">{ageing.error}</StateMessage>}
         {ageing.data && <>
-          <div className="analytics-chart" role="img" aria-label={`Stock units by age bucket across ${ageing.data.products.length} product records.`}><ResponsiveContainer width="100%" height={280}>
-            <BarChart data={ageingChart}>
-              <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
-              <XAxis dataKey="bucket" /><YAxis allowDecimals={false} />
-              <Tooltip formatter={(value) => [formatNumber(Number(value)), "Stock units"]} />
-              <Bar dataKey="units" fill="var(--chart-1)" />
-            </BarChart>
-          </ResponsiveContainer></div>
+          <Suspense fallback={<ChartSkeleton />}>
+            <InventoryAgeingChart
+              rows={ageingChart}
+              productCount={ageing.data.products.length}
+              excludedCount={0}
+            />
+          </Suspense>
           <DataTable columns={deadStockColumns} data={deadStockRows} rowKey={(row) => `${row.item}-${row.shade}`} emptyMessage="No stock is 90 or more days old." />
         </>}
       </section>
       <section className="overview-table-section">
         <SectionHeader title="Incoming stock" description="Receipts recorded in Incoming Log; this view does not track outgoing stock." />
         {incoming.error && (
-          <StateMessage variant="error">{incoming.error}</StateMessage>
+          <StateMessage variant="error" title="Could not load incoming stock.">{incoming.error}</StateMessage>
         )}
         {incoming.data && !incoming.data.available && (
           <StateMessage variant="empty">{incoming.data.note}</StateMessage>
@@ -249,40 +241,41 @@ export default function Inventory() {
         <SectionHeader
           title="Stock by shade"
           description={`${filteredProducts.length.toLocaleString("en-IN")} of ${products.length.toLocaleString("en-IN")} records`}
-        />
+          action={
+            <FilterBar
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search item, shade or barcode..."
+              filters={
+                <>
+                  <select
+                    value={selectedItem}
+                    onChange={(event) => setSelectedItem(event.target.value)}
+                    aria-label="Filter by item"
+                  >
+                    <option value="all">All items</option>
+                    {items.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </select>
 
-        <FilterToolbar
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Search item, shade or barcode..."
-          filters={
-            <>
-              <select
-                value={selectedItem}
-                onChange={(event) => setSelectedItem(event.target.value)}
-                aria-label="Filter by item"
-              >
-                <option value="all">All items</option>
-                {items.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={stockFilter}
-                onChange={(event) =>
-                  setStockFilter(event.target.value as StockFilter)
-                }
-                aria-label="Filter by Hook stock"
-              >
-                <option value="all">All stock statuses</option>
-                <option value="in-stock">In stock</option>
-                <option value="zero-stock">Zero stock</option>
-                <option value="unavailable">Unavailable</option>
-              </select>
-            </>
+                  <select
+                    value={stockFilter}
+                    onChange={(event) =>
+                      setStockFilter(event.target.value as StockFilter)
+                    }
+                    aria-label="Filter by Hook stock"
+                  >
+                    <option value="all">All stock statuses</option>
+                    <option value="in-stock">In stock</option>
+                    <option value="zero-stock">Zero stock</option>
+                    <option value="unavailable">Unavailable</option>
+                  </select>
+                </>
+              }
+            />
           }
         />
 
@@ -293,7 +286,7 @@ export default function Inventory() {
         )}
 
         {!loading && error && (
-          <StateMessage variant="error" title="Inventory could not be displayed.">
+          <StateMessage variant="error" title="Could not load inventory.">
             {error}
           </StateMessage>
         )}
