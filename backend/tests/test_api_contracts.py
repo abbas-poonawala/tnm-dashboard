@@ -313,3 +313,26 @@ def test_phase3_rollup_and_ageing_endpoints(api_snapshot):
     status, payload = _get(app, "/api/analytics/inventory/ageing")
     assert status == 200
     assert payload["products"] == []
+
+
+@pytest.mark.parametrize("window_days", [60, 90])
+def test_dead_stock_api_accepts_query_string_windows(api_snapshot, window_days):
+    status, payload = _get(
+        app,
+        "/api/analytics/products/dead-stock",
+        f"window_days={window_days}",
+    )
+
+    assert status == 200
+    assert payload["window_days"] == window_days
+
+
+def test_dead_stock_api_rejects_unsupported_window(api_snapshot):
+    status, payload = _get(
+        app,
+        "/api/analytics/products/dead-stock",
+        "window_days=30",
+    )
+
+    assert status == 422
+    assert payload["detail"] == "window_days must be either 60 or 90."

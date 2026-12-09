@@ -105,6 +105,42 @@ export function queryString(params: object): string {
   return query ? `?${query}` : "";
 }
 
+function responseDetail(detail: unknown, fallback: string): string {
+  if (typeof detail === "string" && detail.trim()) {
+    return detail;
+  }
+
+  if (Array.isArray(detail)) {
+    const messages = detail.flatMap((entry) => {
+      if (typeof entry === "string" && entry.trim()) {
+        return [entry];
+      }
+
+      if (entry && typeof entry === "object") {
+        const validation = entry as { loc?: unknown; msg?: unknown };
+        if (typeof validation.msg !== "string" || !validation.msg.trim()) {
+          return [];
+        }
+
+        const location = Array.isArray(validation.loc)
+          ? validation.loc
+              .filter((part) => typeof part === "string" || typeof part === "number")
+              .join(".")
+          : "";
+        return [location ? `${location}: ${validation.msg}` : validation.msg];
+      }
+
+      return [];
+    });
+
+    if (messages.length > 0) {
+      return messages.join("; ");
+    }
+  }
+
+  return fallback;
+}
+
 function responseError(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
     if (error.response) {
@@ -112,9 +148,10 @@ function responseError(error: unknown): ApiError {
         window.dispatchEvent(new Event("tnm:unauthorized"));
       }
       const body = error.response.data as { detail?: unknown };
-      const detail = typeof body?.detail === "string"
-        ? body.detail
-        : error.response.statusText;
+      const detail = responseDetail(
+        body?.detail,
+        error.response.statusText || "Request failed"
+      );
       return new ApiError(`TNM API error (${error.response.status}): ${detail}`, error.response.status);
     }
     return new ApiError(`TNM API is unreachable: ${error.message}`, 0);
@@ -145,26 +182,6 @@ export async function request<T>(path: string): Promise<T> {
     const response = await apiClient.get<T>(path);
     return response.data;
   } catch (error) {
-    if (axios.isAxiosError(error)) {
-      if (error.response) {
-        const body = error.response.data as { detail?: unknown };
-        const detail =
-          typeof body?.detail === "string"
-            ? body.detail
-            : error.response.statusText;
-
-        throw new ApiError(
-          `TNM API error (${error.response.status}): ${detail}`,
-          error.response.status
-        );
-      }
-
-      throw new ApiError(
-        `TNM API is unreachable: ${error.message}`,
-        0
-      );
-    }
-
-    throw new ApiError("Network request failed.", 0);
+    throw responseError(error);
   }
 }
