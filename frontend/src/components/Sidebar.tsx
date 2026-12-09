@@ -14,7 +14,6 @@ import {
   Users,
   PackageArrowBendUpLeft,
 } from "lucide-react";
-import "./Sidebar.css";
 
 const sections = [
   {

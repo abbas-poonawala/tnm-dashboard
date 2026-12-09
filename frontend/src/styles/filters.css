@@ -1,3 +1,4 @@
+/* filters: shared search fields and analytics filter controls. */
 
 .filter-toolbar {
   display: flex;
@@ -101,4 +102,60 @@
   .filter-toolbar-actions {
     width: 100%;
   }
+}
+.analytics-filter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.analytics-filter-toolbar > label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 200px;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.analytics-query-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.analytics-query-controls > label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 190px;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.analytics-query-controls input {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 12px;
+}
+
+.analytics-filter-toolbar select,
+.analytics-filter-toolbar input {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 12px;
 }

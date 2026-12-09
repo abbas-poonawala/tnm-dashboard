@@ -1,7 +1,6 @@
 
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
-import "./FilterToolbar.css";
 
 type FilterToolbarProps = {
   searchValue: string;
