@@ -1,0 +1,108 @@
+/* layout: dashboard shell, page headings, sections, and chart frames. */
+
+.dashboard-layout {
+  min-height: 100vh;
+  display: flex;
+  background: var(--color-canvas);
+}
+
+.dashboard-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.dashboard-content {
+  padding: 32px 36px 48px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+@media (max-width: 700px) {
+  .dashboard-content {
+    padding: 24px 20px;
+  }
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.section-header-copy {
+  min-width: 0;
+}
+
+.section-header-copy h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  text-transform: none;
+}
+
+.section-header-copy p {
+  margin: 5px 0 0;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.section-header-action {
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .section-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .section-header-action {
+    width: 100%;
+  }
+}
+/* =========================================
+   overview
+========================================= */
+
+.overview-page .page-intro {
+  margin-bottom: 30px;
+}
+
+.page-intro h2 {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-transform: none;
+  margin: 0 0 8px;
+}
+
+.page-intro > div > p:last-child {
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.7;
+  letter-spacing: 0;
+}
+
+.overview-table-section {
+  margin-top: 34px;
+}
+.analytics-chart {
+  min-width: 0;
+  padding: 18px 12px 12px 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}

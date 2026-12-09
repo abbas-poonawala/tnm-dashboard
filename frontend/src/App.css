@@ -1,35 +1,4 @@
 
-/* =========================================
-   OVERVIEW
-========================================= */
-
-.overview-page .page-intro {
-  margin-bottom: 30px;
-}
-
-.page-intro h2 {
-  font-family: var(--font-display);
-  font-size: 32px;
-  font-weight: 400;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  text-transform: none;
-  margin: 0 0 8px;
-}
-
-.page-intro > div > p:last-child {
-  color: var(--color-muted);
-  font-family: var(--font-ui);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.7;
-  letter-spacing: 0;
-}
-
-.overview-table-section {
-  margin-top: 34px;
-}
-
 
 /* =========================================
    RESPONSIVE
@@ -56,13 +25,6 @@
 }
 
 
-.analytics-chart {
-  min-width: 0;
-  padding: 18px 12px 12px 0;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
 
 
 .analytics-product-detail {
