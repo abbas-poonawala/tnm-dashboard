@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { X } from "lucide-react";
 import DataTable, { type TableColumn } from "../DataTable";
 import SectionHeader from "../SectionHeader";
@@ -62,6 +63,14 @@ export default function CustomerDetailPanel({
   const customer = resource.data?.customer;
   const transactions = resource.data?.transactions ?? [];
   const items = transactions.flatMap((transaction) => transaction.items);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
 
   return (
     <div className="transaction-detail-backdrop">
