@@ -6,8 +6,6 @@ export type OperationsSettings = {
   profit_target: number;
   margin_target_percent: number;
   stock_cover_days: number;
-  alert_window_days: number;
-  daily_summary_recipients: string[];
 };
 
 export type SettingsStorage = {
