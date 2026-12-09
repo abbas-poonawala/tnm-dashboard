@@ -1,101 +1,70 @@
 import asyncio
 import json
-from datetime import datetime, timezone
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
 
-from app.data.schemas import DataSnapshot
-from app.services.analytics import build_analytics_precomputation
-from app.services.sales import (
-    EXPECTED_HEADERS,
-    build_customer_transactions,
-    build_sales_transactions,
-    build_sales_workspace,
-)
+from conftest import catalog_product, sales_sheets, snapshot_from_sheets
 from main import app
 
 
 def _snapshot():
-    sheets = {
-        "Bills": [
-            EXPECTED_HEADERS["Bills"],
+    sheets = sales_sheets(
+        bills=[
             ["B-101", "C-101", "01/12/2026", "10:00", "Cash", "5", "5", "150", "20", ""],
             ["B-102", "C-202", "02/12/2026", "11:00", "GPay", "", "", "90", "30", ""],
             ["B-INVALID", "", "not-a-date", "", "Cash", "", "", "invalid", "", ""],
         ],
-        "BillItems": [
-            EXPECTED_HEADERS["BillItems"],
+        items=[
             ["B-101", "Cotton Comfy", "4", "2", "80", "20", "140"],
             ["B-102", "Bag Handles", "Red", "1", "90", "30", "90"],
             ["MISSING-BILL", "Bag Handles", "Blue", "invalid", "80", "20", "invalid"],
         ],
-        "Customers": [
-            EXPECTED_HEADERS["Customers"],
+        customers=[
             ["C-101", "Sara Patel", "9876543210", "", "01/12/2026", "01/12/2026", "150", "1", "10"],
             ["", "Missing ID", "5550001234", "", "", "", "0", "0", "0"],
             ["DUP-1", "Duplicate One", "", "", "", "", "0", "0", "0"],
             [" dup 1 ", "Duplicate Two", "", "", "", "", "0", "0", "0"],
             ["C-202", "Morgan Lee", "", "1112223333", "02/12/2026", "02/12/2026", "90", "1", "5"],
         ],
-        "Profit": [
-            EXPECTED_HEADERS["Profit"],
+        profit=[
             ["Cotton Comfy", "4", "40", "999", "999", "999", "999", "999", "999", "999", "999"],
             ["Bag Handles", "Red", "30", "999", "999", "999", "999", "999", "999", "999", "999"],
         ],
-    }
-    sales = build_sales_workspace(sheets)
-    catalog = {
-        "products": [
-            {
-                "category": "Yarn",
-                "sub_category": "Cotton",
-                "item": "Cotton Comfy",
-                "shade": "4",
-                "packet_size": 6,
-                "hook_stock": 2,
-                "upind": 1,
-                "uppack": 2,
-                "hook_bhiwandi": 1,
-                "cash_price": 80,
-                "gpay_price": 85,
-            },
-            {
-                "category": "Accessories",
-                "sub_category": "Tools",
-                "item": "Bag Handles",
-                "shade": "Red",
-                "packet_size": None,
-                "hook_stock": None,
-                "upind": 0,
-                "uppack": 0,
-                "hook_bhiwandi": 0,
-                "cash_price": 90,
-                "gpay_price": 90,
-            },
-        ],
-        "data_quality_warnings": [],
-    }
-    transactions = build_sales_transactions(sales)
-    return DataSnapshot(
-        catalog=catalog,
-        derived_sales={
-            "analytics": build_analytics_precomputation(
-                sales,
-                catalog["products"],
-            ),
-            "transactions": transactions,
-            "customer_transactions": build_customer_transactions(
-                sales,
-                transactions,
-            ),
-        },
-        sales=sales,
-        suppliers={"article_mappings": [], "issues": []},
-        registry=[],
-        loaded_at=datetime.now(timezone.utc),
-        request_count=0,
-        request_counts={},
+    )
+    products = [
+        catalog_product(
+            category="Yarn",
+            sub_category="Cotton",
+            item="Cotton Comfy",
+            shade="4",
+            packet_size=6,
+            hook_stock=2,
+            upind=1,
+            uppack=2,
+            hook_bhiwandi=1,
+            cash_price=80,
+            gpay_price=85,
+        ),
+        catalog_product(
+            category="Accessories",
+            sub_category="Tools",
+            item="Bag Handles",
+            shade="Red",
+            packet_size=None,
+            hook_stock=None,
+            upind=0,
+            uppack=0,
+            hook_bhiwandi=0,
+            cash_price=90,
+            gpay_price=90,
+        ),
+    ]
+    return snapshot_from_sheets(
+        sheets,
+        catalog_products=products,
+        include_transactions=True,
     )
 
 
@@ -154,6 +123,8 @@ def api_snapshot(monkeypatch):
 
     monkeypatch.setattr("app.services.analytics.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.customers.get_data_cache", lambda: cache)
+    monkeypatch.setattr("app.services.trends.get_data_cache", lambda: cache)
+    monkeypatch.setattr("app.services.products.get_data_cache", lambda: cache)
     return snapshot
 
 
@@ -174,6 +145,8 @@ def test_overview_api_preserves_historical_analytics_baseline(api_snapshot):
         "matched_product_revenue": "230",
         "recorded_item_profit": "50",
         "bill_count": 2,
+        "units_sold": "3",
+        "items_per_bill": "1.50",
         "average_collected_bill_value": "120.00",
     }
     assert [
@@ -229,3 +202,14 @@ def test_trends_api_validates_grain_and_returns_series(api_snapshot):
 
     assert invalid_status == 422
     assert invalid_payload["detail"][0]["loc"][-1] == "grain"
+
+
+def test_phase3_rollup_and_ageing_endpoints(api_snapshot):
+    status, payload = _get(app, "/api/analytics/products/rollup", "level=item")
+    assert status == 200
+    assert sum(Decimal(row["matched_product_revenue"]) for row in payload["rows"]) == Decimal("230")
+    assert payload["rows"][0]["category_share_percent"] == "100.00"
+
+    status, payload = _get(app, "/api/analytics/inventory/ageing")
+    assert status == 200
+    assert payload["products"] == []

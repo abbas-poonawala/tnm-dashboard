@@ -1,10 +1,11 @@
+from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 from statistics import median
 from typing import Any, Literal
 
 from app.data.cache import get_data_cache
-from app.data.parser import parse_indian_date
+from app.data.parser import normalise_item, parse_indian_date
 from app.services.analytics import (
     _catalog_key,
     _data_quality,
@@ -21,6 +22,7 @@ from app.services.trends import _period_start
 
 Metric = Literal["revenue", "profit", "units"]
 Level = Literal["category", "product"]
+RollupLevel = Literal["item", "shade"]
 Grain = Literal["daily", "weekly", "monthly"]
 
 METRIC_FIELD = {
@@ -54,6 +56,91 @@ def _rollup(groups: list[dict[str, Any]], level: Level) -> list[dict[str, Any]]:
         for field in METRIC_FIELD.values():
             row[field] += group[field]
     return list(totals.values())
+
+
+def _optional_sum(values: list[Any], *, money: bool = True) -> str | int | float | None:
+    if not values or any(value is None for value in values):
+        return None
+    total = sum((Decimal(str(value)) for value in values), Decimal("0"))
+    if money:
+        return _money(total)
+    return int(total) if total == total.to_integral_value() else float(total)
+
+
+def product_rollup(start: date | None, end: date | None, level: RollupLevel) -> dict[str, Any]:
+    snapshot, groups, quality = _groups(start, end)
+    days = _range_days(start, end, snapshot)
+    catalogue = snapshot.valued_catalog.get("products") or snapshot.catalog["products"]
+
+    def key_for(row: dict[str, Any]) -> tuple[str, ...]:
+        key = (normalise_item(row.get("category")), normalise_item(row.get("item")))
+        return key if level == "item" else key + (_catalog_key(row.get("item"), row.get("shade"))[1],)
+
+    sales: dict[tuple[str, ...], dict[str, Any]] = {}
+    category_totals: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
+    for group in groups:
+        category_totals[normalise_item(group["category"])] += group["matched_product_revenue"]
+        row = sales.setdefault(key_for(group), {
+            "source": group,
+            "matched_product_revenue": Decimal("0"),
+            "recorded_item_profit": Decimal("0"),
+            "quantity_sold": Decimal("0"),
+            "shade_revenue": defaultdict(lambda: Decimal("0")),
+        })
+        for field in METRIC_FIELD.values():
+            row[field] += group[field]
+        shade_key = _catalog_key(group["item"], group["shade"])[1]
+        row["shade_revenue"][shade_key] += group["matched_product_revenue"]
+
+    catalogue_rows: dict[tuple[str, ...], list[dict[str, Any]]] = defaultdict(list)
+    for product in catalogue:
+        catalogue_rows[key_for(product)].append(product)
+
+    rows = []
+    for key in set(sales) | set(catalogue_rows):
+        sale = sales.get(key)
+        variants = catalogue_rows.get(key, [])
+        source = sale["source"] if sale else variants[0]
+        revenue = sale["matched_product_revenue"] if sale else Decimal("0")
+        profit = sale["recorded_item_profit"] if sale else Decimal("0")
+        units = sale["quantity_sold"] if sale else Decimal("0")
+        category_total = category_totals[normalise_item(source.get("category"))]
+        rows.append({
+            "category": str(source.get("category") or "").strip() or "Unassigned",
+            "sub_category": source.get("sub_category"),
+            "item": source["item"],
+            "shade": None if level == "item" else source.get("shade"),
+            "matched_product_revenue": _money(revenue),
+            "recorded_item_profit": _money(profit),
+            "recorded_margin_percent": _percentage(profit, revenue),
+            "quantity_sold": _money(units),
+            "category_share_percent": (
+                str((revenue * PERCENT / category_total).quantize(TWO_PLACES))
+                if category_total else None
+            ),
+            "shade_concentration_percent": (
+                str((max(sale["shade_revenue"].values()) * PERCENT / revenue).quantize(TWO_PLACES))
+                if sale and revenue and level == "item" else None
+            ),
+            "units_per_day": str((units / days).quantize(TWO_PLACES)) if days else None,
+            "shade_count": len(variants) if level == "item" and variants else len(sale["shade_revenue"]) if sale else 0,
+            "total_stock_units": _optional_sum([p.get("total_stock_units") for p in variants], money=False),
+            "stock_value_at_cost": _optional_sum([p.get("stock_value_at_cost") for p in variants]),
+            "stock_value_at_cash_retail": _optional_sum([p.get("stock_value_at_cash_retail") for p in variants]),
+            "stock_value_at_gpay_retail": _optional_sum([p.get("stock_value_at_gpay_retail") for p in variants]),
+        })
+    rows.sort(key=lambda row: (
+        row["category"].casefold(), -Decimal(row["matched_product_revenue"]),
+        row["item"].casefold(), (row["shade"] or "").casefold(),
+    ))
+    return {
+        "status": "completed",
+        "date_range": _date_range(start, end),
+        "level": level,
+        "days": days,
+        "rows": rows,
+        "data_quality": quality,
+    }
 
 
 def top_products(start, end, metric: Metric, limit: int) -> dict[str, Any]:
@@ -134,6 +221,7 @@ def margin_by_group(start, end, level: Level) -> dict[str, Any]:
     for g in _rollup(groups, level):
         rows.append({
             "name": g.get("category") if level == "category" else g["item"],
+            "shade": g.get("shade") if level == "product" else None,
             "matched_product_revenue": _money(g["matched_product_revenue"]),
             "recorded_item_profit": _money(g["recorded_item_profit"]),
             "margin_percent": _percentage(
@@ -230,9 +318,8 @@ def velocity(start, end) -> dict[str, Any]:
     }
 
 
-def dead_stock(window_days: int, today: date | None = None) -> dict[str, Any]:
+def _stock_age_rows(today: date) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     snapshot = get_data_cache().get()
-    today = today or date.today()
     workspace, _, lines, date_quality = filtered_sales(snapshot, None, None)
     last_sale: dict[tuple[str, str], date] = {}
     for bill, item in lines:
@@ -244,25 +331,49 @@ def dead_stock(window_days: int, today: date | None = None) -> dict[str, Any]:
             last_sale[key] = sold_on
 
     rows = []
-    for product in snapshot.valued_catalog["products"]:
+    for product in snapshot.valued_catalog.get("products") or snapshot.catalog["products"]:
         on_hand = product.get("total_stock_units")
         if not on_hand:
             continue
-        key = _catalog_key(product["item"], product["shade"])
-        sold_on = last_sale.get(key)
-        if sold_on is not None and (today - sold_on).days < window_days:
-            continue
+        sold_on = last_sale.get(_catalog_key(product["item"], product["shade"]))
+        age_days = (today - sold_on).days if sold_on else None
+        bucket = (
+            "Never sold" if age_days is None
+            else "0-29 days" if age_days < 30
+            else "30-59 days" if age_days < 60
+            else "60-89 days" if age_days < 90
+            else "90+ days"
+        )
         rows.append({
             "item": product["item"],
             "shade": product["shade"],
             "total_stock_units": on_hand,
             "stock_value_at_cost": product.get("stock_value_at_cost"),
             "last_sale_date": sold_on.isoformat() if sold_on else None,
+            "age_days": age_days,
+            "age_bucket": bucket,
         })
+    return rows, _data_quality(workspace, date_quality, 0, {})
+
+
+def dead_stock(window_days: int, today: date | None = None) -> dict[str, Any]:
+    today = today or date.today()
+    rows, quality = _stock_age_rows(today)
     return {
         "status": "completed",
         "window_days": window_days,
+        "products": [row for row in rows if row["age_days"] is None or row["age_days"] >= window_days],
+        "data_quality": quality,
+    }
+
+
+def stock_ageing(today: date | None = None) -> dict[str, Any]:
+    today = today or date.today()
+    rows, quality = _stock_age_rows(today)
+    return {
+        "status": "completed",
+        "as_of": today.isoformat(),
         "products": rows,
-        "data_quality": _data_quality(workspace, date_quality, 0, {}),
+        "data_quality": quality,
     }
 

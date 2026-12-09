@@ -376,16 +376,6 @@ def _combine_product_groups(
     return groups, unmatched_count, invalid_numeric_rows
 
 
-def _catalog_index_for_snapshot(
-    snapshot: DataSnapshot,
-) -> tuple[dict[tuple[str, str], dict[str, Any]], set[tuple[str, str]]]:
-    analytics_data = snapshot.derived_sales["analytics"]
-    return (
-        analytics_data["catalog_index"],
-        analytics_data["ambiguous_catalog_keys"],
-    )
-
-
 def _groups_for_snapshot(
     snapshot: DataSnapshot,
     start_date: date | None,
@@ -507,6 +497,7 @@ def get_overview_analytics(
         )
     )
 
+    units_sold = sum((group["quantity_sold"] for group in groups.values()), ZERO)
     valid_bill_count = totals["bills_with_valid_final_totals"]
     average = (
         (totals["collected_revenue"] / valid_bill_count).quantize(
@@ -527,6 +518,8 @@ def get_overview_analytics(
                 totals["recorded_item_profit"]
             ),
             "bill_count": len(bills),
+            "units_sold": _money(units_sold),
+            "items_per_bill": str((units_sold / len(bills)).quantize(Decimal("0.01"))) if bills else "0.00",
             "average_collected_bill_value": (
                 _money(average) if average is not None else None
             ),

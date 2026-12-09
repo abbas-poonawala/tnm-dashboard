@@ -1,7 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
 from threading import Event
 import unittest
+
+from conftest import make_snapshot
 
 from app.data.cache import DataRefreshError, DatasetCache
 from app.data.parser import normalise_payment_mode, parse_indian_date
@@ -9,15 +10,7 @@ from app.data.schemas import DataSnapshot
 
 
 def snapshot(request_count: int = 0) -> DataSnapshot:
-    return DataSnapshot(
-        catalog={},
-        sales={},
-        suppliers={},
-        registry=[],
-        loaded_at=datetime.now(timezone.utc),
-        request_count=request_count,
-        request_counts={},
-    )
+    return make_snapshot(request_count=request_count)
 
 
 class SharedParserTests(unittest.TestCase):

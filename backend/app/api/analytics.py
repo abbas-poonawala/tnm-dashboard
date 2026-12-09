@@ -2,8 +2,9 @@ import logging
 from datetime import date
 from typing import Any, Callable, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
 
+from app.api._responses import run_route
 from app.services.market_basket import get_incoming_stock, get_product_affinity
 from app.services.trends import get_trends
 from app.services.analytics import (
@@ -20,6 +21,8 @@ from app.services.products import(
     margin_by_group,
     margin_vs_volume,
     pareto,
+    product_rollup,
+    stock_ageing,
     top_products,
     velocity,
 )
@@ -29,22 +32,19 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
 
 
-def _invalid_date_range(exc: ValueError) -> HTTPException:
-    return HTTPException(status_code=422, detail=str(exc))
-
-
 def _run_analytics(
     operation: Callable[[], Any],
     log_message: str,
     error_message: str,
 ) -> Any:
-    try:
-        return operation()
-    except ValueError as exc:
-        raise _invalid_date_range(exc) from exc
-    except Exception as exc:
-        logger.exception(log_message)
-        raise HTTPException(status_code=503, detail=error_message) from exc
+    return run_route(
+        operation,
+        logger=logger,
+        log_message=log_message,
+        status_code=503,
+        detail=error_message,
+        value_error_status=422,
+    )
 
 
 @router.get("/overview")
@@ -91,6 +91,28 @@ def products(
         ),
         "Product analytics failed",
         "Could not load product analytics.",
+    )
+
+
+@router.get("/products/rollup")
+def products_rollup(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    level: Literal["item", "shade"] = Query(default="item"),
+):
+    return _run_analytics(
+        lambda: product_rollup(start_date, end_date, level),
+        "Product rollup failed",
+        "Could not load product rollup.",
+    )
+
+
+@router.get("/inventory/ageing")
+def inventory_ageing():
+    return _run_analytics(
+        stock_ageing,
+        "Inventory ageing failed",
+        "Could not load inventory ageing.",
     )
 
 

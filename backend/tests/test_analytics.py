@@ -1,13 +1,12 @@
 
-from datetime import date, datetime, timezone
+from datetime import date
 from unittest import TestCase
 from unittest.mock import patch
 
+from conftest import catalog_product, sales_sheets, snapshot_from_sheets
+
 from app.data.cache import DatasetCache
-from app.data.schemas import DataSnapshot
-from app.services.sales import EXPECTED_HEADERS, build_sales_workspace
 from app.services.analytics import (
-    build_analytics_precomputation,
     get_category_analytics,
     get_overview_analytics,
     get_product_analytics,
@@ -17,71 +16,56 @@ from app.services.analytics import (
 
 
 def _snapshot():
-    sheets = {
-        "Bills": [
-            EXPECTED_HEADERS["Bills"],
+    sheets = sales_sheets(
+        bills=[
             ["B-1", "C-1", "1/10/2026", "10:00", "cash", "5", "5", "150", "20", ""],
             ["B-2", "C-2", "29/7/2026", "09:00", "GPay", "", "", "90", "30", ""],
         ],
-        "BillItems": [
-            EXPECTED_HEADERS["BillItems"],
+        items=[
             ["B-1", "cotton comfy", "4", "2", "80", "20", "140"],
             ["B-2", "bag handles", "Red", "1", "90", "30", "90"],
             ["UNKNOWN", "bag handles", "Blue", "1", "80", "20", "80"],
         ],
-        "Customers": [EXPECTED_HEADERS["Customers"]],
-        "Profit": [
-            EXPECTED_HEADERS["Profit"],
+        profit=[
             ["cotton comfy", "4", "999", "999", "999", "999", "999", "999", "999", "999", "999"],
             ["bag handles", "Red", "999", "999", "999", "999", "999", "999", "999", "999", "999"],
         ],
-    }
-
-    catalog_products = [
-        {
-            "category": "yarn",
-            "sub_category": "cotton",
-            "item": "cotton comfy",
-            "shade": "4",
-            "barcode": "S-1",
-            "hook_stock": 4,
-            "cash_price": 80,
-            "gpay_price": 85,
-            "alerts": "Low stock",
-            "upind": 1,
-            "uppack": 0,
-            "hook_bhiwandi": 2,
-        },
-        {
-            "category": "Accessories",
-            "sub_category": "bag",
-            "item": "bag handles",
-            "shade": "Red",
-            "barcode": "B-1",
-            "hook_stock": 8,
-            "cash_price": 90,
-            "gpay_price": 90,
-            "alerts": None,
-            "upind": 0,
-            "uppack": 0,
-            "hook_bhiwandi": 0,
-        },
+    )
+    products = [
+        catalog_product(
+            category="yarn",
+            sub_category="cotton",
+            item="cotton comfy",
+            shade="4",
+            packet_size=None,
+            barcode="S-1",
+            hook_stock=4,
+            cash_price=80,
+            gpay_price=85,
+            alerts="Low stock",
+            upind=1,
+            uppack=0,
+            hook_bhiwandi=2,
+        ),
+        catalog_product(
+            category="Accessories",
+            sub_category="bag",
+            item="bag handles",
+            shade="Red",
+            packet_size=None,
+            barcode="B-1",
+            hook_stock=8,
+            cash_price=90,
+            gpay_price=90,
+            alerts=None,
+            upind=0,
+            uppack=0,
+            hook_bhiwandi=0,
+        ),
     ]
-
-    sales = build_sales_workspace(sheets)
-
-    return DataSnapshot(
-        catalog={
-            "products": catalog_products,
-            "data_quality_warnings": [],
-        },
-        derived_sales={
-            "analytics": build_analytics_precomputation(
-                sales,
-                catalog_products,
-            ),
-        },
-        sales=sales,
+    return snapshot_from_sheets(
+        sheets,
+        catalog_products=products,
         suppliers={
             "article_mappings": [
                 {
@@ -95,10 +79,6 @@ def _snapshot():
             ],
             "issues": [],
         },
-        registry=[],
-        loaded_at=datetime.now(timezone.utc),
-        request_count=0,
-        request_counts={},
     )
 
 
