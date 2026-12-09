@@ -7,11 +7,11 @@ import CustomerSegments from "../components/customers/CustomerSegments";
 import PageTabs, { TabPanel } from "../components/PageTabs";
 
 const TABS = [
-  { id: "directory", label: "Directory" },
-  { id: "segments", label: "Segments" },
-  { id: "cohorts", label: "Cohorts" },
-  { id: "lapsed", label: "Lapsed" },
-  { id: "concentration", label: "Concentration" },
+  { id: "directory", label: "Customer list" },
+  { id: "segments", label: "Groups" },
+  { id: "cohorts", label: "Return visits" },
+  { id: "lapsed", label: "Inactive" },
+  { id: "concentration", label: "Top customers" },
 ] as const;
 
 type CustomerTab = (typeof TABS)[number]["id"];
@@ -26,8 +26,8 @@ export default function Customers() {
           <p className="eyebrow">CUSTOMER DIRECTORY / PURCHASE BEHAVIOUR</p>
           <h2>Customers</h2>
           <p>
-            Profiles, matched bill history, retention, and revenue concentration
-            from the cached sales dataset.
+            Browse customer records, purchase history, buying groups, return visits,
+            and top spenders.
           </p>
         </div>
       </div>
@@ -36,7 +36,7 @@ export default function Customers() {
         tabs={TABS}
         activeTab={activeTab}
         onChange={setActiveTab}
-        ariaLabel="Customer analytics views"
+        ariaLabel="Customer views"
         idPrefix="customer"
       />
 

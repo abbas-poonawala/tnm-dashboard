@@ -39,22 +39,22 @@ export default function CustomerCohorts() {
   const warnings = result
     ? [
         ...(result.excluded_customer_count
-          ? [`${formatCount(result.excluded_customer_count)} unique customer(s) cannot be placed in a first-visit cohort.`]
+          ? [`${formatCount(result.excluded_customer_count)} customers cannot be grouped because their first-visit date is missing or unusable.`]
           : []),
         ...(result.data_quality.duplicate_customer_ids
-          ? [`${formatCount(result.data_quality.duplicate_customer_ids)} duplicated Customer ID(s) are excluded.`]
+          ? [`${formatCount(result.data_quality.duplicate_customer_ids)} customer records use the same ID and are not included.`]
           : []),
         ...(result.data_quality.transactions_invalid_date
-          ? [`${formatCount(result.data_quality.transactions_invalid_date)} bill date(s) are invalid and cannot evidence retention.`]
+          ? [`${formatCount(result.data_quality.transactions_invalid_date)} bills have invalid dates and cannot show whether customers came back.`]
           : []),
       ]
     : [];
 
   if (resource.loading && !result) {
-    return <StateMessage variant="loading">Loading customer cohorts...</StateMessage>;
+    return <StateMessage variant="loading">Loading return visits...</StateMessage>;
   }
   if (resource.error) {
-    return <StateMessage variant="error" title="Could not load customer cohorts.">{resource.error}</StateMessage>;
+    return <StateMessage variant="error" title="Could not load return visits.">{resource.error}</StateMessage>;
   }
   if (!result) return null;
 
@@ -74,39 +74,38 @@ export default function CustomerCohorts() {
   return (
     <>
       <SectionHeader
-        title="First-visit cohorts"
-        description="Customers grouped by profile First Visit month; retention means at least one valid bill in a later month"
+        title="Customers by first visit"
+        description="Shows how many customers from each first-visit month came back in later months."
       />
       <DataQualityNotice warnings={warnings} />
       <div className="metrics-grid">
-        <MetricCard label="Customers in cohorts" value={formatCount(result.cohort_customer_count)} detail={`${formatCount(result.cohorts.length)} monthly cohorts`} />
-        <MetricCard label="Unique customers" value={formatCount(result.total_customer_count)} detail="Valid, non-duplicate Customer IDs" />
-        <MetricCard label="Outside cohorts" value={formatCount(result.excluded_customer_count)} detail="Missing, invalid, or future First Visit" />
-        <MetricCard label="Retention window" value={`${result.retention_months} months`} detail="Month 0 through month 12" />
+        <MetricCard label="Customers included" value={formatCount(result.cohort_customer_count)} detail={`${formatCount(result.cohorts.length)} first-visit months`} />
+        <MetricCard label="Customers with usable IDs" value={formatCount(result.total_customer_count)} detail="Duplicate and missing IDs left out" />
+        <MetricCard label="Not included" value={formatCount(result.excluded_customer_count)} detail="Missing or unusable first-visit dates" />
+        <MetricCard label="Months tracked" value={`${result.retention_months} months`} detail="From the first-visit month onward" />
       </div>
 
       {result.cohorts.length === 0 ? (
-        <StateMessage variant="empty">No first-visit cohorts are available.</StateMessage>
+        <StateMessage variant="empty">No customer groups are available for this period.</StateMessage>
       ) : (
         <div className="customer-cohort-card">
           <div className="raw-table-export">
             <CsvExportButton filename="tnm-customer-cohorts.csv" columns={[
               { key: "first_visit", label: "First visit" },
               { key: "customers", label: "Customers" },
-              ...offsets.map((offset) => ({ key: `month_${offset}_retention_percent`, label: `M${offset} retention %` })),
+              ...offsets.map((offset) => ({ key: `month_${offset}_retention_percent`, label: `Month ${offset} return %` })),
             ]} rows={exportRows} />
           </div>
-          <div className="customer-cohort-scroll" tabIndex={0} aria-label="Scrollable cohort retention heatmap">
+          <div className="customer-cohort-scroll" tabIndex={0} aria-label="Return rate by first-visit month">
             <table className="customer-cohort-table">
               <caption>
-                Cohort sizes sum to {formatCount(result.cohort_customer_count)} customers;
-                {" "}{formatCount(result.excluded_customer_count)} unique customer(s) are excluded.
+                Customers are grouped by their first-visit month. {formatCount(result.cohort_customer_count)} customers are included; {formatCount(result.excluded_customer_count)} are not included.
               </caption>
               <thead>
                 <tr>
                   <th scope="col">First visit</th>
                   <th scope="col">Customers</th>
-                  {offsets.map((offset) => <th scope="col" key={offset}>M{offset}</th>)}
+                  {offsets.map((offset) => <th scope="col" key={offset}>Month {offset}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -117,8 +116,8 @@ export default function CustomerCohorts() {
                     {offsets.map((offset) => {
                       const cell = cohort.retention[offset];
                       const label = cell?.retention_percent == null
-                        ? "not yet observable"
-                        : `${cell.retention_percent}% retained`;
+                        ? "not enough time has passed"
+                        : `${cell.retention_percent}% came back`;
                       return (
                         <td key={offset}>
                           <span
