@@ -135,19 +135,19 @@
 ========================================= */
 
 :root {
-  /* Palette */
+  /* accessibility: secondary and status text meets normal-text contrast. */
   --color-canvas: #F6F4EF;
   --color-surface: #FFFFFF;
   --color-text: #252923;
-  --color-muted: #73786F;
+  --color-muted: #656B62;
 
   --color-green: #526B58;
   --color-green-soft: #EAF0E8;
 
-  --color-amber: #B7833D;
+  --color-amber: #80602D;
   --color-amber-soft: #F7F0E4;
 
-  --color-red: #B75D50;
+  --color-red: #9F4A3F;
   --color-red-soft: #F8ECE9;
 
   /* Borders */
@@ -242,7 +242,7 @@ body {
   background: var(--color-canvas);
   color: var(--color-text);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: var(--ui-weight-regular);
   letter-spacing: var(--ui-tracking-normal);
   -webkit-font-smoothing: antialiased;

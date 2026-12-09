@@ -223,7 +223,7 @@ export default function Inventory() {
         {ageing.loading && <StateMessage variant="loading">Loading stock ageing...</StateMessage>}
         {ageing.error && <StateMessage variant="error">{ageing.error}</StateMessage>}
         {ageing.data && <>
-          <div className="analytics-chart"><ResponsiveContainer width="100%" height={280}>
+          <div className="analytics-chart" role="img" aria-label={`Stock units by age bucket across ${ageing.data.products.length} product records.`}><ResponsiveContainer width="100%" height={280}>
             <BarChart data={ageingChart}>
               <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
               <XAxis dataKey="bucket" /><YAxis allowDecimals={false} />

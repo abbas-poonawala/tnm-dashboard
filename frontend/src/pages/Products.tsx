@@ -699,7 +699,11 @@ export default function Products() {
             </div>
             <DataQualityNotice warnings={analyticsQualityWarnings(rollupResource.data.data_quality)} />
             <DataTable columns={rollupColumns} data={rollupRows} rowKey={(row) => `${row.category}-${row.item}-${row.shade ?? "item"}`} emptyMessage="No products match this period." />
-            <div className="analytics-chart">
+            <div
+              className="analytics-chart"
+              role="img"
+              aria-label={`Revenue versus margin for ${scatterRows.length} product records.`}
+            >
               <ResponsiveContainer width="100%" height={320}>
                 <ScatterChart>
                   <CartesianGrid stroke="var(--border-subtle)" />

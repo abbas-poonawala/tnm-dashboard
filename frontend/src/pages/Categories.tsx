@@ -230,7 +230,7 @@ export default function Categories() {
           <section className="overview-table-section">
             <SectionHeader title="Category revenue share" description="Share of matched product revenue in the selected period" />
             {shareResource.error && <StateMessage variant="error">{shareResource.error}</StateMessage>}
-            {shareResource.data && <div className="analytics-chart"><ResponsiveContainer width="100%" height={280}>
+            {shareResource.data && <div className="analytics-chart" role="img" aria-label={`Category revenue share for ${treemapRows.length} categories.`}><ResponsiveContainer width="100%" height={280}>
               <Treemap data={treemapRows} dataKey="value" nameKey="name" stroke="var(--border-subtle)" fill="var(--chart-1)">
                 <Tooltip formatter={(value) => formatCurrency(Number(value))} />
               </Treemap>
@@ -239,7 +239,7 @@ export default function Categories() {
           <section className="overview-table-section">
             <SectionHeader title="Category share over time" description="Monthly revenue mix by category" />
             {trendResource.error && <StateMessage variant="error">{trendResource.error}</StateMessage>}
-            {trendResource.data && <div className="analytics-chart"><ResponsiveContainer width="100%" height={300}>
+            {trendResource.data && <div className="analytics-chart" role="img" aria-label={`Monthly category revenue mix across ${trendRows.length} periods.`}><ResponsiveContainer width="100%" height={300}>
               <LineChart data={trendRows}>
                 <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
                 <XAxis dataKey="period_start" tickFormatter={(value) => String(value).slice(0, 7)} />
