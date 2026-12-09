@@ -2,7 +2,6 @@ import { useCallback } from "react";
 import StateMessage from "../components/StateMessage";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
-import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
 import { Button } from "../components/ui/button";
 import { useApiResource } from "../hooks/useApiResource";
@@ -13,7 +12,6 @@ import {
   type SupplierArticleMapping,
   type SupplierIssue,
 } from "../services/api";
-import { RefreshCw } from "lucide-react";
 
 export default function Suppliers() {
   const fetchSuppliers = useCallback(() => getSuppliers(), []);
@@ -122,8 +120,7 @@ export default function Suppliers() {
           onClick={() => void resource.refresh()}
           disabled={resource.loading}
         >
-          <RefreshCw size={14} aria-hidden="true" />
-          {resource.loading ? "Loading..." : "Refresh Data"}
+          {resource.loading ? "Loading..." : "Refresh"}
         </Button>
       </div>
 
@@ -135,35 +132,13 @@ export default function Suppliers() {
         <StateMessage variant="loading">Loading suppliers...</StateMessage>
       )}
       {resource.error && (
-        <StateMessage variant="error" title="Supplier data could not be loaded.">
+        <StateMessage variant="error" title="Could not load supplier data.">
           {resource.error}
         </StateMessage>
       )}
       {result && (
         <>
           <DataQualityNotice warnings={warnings} />
-          <div className="metrics-grid">
-            <MetricCard
-              label="Suppliers"
-              value={formatCount(result.summary.supplier_count)}
-              detail="Registered supplier records"
-            />
-            <MetricCard
-              label="Article mappings"
-              value={formatCount(result.summary.article_mapping_count)}
-              detail="Existing supplier-to-article mappings"
-            />
-            <MetricCard
-              label="Duplicate mapping groups"
-              value={formatCount(result.summary.duplicate_mapping_groups)}
-              detail="Reported by the backend"
-            />
-            <MetricCard
-              label="Data issues"
-              value={formatCount(result.summary.issue_count)}
-              detail="Reported supplier data issues"
-            />
-          </div>
 
           <section className="overview-table-section">
             <SectionHeader title="Supplier directory" />

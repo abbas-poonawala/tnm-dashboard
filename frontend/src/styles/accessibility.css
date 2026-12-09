@@ -1,6 +1,5 @@
-/* accessibility: visible focus and comfortable touch controls. */
+/* accessibility: visible focus, touch targets, and reduced motion. */
 
-/* accessibility: keyboard focus stays visible on every interactive control. */
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
@@ -12,20 +11,33 @@ textarea:focus-visible,
 }
 
 @media (max-width: 550px) {
-  /* accessibility: touch targets stay large and mobile inputs avoid zoom. */
   button,
   input,
   select,
   textarea,
   .filter-toolbar select,
   .filter-toolbar input,
-  .analytics-filter-toolbar select,
-  .analytics-filter-toolbar input,
-  .analytics-query-controls select,
-  .analytics-query-controls input,
   .topbar-date select,
   .login-input {
     min-height: 44px;
     font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overview-page,
+  .route-fallback-mark {
+    animation: none;
+  }
+
+  .metric-card,
+  .nav-link,
+  .recharts-sector,
+  .recharts-rectangle {
+    transition: none;
+  }
+
+  .metric-card:hover {
+    transform: none;
   }
 }

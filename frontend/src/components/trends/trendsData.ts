@@ -1,0 +1,107 @@
+import type { TableColumn } from "../DataTable";
+import { formatCount, formatCurrency } from "../../lib/format";
+import { formatDateLabel } from "../../lib/dates";
+import type { TrendsResponse } from "../../services/api";
+import type {
+  FestivalTrendRow,
+  MarginTrendRow,
+  SalesTrendRow,
+} from "../charts/TrendCharts";
+
+export type TrendRow = SalesTrendRow;
+export type PaymentMixRow = TrendsResponse["payment_mix"][number];
+export type HeatmapRow = { weekday: string; [hour: string]: string | number };
+
+export const seriesColumns: TableColumn<TrendRow>[] = [
+  {
+    key: "period_label",
+    label: "Period",
+    render: (value, row) => value ? String(value) : formatDateLabel(row.period_start, "numeric"),
+  },
+  { key: "bill_count", label: "Bills", align: "right", render: (value) => formatCount(value) },
+  { key: "collected_revenue", label: "Collected revenue", align: "right", render: (value) => formatCurrency(value) },
+  { key: "recorded_item_profit", label: "Recorded profit", align: "right", render: (value) => formatCurrency(value) },
+];
+
+export const paymentMixColumns: TableColumn<PaymentMixRow>[] = [
+  { key: "payment_mode", label: "Payment mode" },
+  { key: "bill_count", label: "Bills", align: "right", render: (value) => formatCount(value) },
+  { key: "collected_revenue", label: "Collected revenue", align: "right", render: (value) => formatCurrency(value) },
+];
+
+export function formatAverage(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  const amount = Number(value);
+  return Number.isFinite(amount)
+    ? amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : "—";
+}
+
+function comparisonPeriodLabel(comparison: string, periodStart: string): string {
+  return `${comparison === "Previous month MTD" ? "Previous" : "Current"} · ${formatDateLabel(periodStart)}`;
+}
+
+export function summarizeTrends(data: TrendsResponse | null) {
+  if (!data) return null;
+  const billCount = data.series.reduce((sum, row) => sum + row.bill_count, 0);
+  const revenue = data.series.reduce((sum, row) => sum + Number(row.collected_revenue), 0);
+  const units = data.series.reduce((sum, row) => sum + Number(row.units_sold), 0);
+  return {
+    collected_revenue: revenue,
+    bill_count: billCount,
+    average_bill_value: billCount ? revenue / billCount : null,
+    items_per_bill: billCount ? units / billCount : null,
+    units_sold: units,
+    profit_per_bill: data.profit_per_bill,
+    gross_margin_percent: data.gross_margin_percent,
+    courier_charges: data.courier_charges,
+    gpay_charges: data.gpay_charges,
+  };
+}
+
+export function buildTrendChartData(
+  data: TrendsResponse | null,
+  previousData: TrendsResponse | null
+) {
+  const sales: SalesTrendRow[] = [
+    ...(previousData?.series ?? []).map((row) => ({ ...row, comparison: "Previous month MTD" })),
+    ...(data?.series ?? []).map((row) => ({ ...row, comparison: "Current month MTD" })),
+  ].map((row) => ({
+    ...row,
+    period_label: comparisonPeriodLabel(row.comparison, row.period_start),
+    collected_revenue: Number(row.collected_revenue),
+    courier_charges: Number(row.courier_charges),
+    gpay_charges: Number(row.gpay_charges),
+    profit_per_bill: Number(row.profit_per_bill),
+  }));
+  const margin: MarginTrendRow[] = [
+    ...(previousData?.series ?? []).map((row) => ({ ...row, comparison: "Previous month MTD" })),
+    ...(data?.series ?? []).map((row) => ({ ...row, comparison: "Current month MTD" })),
+  ].map((row) => ({
+    period_start: row.period_start,
+    period_label: comparisonPeriodLabel(row.comparison, row.period_start),
+    gross_margin_percent: row.gross_margin_percent === null ? null : Number(row.gross_margin_percent),
+  }));
+  const weekday = (data?.weekday_totals ?? []).map((row) => ({ ...row, bill_count: Number(row.bill_count) }));
+  const festival: FestivalTrendRow[] = (data?.daily_revenue_series ?? []).map((row) => ({
+    ...row,
+    period_label: row.period_start,
+    collected_revenue: Number(row.collected_revenue),
+  }));
+  const payment = (() => {
+    const rows = [...(data?.payment_mix ?? [])].sort((a, b) => Number(b.collected_revenue) - Number(a.collected_revenue));
+    const top = rows.slice(0, 4).map((row) => ({ name: row.payment_mode, value: Number(row.collected_revenue) }));
+    const other = rows.slice(4).reduce((sum, row) => sum + Number(row.collected_revenue), 0);
+    return other ? [...top, { name: "Other", value: other }] : top;
+  })();
+  const maxHeatCount = Math.max(0, ...(data?.weekday_hour_heatmap.flatMap((row) => row.hours) ?? []));
+  const heatmap: HeatmapRow[] = (data?.weekday_hour_heatmap ?? []).map(({ weekday, hours }) => {
+    const row: HeatmapRow = { weekday };
+    hours.forEach((count, hour) => { row[String(hour)] = count; });
+    return row;
+  });
+
+  return { sales, margin, weekday, festival, payment, maxHeatCount, heatmap };
+}
+
+export type TrendChartData = ReturnType<typeof buildTrendChartData>;
