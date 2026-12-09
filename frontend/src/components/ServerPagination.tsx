@@ -12,9 +12,9 @@ type ServerPaginationProps = {
   pageSizeLabel?: string;
   itemLabel?: string;
   emptyMessage?: string;
-};
+}; // server side pagination: dividing content into pages and fetching only needed data
 
-export default function ServerPagination({
+export default function ServerPagination({ // dividing content into pages
   offset,
   pageSize,
   total,

@@ -1,4 +1,3 @@
-
 import { useCallback, useMemo, useState } from "react";
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import ServerPagination from "../components/ServerPagination";
