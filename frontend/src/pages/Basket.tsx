@@ -1,4 +1,7 @@
 import { useCallback, useState } from "react";
+import ContextualQuip from "../components/ContextualQuip";
+import DataQualityNotice from "../components/DataQualityNotice";
+import BasketCooccurrence from "../components/basket/BasketCooccurrence";
 import StateMessage from "../components/StateMessage";
 import { RefreshCw } from "lucide-react";
 import DataTable, { type TableColumn } from "../components/DataTable";
@@ -81,6 +84,14 @@ export default function Basket() {
     fetchAffinity
   );
   const data = resource.data;
+  const warnings = data ? [
+    data.summary.excluded_duplicate_bill_numbers > 0
+      ? `Duplicate bill numbers excluded: ${formatCount(data.summary.excluded_duplicate_bill_numbers)}.`
+      : null,
+    data.summary.skipped_large_bills > 0
+      ? `Very large bills skipped: ${formatCount(data.summary.skipped_large_bills)}.`
+      : null,
+  ].filter((warning): warning is string => warning !== null) : [];
 
   return (
     <div className="overview-page">
@@ -91,6 +102,10 @@ export default function Basket() {
           <p>
             Find articles that appear together in bills and see useful
             complementary product suggestions.
+            <ContextualQuip
+              trigger={resource.error ? "apiError" : "productsDataIssues"}
+              active={Boolean(resource.error) || warnings.length > 0}
+            />
           </p>
         </div>
         <Button
@@ -104,6 +119,8 @@ export default function Basket() {
           {resource.loading ? "Loading..." : "Refresh"}
         </Button>
       </div>
+
+      <DataQualityNotice warnings={warnings} />
 
       <section className="overview-table-section">
         <SectionHeader
@@ -167,12 +184,6 @@ export default function Basket() {
           the minimum bills or choose a smaller combination type.
         </p>
       )}
-      {data && data.summary.skipped_large_bills > 0 && (
-        <p className="data-message" role="status">
-          {formatCount(data.summary.skipped_large_bills)} very large bills were
-          skipped to keep the analysis responsive.
-        </p>
-      )}
 
       {data && (
         <>
@@ -198,6 +209,14 @@ export default function Basket() {
               detail="Ambiguous bill numbers are not counted"
             />
           </div>
+
+          <section className="overview-table-section">
+            <SectionHeader
+              title="Article co-occurrence"
+              description="The top 30 articles by bill frequency, with pair counts from the filtered affinity results."
+            />
+            <BasketCooccurrence data={data.co_occurrence} />
+          </section>
 
           <section className="overview-table-section">
             <SectionHeader

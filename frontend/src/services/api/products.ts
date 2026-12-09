@@ -220,6 +220,13 @@ export interface ProductAffinityRecommendation {
   count: number;
 }
 
+export interface ProductAffinityCooccurrence {
+  items: string[];
+  matrix: number[][];
+  truncated: boolean;
+  excluded_item_count: number;
+}
+
 export interface ProductAffinityResponse {
   status: string;
   date_range: { start_date: string | null; end_date: string | null };
@@ -235,6 +242,7 @@ export interface ProductAffinityResponse {
   };
   combinations: ProductAffinityCombination[];
   recommendations: ProductAffinityRecommendation[];
+  co_occurrence: ProductAffinityCooccurrence;
 }
 
 export interface IncomingStockResponse {

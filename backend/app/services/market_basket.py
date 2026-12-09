@@ -15,6 +15,7 @@ from app.data.parser import (
     parse_indian_date,
     parse_sheet_datetime,
 )
+from app.services.basket_matrix import build_cooccurrence_matrix
 from app.services.sales import sales_record_value
 
 MIN_BILLS_FLOOR = 2
@@ -207,6 +208,10 @@ def _compute_affinity(
             "status": "completed", "date_range": _date_range(start_date, end_date),
             "combination_type": combination_type, "summary": summary,
             "combinations": [], "recommendations": [],
+            "co_occurrence": {
+                "items": [], "matrix": [], "truncated": False,
+                "excluded_item_count": 0,
+            },
         }
 
     minimum_count = summary["minimum_bills"]
@@ -289,6 +294,9 @@ def _compute_affinity(
     summary["combination_count"] = len(combinations_out)
     summary["recommendation_count"] = len(recommendations)
     summary["skipped_large_bills"] = len(skipped_bills)
+    co_occurrence = build_cooccurrence_matrix(
+        counts_by_size.get(2, Counter()), singles, display_items, search,
+    )
     return {
         "status": "completed",
         "date_range": _date_range(start_date, end_date),
@@ -296,6 +304,7 @@ def _compute_affinity(
         "summary": summary,
         "combinations": combinations_out[:200],
         "recommendations": recommendations[:200],
+        "co_occurrence": co_occurrence,
     }
 
 
