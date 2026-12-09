@@ -11,6 +11,7 @@ from app.data.parser import (
     parse_indian_date,
 )
 from app.data.schemas import DataSnapshot
+from app.services.profitability import compute_profitability_metrics
 from app.services.sales import sales_record_value
 
 ZERO = Decimal("0")
@@ -784,7 +785,7 @@ def get_profitability_analytics(
     offset: int = 0,
 ) -> dict[str, Any]:
     snapshot = get_data_cache().get()
-    workspace, bills, _, date_quality = filtered_sales(
+    workspace, bills, matched_lines, date_quality = filtered_sales(
         snapshot,
         start_date,
         end_date,
@@ -825,6 +826,16 @@ def get_profitability_analytics(
     }
     total = len(selected_groups)
     page_groups = selected_groups[offset:offset + limit]
+    profitability_metrics = compute_profitability_metrics(
+        snapshot,
+        bills,
+        matched_lines,
+        selected_groups,
+        start_date,
+        end_date,
+        category,
+        item,
+    )
     return {
         "status": "completed",
         "date_range": _date_range(start_date, end_date),
@@ -857,6 +868,7 @@ def get_profitability_analytics(
             _serialise_sales_group(group)
             for group in page_groups
         ],
+        **profitability_metrics,
         "data_quality": _data_quality(
             workspace,
             date_quality,
