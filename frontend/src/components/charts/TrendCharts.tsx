@@ -1,10 +1,8 @@
-import type { ReactNode } from "react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
-  ComposedChart,
   Legend,
   Line,
   Pie,
@@ -15,8 +13,8 @@ import {
   YAxis,
 } from "recharts";
 import ChartFrame from "./ChartFrame";
+import TrendPeriodPlot from "./TrendPeriodPlot";
 import { formatCount, formatCurrency } from "../../lib/format";
-import { formatDateLabel } from "../../lib/dates";
 import type { TrendsResponse } from "../../services/api";
 
 export type SalesTrendRow = Omit<
@@ -46,99 +44,23 @@ export type FestivalTrendRow = {
 export type WeekdayRow = TrendsResponse["weekday_totals"][number];
 export type PaymentPoint = { name: string; value: number };
 
-type PeriodPlotProps = {
-  data: Array<{ period_start: string; period_label?: string }>;
-  headline: string;
-  caption: string;
-  excludedCount: number;
-  percent?: boolean;
-  counts?: boolean;
-  children: ReactNode;
-};
-
-function PeriodPlot({
-  data,
-  headline,
-  caption,
-  excludedCount,
-  percent = false,
-  counts = false,
-  children,
-}: PeriodPlotProps) {
-  const money = (value: number) => `₹${value.toLocaleString("en-IN")}`;
-  const labelFor = (value: string, index: number) =>
-    data[index]?.period_label ?? formatDateLabel(value);
-
-  return (
-    <ChartFrame
-      headline={headline}
-      caption={caption}
-      excludedCount={excludedCount}
-    >
-      <ComposedChart data={data}>
-        <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
-        <XAxis
-          dataKey="period_start"
-          tickFormatter={(value, index) => labelFor(String(value), index)}
-          tickLine={false}
-          axisLine={false}
-          interval={0}
-          angle={-25}
-          textAnchor="end"
-          height={60}
-        />
-        <YAxis
-          yAxisId="left"
-          tickFormatter={percent ? (value: number) => `${value}%` : money}
-          tickLine={false}
-          axisLine={false}
-          width={70}
-        />
-        {counts && (
-          <YAxis
-            yAxisId="right"
-            orientation="right"
-            allowDecimals={false}
-            tickLine={false}
-            axisLine={false}
-            width={45}
-          />
-        )}
-        <Tooltip
-          labelFormatter={(value) =>
-            data.find((row) => row.period_start === value)?.period_label ??
-            formatDateLabel(String(value))
-          }
-          formatter={(value, name) => [
-            percent
-              ? `${Number(value).toFixed(2)}%`
-              : name === "Bills"
-                ? formatCount(Number(value))
-                : formatCurrency(Number(value)),
-            name,
-          ]}
-        />
-        {children}
-      </ComposedChart>
-    </ChartFrame>
-  );
-}
-
 export function RevenueBillsChart({
   rows,
+  periodLabel,
   excludedCount,
 }: {
   rows: SalesTrendRow[];
+  periodLabel: string;
   excludedCount: number;
 }) {
   const revenue = rows.reduce((sum, row) => sum + row.collected_revenue, 0);
   const bills = rows.reduce((sum, row) => sum + row.bill_count, 0);
 
   return (
-    <PeriodPlot
+    <TrendPeriodPlot
       data={rows}
-      headline={`Revenue and bills by month totaled ${formatCurrency(revenue)} across ${formatCount(bills)} bills`}
-      caption="Month-to-date revenue and bill comparison"
+      headline={`Revenue and bills by ${periodLabel} totaled ${formatCurrency(revenue)} across ${formatCount(bills)} bills`}
+      caption={`Collected revenue and bill comparison by ${periodLabel}`}
       excludedCount={excludedCount}
       counts
     >
@@ -157,15 +79,17 @@ export function RevenueBillsChart({
         fill="var(--chart-3)"
         radius={[4, 4, 0, 0]}
       />
-    </PeriodPlot>
+    </TrendPeriodPlot>
   );
 }
 
 export function ChargesChart({
   rows,
+  periodLabel,
   excludedCount,
 }: {
   rows: SalesTrendRow[];
+  periodLabel: string;
   excludedCount: number;
 }) {
   const charges = rows.reduce(
@@ -174,10 +98,10 @@ export function ChargesChart({
   );
 
   return (
-    <PeriodPlot
+    <TrendPeriodPlot
       data={rows}
       headline={`Courier and GPay charges totaled ${formatCurrency(charges)} across ${rows.length} periods`}
-      caption="Collected revenue with courier and GPay charges"
+      caption={`Collected revenue with courier and GPay charges by ${periodLabel}`}
       excludedCount={excludedCount}
     >
       <Bar
@@ -199,24 +123,26 @@ export function ChargesChart({
         fill="var(--chart-5)"
         radius={[4, 4, 0, 0]}
       />
-    </PeriodPlot>
+    </TrendPeriodPlot>
   );
 }
 
 export function ProfitPerBillChart({
   rows,
+  periodLabel,
   excludedCount,
 }: {
   rows: SalesTrendRow[];
+  periodLabel: string;
   excludedCount: number;
 }) {
   const latest = rows.at(-1)?.profit_per_bill;
 
   return (
-    <PeriodPlot
+    <TrendPeriodPlot
       data={rows}
       headline={`Profit per bill across ${rows.length} periods${latest === undefined ? "" : `; latest ${formatCurrency(latest)}`}`}
-      caption="Recorded item profit divided by bill count"
+      caption={`Recorded item profit divided by bill count by ${periodLabel}`}
       excludedCount={excludedCount}
     >
       <Bar
@@ -225,26 +151,28 @@ export function ProfitPerBillChart({
         fill="var(--chart-1)"
         radius={[4, 4, 0, 0]}
       />
-    </PeriodPlot>
+    </TrendPeriodPlot>
   );
 }
 
 export function GrossMarginChart({
   rows,
   target,
+  periodLabel,
   excludedCount,
 }: {
   rows: MarginTrendRow[];
   target: number;
+  periodLabel: string;
   excludedCount: number;
 }) {
   const latest = rows.at(-1)?.gross_margin_percent;
 
   return (
-    <PeriodPlot
+    <TrendPeriodPlot
       data={rows}
-      headline={`Gross margin by month across ${rows.length} periods${latest === null || latest === undefined ? "" : `; latest ${latest.toFixed(2)}%`}`}
-      caption={`Recorded margin with a ${target}% target`}
+      headline={`Gross margin by ${periodLabel} across ${rows.length} periods${latest === null || latest === undefined ? "" : `; latest ${latest.toFixed(2)}%`}`}
+      caption={`Recorded margin by ${periodLabel} with a ${target}% target`}
       excludedCount={excludedCount}
       percent
     >
@@ -264,7 +192,7 @@ export function GrossMarginChart({
         dot={false}
         connectNulls={false}
       />
-    </PeriodPlot>
+    </TrendPeriodPlot>
   );
 }
 
@@ -312,7 +240,7 @@ export function FestivalChart({
   const total = rows.reduce((sum, row) => sum + row.collected_revenue, 0);
 
   return (
-    <PeriodPlot
+    <TrendPeriodPlot
       data={rows}
       headline={`Daily collected revenue totaled ${formatCurrency(total)} across ${rows.length} days`}
       caption="Daily revenue with festive-period bands"
@@ -336,7 +264,7 @@ export function FestivalChart({
         strokeWidth={2}
         dot={false}
       />
-    </PeriodPlot>
+    </TrendPeriodPlot>
   );
 }
 

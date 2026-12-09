@@ -181,19 +181,23 @@ def _yoy_series(
     series: list[dict[str, Any]],
     daily_totals: dict[date | None, dict[str, Any]],
     grain: Grain,
+    range_start: date | None,
+    range_end: date | None,
 ) -> list[dict[str, Any]]:
     result = []
     for row in series:
         period = date.fromisoformat(row["period_start"])
-        if grain == "monthly":
-            previous_start = period.replace(year=period.year - 1)
-            previous_end = _period_end(previous_start, grain)
-        elif grain == "weekly":
-            previous_start = period - timedelta(days=364)
-            previous_end = previous_start + timedelta(days=6)
+        period_end = _period_end(period, grain)
+        # Compare only the selected slice of each period. A month-to-date
+        # request must not be compared with the whole prior-year month.
+        selected_start = max(period, range_start) if range_start else period
+        selected_end = min(period_end, range_end) if range_end else period_end
+        if grain == "weekly":
+            previous_start = selected_start - timedelta(days=364)
+            previous_end = selected_end - timedelta(days=364)
         else:
-            previous_start = _shift_year(period)
-            previous_end = previous_start
+            previous_start = _shift_year(selected_start)
+            previous_end = _shift_year(selected_end)
         previous = _range_sums(
             daily_totals,
             previous_start,
@@ -469,7 +473,9 @@ def get_trends(
             else None
         ),
         "period_change": _period_change(complete_periods),
-        "yoy_series": _yoy_series(series, daily_totals, grain),
+        "yoy_series": _yoy_series(
+            series, daily_totals, grain, range_start, range_end,
+        ),
         "weekday_totals": [
             {
                 **row,

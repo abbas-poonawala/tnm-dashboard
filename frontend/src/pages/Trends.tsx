@@ -6,10 +6,13 @@ import StateMessage from "../components/StateMessage";
 import TrendSections from "../components/trends/TrendSections";
 import TrendSummary from "../components/trends/TrendSummary";
 import { useTrendsData } from "../components/trends/useTrendsData";
+import type { TrendsMode } from "../components/trends/trendsData";
+import { Button } from "../components/ui/button";
 import { loadSettings } from "../lib/settings";
 
 export default function Trends() {
-  const trends = useTrendsData();
+  const [mode, setMode] = useState<TrendsMode>("selected");
+  const trends = useTrendsData(mode);
   const [marginTarget, setMarginTarget] = useState(() => loadSettings().marginTarget);
   const hasError = Boolean(trends.resource.error || trends.previousResource.error);
 
@@ -20,7 +23,9 @@ export default function Trends() {
           <p className="eyebrow">BUSINESS PERFORMANCE</p>
           <h2>Trends</h2>
           <p>
-            Compare this month-to-date with the same elapsed stage last month.
+            {mode === "selected"
+              ? "Compare the selected date range with the preceding period of equal length."
+              : "Compare this month-to-date with the same elapsed stage last month."}
             <ContextualQuip
               trigger={hasError ? "apiError" : "productsDataIssues"}
               active={hasError || trends.warnings.length > 0}
@@ -29,20 +34,42 @@ export default function Trends() {
         </div>
         <FilterBar
           filters={
-            <label>
-              <span>Gross margin target (%)</span>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.5"
-                value={marginTarget}
-                onChange={(event) => {
-                  const value = Number(event.target.value);
-                  if (Number.isFinite(value) && value >= 0 && value <= 100) setMarginTarget(value);
-                }}
-              />
-            </label>
+            <>
+              <div className="trends-mode-switch" role="group" aria-label="Trends date mode">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={mode === "selected" ? "default" : "ghost"}
+                  aria-pressed={mode === "selected"}
+                  onClick={() => setMode("selected")}
+                >
+                  Selected range
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={mode === "mtd" ? "default" : "ghost"}
+                  aria-pressed={mode === "mtd"}
+                  onClick={() => setMode("mtd")}
+                >
+                  Month to date
+                </Button>
+              </div>
+              <label>
+                <span>Gross margin target (%)</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={marginTarget}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    if (Number.isFinite(value) && value >= 0 && value <= 100) setMarginTarget(value);
+                  }}
+                />
+              </label>
+            </>
           }
         />
       </div>
@@ -50,13 +77,13 @@ export default function Trends() {
       <DataQualityNotice warnings={trends.warnings} />
 
       {(trends.resource.loading || trends.previousResource.loading) && !trends.data && (
-        <StateMessage variant="loading">Loading monthly comparison...</StateMessage>
+        <StateMessage variant="loading">Loading trends...</StateMessage>
       )}
       {trends.resource.error && (
-        <StateMessage variant="error" title="Could not load current-month trends.">{trends.resource.error}</StateMessage>
+        <StateMessage variant="error" title="Could not load trends for this period.">{trends.resource.error}</StateMessage>
       )}
       {trends.previousResource.error && (
-        <StateMessage variant="error" title="Could not load previous-month comparison.">{trends.previousResource.error}</StateMessage>
+        <StateMessage variant="error" title="Could not load the previous-period comparison.">{trends.previousResource.error}</StateMessage>
       )}
 
       {trends.data && (

@@ -1,7 +1,9 @@
 import type { TableColumn } from "../DataTable";
 import { formatCount, formatCurrency } from "../../lib/format";
 import { formatDateLabel } from "../../lib/dates";
-import type { TrendsResponse } from "../../services/api";
+import type { DateRangeQuery, TrendGrain, TrendsResponse } from "../../services/api";
+import type { SeasonalityRow } from "../charts/SeasonalityChart";
+import type { YearOverYearRow } from "../charts/YearOverYearChart";
 import type {
   FestivalTrendRow,
   MarginTrendRow,
@@ -9,10 +11,28 @@ import type {
 } from "../charts/TrendCharts";
 
 export type TrendRow = SalesTrendRow;
+export type TrendsMode = "selected" | "mtd";
 export type PaymentMixRow = TrendsResponse["payment_mix"][number];
 export type HeatmapRow = { weekday: string; [hour: string]: string | number };
 
+export const trendPeriodLabels: Record<TrendGrain, string> = {
+  daily: "day",
+  weekly: "week",
+  monthly: "month",
+};
+
+export function getTrendGrain(range: DateRangeQuery): TrendGrain {
+  if (!range.start_date || !range.end_date) return "monthly";
+  const start = Date.parse(`${range.start_date}T00:00:00Z`);
+  const end = Date.parse(`${range.end_date}T00:00:00Z`);
+  const days = Math.round((end - start) / 86_400_000) + 1;
+  if (days <= 62) return "daily";
+  if (days <= 366) return "weekly";
+  return "monthly";
+}
+
 export const seriesColumns: TableColumn<TrendRow>[] = [
+  { key: "comparison", label: "Comparison" },
   {
     key: "period_label",
     label: "Period",
@@ -37,8 +57,13 @@ export function formatAverage(value: string | number | null | undefined): string
     : "—";
 }
 
+function comparisonLabel(mode: TrendsMode, previous: boolean): string {
+  if (mode === "mtd") return previous ? "Previous month MTD" : "Current month MTD";
+  return previous ? "Previous period" : "Selected period";
+}
+
 function comparisonPeriodLabel(comparison: string, periodStart: string): string {
-  return `${comparison === "Previous month MTD" ? "Previous" : "Current"} · ${formatDateLabel(periodStart)}`;
+  return `${comparison.startsWith("Previous") ? "Previous" : "Current"} · ${formatDateLabel(periodStart)}`;
 }
 
 export function summarizeTrends(data: TrendsResponse | null) {
@@ -61,11 +86,14 @@ export function summarizeTrends(data: TrendsResponse | null) {
 
 export function buildTrendChartData(
   data: TrendsResponse | null,
-  previousData: TrendsResponse | null
+  previousData: TrendsResponse | null,
+  mode: TrendsMode
 ) {
+  const previousComparison = comparisonLabel(mode, true);
+  const currentComparison = comparisonLabel(mode, false);
   const sales: SalesTrendRow[] = [
-    ...(previousData?.series ?? []).map((row) => ({ ...row, comparison: "Previous month MTD" })),
-    ...(data?.series ?? []).map((row) => ({ ...row, comparison: "Current month MTD" })),
+    ...(previousData?.series ?? []).map((row) => ({ ...row, comparison: previousComparison })),
+    ...(data?.series ?? []).map((row) => ({ ...row, comparison: currentComparison })),
   ].map((row) => ({
     ...row,
     period_label: comparisonPeriodLabel(row.comparison, row.period_start),
@@ -75,12 +103,23 @@ export function buildTrendChartData(
     profit_per_bill: Number(row.profit_per_bill),
   }));
   const margin: MarginTrendRow[] = [
-    ...(previousData?.series ?? []).map((row) => ({ ...row, comparison: "Previous month MTD" })),
-    ...(data?.series ?? []).map((row) => ({ ...row, comparison: "Current month MTD" })),
+    ...(previousData?.series ?? []).map((row) => ({ ...row, comparison: previousComparison })),
+    ...(data?.series ?? []).map((row) => ({ ...row, comparison: currentComparison })),
   ].map((row) => ({
     period_start: row.period_start,
     period_label: comparisonPeriodLabel(row.comparison, row.period_start),
     gross_margin_percent: row.gross_margin_percent === null ? null : Number(row.gross_margin_percent),
+  }));
+  const yoy: YearOverYearRow[] = (data?.yoy_series ?? []).map((row) => ({
+    period_start: row.period_start,
+    previous_year_period_start: row.previous_year_period_start,
+    collected_revenue: Number(row.collected_revenue),
+    previous_year_collected_revenue: Number(row.previous_year_collected_revenue),
+  }));
+  const seasonality: SeasonalityRow[] = (data?.seasonality ?? []).map((row) => ({
+    ...row,
+    average_collected_revenue: Number(row.average_collected_revenue),
+    average_bill_count: Number(row.average_bill_count),
   }));
   const weekday = (data?.weekday_totals ?? []).map((row) => ({ ...row, bill_count: Number(row.bill_count) }));
   const festival: FestivalTrendRow[] = (data?.daily_revenue_series ?? []).map((row) => ({
@@ -101,7 +140,7 @@ export function buildTrendChartData(
     return row;
   });
 
-  return { sales, margin, weekday, festival, payment, maxHeatCount, heatmap };
+  return { sales, margin, yoy, seasonality, weekday, festival, payment, maxHeatCount, heatmap };
 }
 
 export type TrendChartData = ReturnType<typeof buildTrendChartData>;
