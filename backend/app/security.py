@@ -1,8 +1,10 @@
 """Access control for the API.
 
 Set TNM_BASIC_AUTH_USER and TNM_BASIC_AUTH_PASSWORD to require HTTP Basic
-authentication on every /api route (except /api/health). Browsers show a
-native login prompt for same-origin requests and then reuse the credentials.
+authentication on every /api route (except /api/health and the cron route).
+Browsers show a native login prompt for same-origin requests and then reuse
+the credentials. The daily cron route instead requires CRON_SECRET as a
+Bearer token on Vercel; local manual runs may omit it.
 
 When neither is set the API is open, which is only appropriate for local
 development. If the app detects it is running on Vercel with no credentials
@@ -16,6 +18,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 PUBLIC_PATHS = {"/", "/api/health"}
+CRON_PATH = "/api/cron/daily-summary"
 
 
 def _configured() -> tuple[str, str] | None:
@@ -24,6 +27,15 @@ def _configured() -> tuple[str, str] | None:
     if user and password:
         return user, password
     return None
+
+
+def cron_authorized(header: str) -> bool:
+    """Accept local manual runs, but require Vercel's bearer secret in production."""
+    secret = os.getenv("CRON_SECRET", "")
+    if not secret:
+        return not bool(os.getenv("VERCEL"))
+    scheme, _, token = header.partition(" ")
+    return scheme.lower() == "bearer" and hmac.compare_digest(token.encode(), secret.encode())
 
 
 def _credentials_match(header: str, expected: tuple[str, str]) -> bool:
@@ -55,6 +67,36 @@ class AuthMiddleware:
             await self.app(scope, receive, send)
             return
 
+        headers = dict(scope["headers"])
+        supplied = headers.get(b"authorization", b"").decode("latin-1")
+        if scope["path"] == CRON_PATH:
+            secret = os.getenv("CRON_SECRET", "")
+            if secret:
+                if cron_authorized(supplied):
+                    await self.app(scope, receive, send)
+                    return
+                response = JSONResponse(
+                    {"detail": "Invalid cron credentials."}, status_code=401,
+                )
+            elif os.getenv("VERCEL"):
+                response = JSONResponse(
+                    {"detail": "Cron authentication is not configured."},
+                    status_code=503,
+                )
+            else:
+                # Self-hosted local runs may use Basic auth when it is configured.
+                basic = _configured()
+                if basic is None or _credentials_match(supplied, basic):
+                    await self.app(scope, receive, send)
+                    return
+                response = JSONResponse(
+                    {"detail": "Authentication required."},
+                    status_code=401,
+                    headers={"WWW-Authenticate": 'Basic realm="TNM Dashboard"'},
+                )
+            await response(scope, receive, send)
+            return
+
         expected = _configured()
         if expected is None:
             if os.getenv("VERCEL"):
@@ -67,8 +109,6 @@ class AuthMiddleware:
             await self.app(scope, receive, send)
             return
 
-        headers = dict(scope["headers"])
-        supplied = headers.get(b"authorization", b"").decode("latin-1")
         if _credentials_match(supplied, expected):
             await self.app(scope, receive, send)
             return

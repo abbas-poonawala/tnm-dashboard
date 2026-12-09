@@ -19,6 +19,7 @@ import {
   getSalesSummary,
   getTransaction,
   getTransactions,
+  exportPath,
   type Transaction,
 } from "../services/api";
 
@@ -173,6 +174,10 @@ export default function Transactions() {
             data={transactions}
             rowKey={(row) => `${row.sheet_row}-${row.bill_no ?? "missing"}`}
             pagination={false}
+            exportFileName="tnm-transactions.csv"
+            exportPath={exportPath("transactions", {
+              search: search.trim(), payment_mode: paymentMode === "all" ? "" : paymentMode,
+            })}
             initialPageSize={pageSize}
             emptyMessage={
               total === 0 && !search && paymentMode === "all"
@@ -216,6 +221,7 @@ export default function Transactions() {
             columns={issueColumns}
             data={salesIssuesResource.data.issues}
             rowKey={(row) => row.id}
+            exportFileName="tnm-sales-data-quality.csv"
             emptyMessage="No sales data-quality issues were reported."
           />
         )}

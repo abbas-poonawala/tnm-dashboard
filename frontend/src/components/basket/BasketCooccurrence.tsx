@@ -1,4 +1,5 @@
 import StateMessage from "../StateMessage";
+import CsvExportButton from "../CsvExportButton";
 import { formatCount } from "../../lib/format";
 import type { ProductAffinityCooccurrence } from "../../services/api";
 
@@ -27,8 +28,21 @@ export default function BasketCooccurrence({
   const exclusionLabel = `${formatCount(data.excluded_item_count)} articles excluded by the top-30 limit`;
   const accessibleLabel = `Co-occurrence for the top ${formatCount(data.items.length)} articles. Strongest pair: ${strongest.left} and ${strongest.right}, appearing in ${formatCount(strongest.count)} bills. ${exclusionLabel}.`;
 
+  const exportRows = data.items.map((left, rowIndex) => ({
+    article: left,
+    ...Object.fromEntries(data.items.map((right, columnIndex) => [
+      right, data.matrix[rowIndex]?.[columnIndex] ?? 0,
+    ])),
+  }));
+
   return (
     <figure className="chart-card trends-cooccurrence-card" aria-label={accessibleLabel}>
+      <div className="raw-table-export">
+        <CsvExportButton filename="tnm-basket-cooccurrence.csv" columns={[
+          { key: "article", label: "Article" },
+          ...data.items.map((item) => ({ key: item, label: item })),
+        ]} rows={exportRows} />
+      </div>
       <div className="trends-heatmap trends-cooccurrence-scroll">
         <table className="trends-cooccurrence">
           <caption className="trends-cooccurrence-caption">

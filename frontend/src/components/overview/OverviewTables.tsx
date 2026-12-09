@@ -4,7 +4,8 @@ import FilterBar from "../FilterBar";
 import SectionHeader from "../SectionHeader";
 import StateMessage from "../StateMessage";
 import { formatCount } from "../../lib/format";
-import type { OverviewAnalytics, Product } from "../../services/api";
+import { useAnalyticsDateRange } from "../../context/AnalyticsDateRangeContext";
+import { exportPath, type OverviewAnalytics, type Product } from "../../services/api";
 import {
   categoryColumns,
   stockColumns,
@@ -25,6 +26,7 @@ export default function OverviewTables({
   catalogueError,
 }: OverviewTablesProps) {
   const [search, setSearch] = useState("");
+  const { range } = useAnalyticsDateRange();
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return products;
@@ -43,6 +45,8 @@ export default function OverviewTables({
           columns={categoryColumns}
           data={overview.category_breakdown}
           rowKey={(row) => row.category}
+          exportFileName="tnm-category-breakdown.csv"
+          exportPath={exportPath("overview-categories", range)}
           emptyMessage="No category sales are available for this date range."
         />
       </section>
@@ -56,6 +60,8 @@ export default function OverviewTables({
           columns={topProductColumns}
           data={overview.top_products}
           rowKey={(row) => `${row.category}-${row.item}-${row.shade}`}
+          exportFileName="tnm-top-products.csv"
+          exportPath={exportPath("overview-products", range)}
           emptyMessage="No matched product sales are available for this date range."
         />
       </section>

@@ -10,6 +10,7 @@ import { useApiResource } from "../hooks/useApiResource";
 import { formatCount } from "../lib/format";
 import {
   getRestockingData,
+  exportPath,
   type RestockingData,
 } from "../services/api";
 import { RefreshCw } from "lucide-react";
@@ -163,6 +164,8 @@ export default function Restocking() {
             columns={columns}
             data={result.items}
             rowKey={(row) => `${row.category}-${row.item}-${row.shade}`}
+            exportFileName="tnm-restocking.csv"
+            exportPath={exportPath("restocking", { category, search })}
             emptyMessage="No items with Hooks alerts match these filters."
           />
           {result.total > 100 && (

@@ -17,6 +17,7 @@ import {
 } from "../lib/format";
 import {
   getProfitabilityAnalytics,
+  exportPath,
   type ProfitabilityAnalytics,
 } from "../services/api";
 import { RefreshCw } from "lucide-react";
@@ -211,6 +212,8 @@ export default function Profitability() {
               columns={columns}
               data={result.products}
               rowKey={(row) => `${row.category}-${row.item}-${row.shade}`}
+              exportFileName="tnm-product-profitability.csv"
+              exportPath={exportPath("profitability", { ...range, category, item })}
               emptyMessage="No matched product lines are available for this date range and filter."
             />
             {result.total > 100 && (

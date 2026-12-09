@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import DataQualityNotice from "../DataQualityNotice";
+import CsvExportButton from "../CsvExportButton";
 import MetricCard from "../MetricCard";
 import SectionHeader from "../SectionHeader";
 import StateMessage from "../StateMessage";
@@ -62,6 +63,13 @@ export default function CustomerCohorts() {
     0
   );
   const offsets = Array.from({ length: maxOffset + 1 }, (_, index) => index);
+  const exportRows = result.cohorts.map((cohort) => ({
+    first_visit: cohort.cohort_month,
+    customers: cohort.cohort_size,
+    ...Object.fromEntries(offsets.map((offset) => [
+      `month_${offset}_retention_percent`, cohort.retention[offset]?.retention_percent,
+    ])),
+  }));
 
   return (
     <>
@@ -81,6 +89,13 @@ export default function CustomerCohorts() {
         <StateMessage variant="empty">No first-visit cohorts are available.</StateMessage>
       ) : (
         <div className="customer-cohort-card">
+          <div className="raw-table-export">
+            <CsvExportButton filename="tnm-customer-cohorts.csv" columns={[
+              { key: "first_visit", label: "First visit" },
+              { key: "customers", label: "Customers" },
+              ...offsets.map((offset) => ({ key: `month_${offset}_retention_percent`, label: `M${offset} retention %` })),
+            ]} rows={exportRows} />
+          </div>
           <div className="customer-cohort-scroll" tabIndex={0} aria-label="Scrollable cohort retention heatmap">
             <table className="customer-cohort-table">
               <caption>
