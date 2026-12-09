@@ -273,18 +273,13 @@ def _compute_affinity(
     for group, count in counts_by_size.get(2, {}).items():
         left, right = group
         if matches_search(group):
-            recommendations.extend((
-                {
-                    "product": display_items[left],
-                    "suggested_product": display_items[right],
-                    "count": count,
-                },
-                {
-                    "product": display_items[right],
-                    "suggested_product": display_items[left],
-                    "count": count,
-                },
-            ))
+            # Groups are sorted by normalized article identity. Emit one
+            # stable direction so a pair cannot inflate recommendation counts.
+            recommendations.append({
+                "product": display_items[left],
+                "suggested_product": display_items[right],
+                "count": count,
+            })
     recommendations.sort(key=lambda row: (
         -row["count"],
         row["product"].casefold(),

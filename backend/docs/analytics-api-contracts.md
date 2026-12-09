@@ -53,9 +53,9 @@ Query parameters:
 Unknown combination types and invalid date ranges return HTTP 422. Shade
 details list the variants recorded for each article in the selected date
 range; they do not affect article identity or ranking. Combinations and
-recommendations are ranked by distinct bill count, then combination size and article names
-(for combinations), or article names (for recommendations). Each qualifying
-pair produces recommendations in both directions.
+recommendations are ranked by distinct bill count, then article names. Each
+qualifying pair produces one recommendation, anchored on the first article in
+normalized alphabetical order, so reciprocal rows cannot inflate counts.
 
 ```json
 {
