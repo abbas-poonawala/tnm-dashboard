@@ -125,6 +125,7 @@ def api_snapshot(monkeypatch):
     monkeypatch.setattr("app.services.customers.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.trends.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.products.get_data_cache", lambda: cache)
+    monkeypatch.setattr("app.services.market_basket.get_data_cache", lambda: cache)
     return snapshot
 
 
@@ -202,6 +203,18 @@ def test_trends_api_validates_grain_and_returns_series(api_snapshot):
 
     assert invalid_status == 422
     assert invalid_payload["detail"][0]["loc"][-1] == "grain"
+
+
+def test_product_affinity_api_includes_cooccurrence_matrix(api_snapshot):
+    status, payload = _get(app, "/api/analytics/product-affinity", "min_bills=2")
+
+    assert status == 200
+    assert payload["co_occurrence"] == {
+        "items": [],
+        "matrix": [],
+        "truncated": False,
+        "excluded_item_count": 0,
+    }
 
 
 def test_inventory_metrics_api_uses_selected_range(api_snapshot):

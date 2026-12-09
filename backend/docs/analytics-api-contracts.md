@@ -57,6 +57,11 @@ recommendations are ranked by distinct bill count, then article names. Each
 qualifying pair produces one recommendation, anchored on the first article in
 normalized alphabetical order, so reciprocal rows cannot inflate counts.
 
+`co_occurrence` contains the top 30 articles by bill frequency among the
+filtered qualifying pairs. Its square matrix is symmetric: off-diagonal cells
+count bills containing both articles, diagonal cells count bills containing
+the article, and `excluded_item_count` reports articles omitted by the cap.
+
 ```json
 {
   "status": "completed",
@@ -83,7 +88,13 @@ normalized alphabetical order, so reciprocal rows cannot inflate counts.
     "product": "Article A",
     "suggested_product": "Article B",
     "count": 3
-  }]
+  }],
+  "co_occurrence": {
+    "items": ["Article A", "Article B"],
+    "matrix": [[3, 3], [3, 3]],
+    "truncated": false,
+    "excluded_item_count": 0
+  }
 }
 ```
 

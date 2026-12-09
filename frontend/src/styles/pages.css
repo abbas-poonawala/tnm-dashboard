@@ -67,6 +67,105 @@
   background: var(--chart-1);
   color: var(--color-surface);
 }
+
+.trends-cooccurrence-card {
+  padding: 18px 18px 12px;
+}
+
+.trends-cooccurrence-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.trends-cooccurrence {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.trends-cooccurrence caption {
+  padding: 8px 6px 12px;
+  color: var(--color-muted);
+  font-size: 11px;
+  text-align: left;
+}
+
+.trends-cooccurrence th,
+.trends-cooccurrence td {
+  padding: 0;
+  text-align: center;
+}
+
+.trends-cooccurrence thead th {
+  width: 30px;
+  min-width: 30px;
+  height: 118px;
+  vertical-align: bottom;
+  color: var(--color-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.trends-cooccurrence thead th span {
+  display: inline-block;
+  max-height: 108px;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+
+.trends-cooccurrence tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 170px;
+  max-width: 170px;
+  padding: 4px 8px;
+  overflow: hidden;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trends-cooccurrence .trends-cooccurrence-corner {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 170px;
+  height: auto;
+  padding: 6px 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.trends-cooccurrence-diagonal {
+  outline: 1px solid var(--border-strong);
+  background: var(--color-green-soft);
+  color: var(--color-green);
+}
+
+@media (max-width: 550px) {
+  .trends-cooccurrence-card {
+    padding: 14px 10px 10px;
+  }
+
+  .trends-cooccurrence tbody th,
+  .trends-cooccurrence .trends-cooccurrence-corner {
+    width: 130px;
+    min-width: 130px;
+    max-width: 130px;
+  }
+}
 /* authentication */
 
 .login-page {
