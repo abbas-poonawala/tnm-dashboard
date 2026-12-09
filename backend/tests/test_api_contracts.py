@@ -181,6 +181,27 @@ def test_customer_api_keeps_partial_search_pagination_and_unpaged_summary(api_sn
     }
 
 
+def test_profitability_api_adds_waterfall_trend_leakage_and_margin_pareto(api_snapshot):
+    status, payload = _get(
+        app,
+        "/api/analytics/profitability",
+        "start_date=2026-12-01&end_date=2026-12-02",
+    )
+
+    assert status == 200
+    assert payload["summary"]["matched_product_revenue"] == "230"
+    assert payload["summary"]["recorded_item_profit"] == "50"
+    assert payload["waterfall"]["gross_profit"] == "50"
+    assert payload["waterfall"]["gross_profit_variance"] == "0"
+    assert payload["waterfall"]["profit_after_charges"] == "40"
+    assert payload["margin_trend"]["grain"] == "daily"
+    assert len(payload["margin_trend"]["series"]) == 2
+    assert payload["discount_leakage"]["matched_line_count"] == 2
+    assert payload["discount_leakage"]["sold_revenue"] == "230"
+    assert payload["margin_pareto"]["total_profit"] == "50"
+    assert payload["margin_pareto"]["products"][-1]["cumulative_profit_percent"] == "100.00"
+
+
 def test_customer_analytics_routes_return_each_group(api_snapshot):
     segment_status, segments = _get(
         app,
