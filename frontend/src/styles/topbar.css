@@ -1,3 +1,4 @@
+/* topbar: page context, date controls, connection status, and sign out. */
 
 .topbar {
   min-height: 88px;
@@ -10,7 +11,7 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-/* Page heading */
+/* page heading */
 
 .topbar-heading {
   min-width: 0;
@@ -20,7 +21,7 @@
   margin: 0 0 7px;
   color: var(--color-muted);
   font-family: var(--font-ui);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -37,7 +38,7 @@
   text-transform: none;
 }
 
-/* Right-side controls */
+/* right-side controls */
 
 .topbar-actions {
   display: flex;
@@ -52,7 +53,7 @@
   gap: 8px;
   color: var(--color-muted);
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
   white-space: nowrap;
@@ -83,7 +84,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -116,4 +117,24 @@
     flex-wrap: wrap;
     gap: 12px;
   }
+}
+/* topbar authentication action */
+
+.topbar-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-muted);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.topbar-logout:hover {
+  background: var(--color-canvas);
 }

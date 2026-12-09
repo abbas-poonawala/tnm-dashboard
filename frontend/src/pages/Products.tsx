@@ -1,29 +1,13 @@
 
 import { useCallback, useMemo, useState } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  RefreshCw,
-} from "lucide-react";
-import {
-  flexRender,
-  getCoreRowModel,
-  getExpandedRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  useReactTable,
-  type ColumnDef,
-  type SortingState,
-} from "@tanstack/react-table";
+import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
+import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
+import ServerPagination from "../components/ServerPagination";
+import StateMessage from "../components/StateMessage";
 
 import DataTable, { type TableColumn } from "../components/DataTable";
-import FilterToolbar from "../components/FilterToolbar";
+import FilterBar from "../components/FilterBar";
+import RankedBarChart from "../components/charts/RankedBarChart";
 import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
 import MetricCard from "../components/MetricCard";
@@ -32,46 +16,32 @@ import { Button } from "../components/ui/button";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useCatalogue } from "../context/CatalogueContext";
 import { useApiResource } from "../hooks/useApiResource";
+import { useFilteredRows } from "../hooks/useFilteredRows";
 import {
+  getPareto,
   getProductAnalytics,
+  getProductMargin,
+  getProductRollup,
   type Product,
+  type ProductLevel,
   type ProductAnalyticsRow,
+  type ProductRollupLevel,
+  type ProductRollupRow,
 } from "../services/api";
+import { loadSettings } from "../lib/settings";
 import {
   analyticsQualityWarnings,
   formatCount,
   formatCurrency,
+  formatItemShade,
+  mergeWarnings,
 } from "../lib/format";
-import { getPareto } from "../services/api";
-import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 interface ProductRow extends Product {
   id: string;
   is_group: boolean;
   variant_count: number;
   subRows?: ProductRow[];
-}
-
-const numericColumnIds = new Set<string>([
-  "packet_size",
-  "cash_price",
-  "gpay_price",
-  "hook_stock",
-  "upind",
-  "uppack",
-  "hook_bhiwandi",
-]);
-
-function formatNumber(value: number | null): string {
-  return value === null ? "—" : value.toLocaleString("en-IN");
-}
-
-function formatMoney(value: number | null): string {
-  return value === null
-    ? "—"
-    : `₹${value.toLocaleString("en-IN", {
-        maximumFractionDigits: 2,
-      })}`;
 }
 
 function completeTotal(values: (number | null)[]): number | null {
@@ -94,8 +64,8 @@ function priceRange(values: (number | null)[]): string {
   const maximum = Math.max(...available);
 
   return minimum === maximum
-    ? formatMoney(minimum)
-    : `${formatMoney(minimum)} – ${formatMoney(maximum)}`;
+    ? formatCurrency(minimum)
+    : `${formatCurrency(minimum)} – ${formatCurrency(maximum)}`;
 }
 
 function buildProductRows(products: Product[]): ProductRow[] {
@@ -166,11 +136,11 @@ export default function Products() {
   const [analyticsItemDraft, setAnalyticsItemDraft] = useState("");
   const [analyticsItem, setAnalyticsItem] = useState("");
   const [analyticsOffset, setAnalyticsOffset] = useState(0);
+  const [marginLevel, setMarginLevel] = useState<ProductLevel>("product");
+  const [rollupLevel, setRollupLevel] = useState<ProductRollupLevel>("item");
+  const [marginTarget] = useState(() => loadSettings().marginTarget);
   const [selectedAnalyticsProduct, setSelectedAnalyticsProduct] =
     useState<ProductAnalyticsRow | null>(null);
-  const [sorting, setSorting] = useState<SortingState>([
-    { id: "item", desc: false },
-  ]);
 
   const fetchProductAnalytics = useCallback(
     () =>
@@ -193,26 +163,74 @@ export default function Products() {
   const paretoRows = useMemo(
     () =>
       (paretoData?.products ?? []).map((row) => ({
-        name: `${row.item} ${row.shade}`,
-        revenue: Number(row.matched_product_revenue),
-        cumulative: row.cumulative_percent === null ? null : Number(row.cumulative_percent),
+        name: formatItemShade(row.item, row.shade),
+        value: Number(row.matched_product_revenue),
+        cumulative:
+          row.cumulative_percent === null
+            ? null
+            : Number(row.cumulative_percent),
       })),
     [paretoData]
   );
-  const [paretoSearch, setParetoSearch] = useState("");
-  const [paretoTopN, setParetoTopN] = useState<number | "all">("all");
-
-  const filteredParetoRows = useMemo(() => {
-    const query = paretoSearch.trim().toLowerCase();
-    const matches = paretoRows.filter(
-      (row) => !query || row.name.toLowerCase().includes(query)
-    );
-    return paretoTopN === "all" ? matches : matches.slice(0, paretoTopN);
-  }, [paretoRows, paretoSearch, paretoTopN]);
+  const {
+    filtered: filteredParetoRows,
+    search: paretoSearch,
+    setSearch: setParetoSearch,
+    topN: paretoTopN,
+    setTopN: setParetoTopN,
+  } = useFilteredRows(paretoRows);
+  const fetchMargin = useCallback(
+    () => getProductMargin({ ...range, level: marginLevel }),
+    [range, marginLevel]
+  );
+  const marginResource = useApiResource(
+    `product-margin:${rangeKey}:${marginLevel}`,
+    fetchMargin
+  );
+  const marginRows = useMemo(
+    () =>
+      (marginResource.data?.rows ?? []).map((row) => ({
+        name: row.name,
+        tooltipLabel: formatItemShade(row.name, row.shade),
+        value: row.margin_percent === null ? null : Number(row.margin_percent),
+      })),
+    [marginResource.data]
+  );
+  const {
+    filtered: filteredMarginRows,
+    search: marginSearch,
+    setSearch: setMarginSearch,
+    topN: marginTopN,
+    setTopN: setMarginTopN,
+  } = useFilteredRows(marginRows);
+  const fetchRollup = useCallback(
+    () => getProductRollup({ ...range, level: rollupLevel }),
+    [range, rollupLevel]
+  );
+  const rollupResource = useApiResource(
+    `product-rollup:${rangeKey}:${rollupLevel}`,
+    fetchRollup
+  );
+  const rollupRows = rollupResource.data?.rows ?? [];
+  const scatterRows = rollupRows
+    .filter((row) => row.recorded_margin_percent !== null && Number(row.matched_product_revenue) > 0)
+    .map((row) => ({
+      ...row,
+      name: formatItemShade(row.item, row.shade),
+      revenue: Number(row.matched_product_revenue),
+      margin: Number(row.recorded_margin_percent),
+    }));
   const productAnalytics = analyticsResource.data;
-  const productWarnings = productAnalytics
-    ? analyticsQualityWarnings(productAnalytics.data_quality)
-    : [];
+  const productWarnings = useMemo(
+    () =>
+      mergeWarnings(
+        productAnalytics ? analyticsQualityWarnings(productAnalytics.data_quality) : [],
+        paretoData ? analyticsQualityWarnings(paretoData.data_quality) : [],
+        marginResource.data ? analyticsQualityWarnings(marginResource.data.data_quality) : [],
+        rollupResource.data ? analyticsQualityWarnings(rollupResource.data.data_quality) : []
+      ),
+    [productAnalytics, paretoData, marginResource.data, rollupResource.data]
+  );
 
   const categories = useMemo(
     () =>
@@ -281,72 +299,58 @@ export default function Products() {
     [filteredProducts]
   );
 
-  const columns = useMemo<ColumnDef<ProductRow>[]>(
+  const columns = useMemo<TableColumn<ProductRow>[]>(
     () => [
       {
-        accessorKey: "item",
-        header: "Product",
-        cell: ({ row }) => {
-          const product = row.original;
-
-          if (product.is_group) {
-            return (
-              <div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={row.getToggleExpandedHandler()}
-                  aria-expanded={row.getIsExpanded()}
-                  aria-label={
-                    row.getIsExpanded()
-                      ? "Collapse variants"
-                      : "Expand variants"
-                  }
-                >
-                  {row.getIsExpanded() ? (
-                    <ChevronDown aria-hidden="true" />
-                  ) : (
-                    <ChevronRight aria-hidden="true" />
-                  )}
-                </Button>{" "}
-                <strong>{product.item}</strong>
-                <span className="data-message">
-                  {" "}({product.variant_count} shades)
-                </span>
-              </div>
-            );
-          }
-
-          return product.item;
-        },
-      },
-      {
-        accessorKey: "category",
-        header: "Category",
-        cell: ({ row }) =>
-          row.original.category || "—",
-      },
-      {
-        accessorKey: "sub_category",
-        header: "Subcategory",
-        cell: ({ row }) =>
-          row.original.sub_category || "—",
-      },
-      {
-        accessorKey: "shade",
-        header: "Shade / Variant",
-        cell: ({ row }) => {
-          const product = row.original;
-
-          if (product.is_group) return "—";
+        key: "item",
+        label: "Product",
+        render: (_value, row, { isExpanded, toggleExpanded }) => {
+          if (!row.is_group) return row.item;
 
           return (
             <div>
-              {product.shade || "—"}
-              {product.original_shade_number && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={toggleExpanded}
+                aria-expanded={isExpanded}
+                aria-label={isExpanded ? "Collapse variants" : "Expand variants"}
+              >
+                {isExpanded ? (
+                  <ChevronDown aria-hidden="true" />
+                ) : (
+                  <ChevronRight aria-hidden="true" />
+                )}
+              </Button>{" "}
+              <strong>{row.item}</strong>
+              <span className="data-message"> ({row.variant_count} shades)</span>
+            </div>
+          );
+        },
+      },
+      {
+        key: "category",
+        label: "Category",
+        render: (_value, row) => row.category || "—",
+      },
+      {
+        key: "sub_category",
+        label: "Subcategory",
+        render: (_value, row) => row.sub_category || "—",
+      },
+      {
+        key: "shade",
+        label: "Shade / variant",
+        render: (_value, row) => {
+          if (row.is_group) return "—";
+
+          return (
+            <div>
+              {row.shade || "—"}
+              {row.original_shade_number && (
                 <div className="data-message">
-                  Original no. {product.original_shade_number}
+                  Original no. {row.original_shade_number}
                 </div>
               )}
             </div>
@@ -354,87 +358,74 @@ export default function Products() {
         },
       },
       {
-        accessorKey: "barcode",
-        header: "Barcode",
-        cell: ({ row }) =>
-          row.original.is_group
-            ? "—"
-            : row.original.barcode || "—",
+        key: "barcode",
+        label: "Barcode",
+        render: (_value, row) =>
+          row.is_group ? "—" : row.barcode || "—",
       },
       {
-        accessorKey: "packet_size",
-        header: "Packet Size",
-        cell: ({ row }) =>
-          formatNumber(row.original.packet_size),
+        key: "packet_size",
+        label: "Packet size",
+        align: "right",
+        render: (value) => formatCount(value as number | string | null),
       },
       {
-        id: "cash_price",
-        header: "Cash Price",
-        cell: ({ row }) => {
-          const product = row.original;
-
-          return product.is_group
-            ? priceRange(
-                product.subRows?.map((variant) => variant.cash_price) ?? []
-              )
-            : formatMoney(product.cash_price);
-        },
+        key: "cash_price",
+        label: "Cash price",
+        align: "right",
+        render: (_value, row) =>
+          row.is_group
+            ? priceRange(row.subRows?.map((variant) => variant.cash_price) ?? [])
+            : formatCurrency(row.cash_price),
       },
       {
-        id: "gpay_price",
-        header: "GPay Price",
-        cell: ({ row }) => {
-          const product = row.original;
-
-          if (product.is_group) {
-            return priceRange(
-              product.subRows?.map((variant) => variant.gpay_price) ?? []
-            );
+        key: "gpay_price",
+        label: "GPay price",
+        align: "right",
+        render: (_value, row) => {
+          if (row.is_group) {
+            return priceRange(row.subRows?.map((variant) => variant.gpay_price) ?? []);
           }
 
           return (
             <div>
-              {formatMoney(product.gpay_price)}
-              {product.gpay_price_fallback && (
-                <div className="data-message">
-                  Cash price fallback
-                </div>
+              {formatCurrency(row.gpay_price)}
+              {row.gpay_price_fallback && (
+                <div className="data-message">Cash price fallback</div>
               )}
             </div>
           );
         },
       },
       {
-        accessorKey: "hook_stock",
-        header: "Hook Stock",
-        cell: ({ row }) =>
-          formatNumber(row.original.hook_stock),
+        key: "hook_stock",
+        label: "Hook stock",
+        align: "right",
+        render: (value) => formatCount(value as number | string | null),
       },
       {
-        accessorKey: "upind",
-        header: "UpIND",
-        cell: ({ row }) =>
-          formatNumber(row.original.upind),
+        key: "upind",
+        label: "UpIND",
+        align: "right",
+        render: (value) => formatCount(value as number | string | null),
       },
       {
-        accessorKey: "uppack",
-        header: "UpPACK",
-        cell: ({ row }) =>
-          formatNumber(row.original.uppack),
+        key: "uppack",
+        label: "UpPACK",
+        align: "right",
+        render: (value) => formatCount(value as number | string | null),
       },
       {
-        accessorKey: "hook_bhiwandi",
-        header: "Bhiwandi",
-        cell: ({ row }) =>
-          formatNumber(row.original.hook_bhiwandi),
+        key: "hook_bhiwandi",
+        label: "Bhiwandi",
+        align: "right",
+        render: (value) => formatCount(value as number | string | null),
       },
       {
-        accessorKey: "alerts",
-        header: "Alerts",
-        cell: ({ row }) =>
-          row.original.is_group
-            ? "—"
-            : row.original.alerts?.trim() || "—",
+        key: "alerts",
+        label: "Alerts",
+        render: (_value, row) =>
+          row.is_group ? "—" : row.alerts?.trim() || "—",
       },
     ],
     []
@@ -490,22 +481,15 @@ export default function Products() {
     },
   ];
 
-  const table = useReactTable({
-    data: rows,
-    columns,
-    state: { sorting },
-    onSortingChange: setSorting,
-    getSubRows: (row) => row.subRows,
-    getCoreRowModel: getCoreRowModel(),
-    getExpandedRowModel: getExpandedRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: {
-      pagination: {
-        pageSize: 25,
-      },
-    },
-  });
+  const rollupColumns: TableColumn<ProductRollupRow>[] = [
+    { key: "category", label: "Category" },
+    { key: "item", label: "Product", render: (_value, row) => formatItemShade(row.item, row.shade) },
+    { key: "matched_product_revenue", label: "Revenue", align: "right", render: (value) => formatCurrency(value as string) },
+    { key: "category_share_percent", label: "Category share", align: "right", render: (value) => value === null ? "—" : `${value}%` },
+    { key: "shade_concentration_percent", label: "Top shade share", align: "right", render: (value) => value === null ? "—" : `${value}%` },
+    { key: "units_per_day", label: "Units / day", align: "right", render: (value) => value === null ? "—" : formatCount(value as string) },
+    { key: "stock_value_at_cost", label: "Stock value at cost", align: "right", render: (value) => formatCurrency(value as string | null) },
+  ];
 
   const totalProducts = new Set(
     products.map((product) => product.item)
@@ -554,29 +538,30 @@ export default function Products() {
         title="Product overview"
         description="A summary of your registered Hooks catalogue"
       />
+      <DataQualityNotice warnings={productWarnings} />
 
       <div className="metrics-grid">
         <MetricCard
           label="Products"
-          value={loading ? "—" : formatNumber(totalProducts)}
+          value={loading ? "—" : formatCount(totalProducts)}
           detail="Distinct registered items"
         />
 
         <MetricCard
           label="Shade / variant records"
-          value={loading ? "—" : formatNumber(products.length)}
+          value={loading ? "—" : formatCount(products.length)}
           detail="Records across the catalogue"
         />
 
         <MetricCard
           label="Categories"
-          value={loading ? "—" : formatNumber(totalCategories)}
+          value={loading ? "—" : formatCount(totalCategories)}
           detail="Including unassigned records"
         />
 
         <MetricCard
           label="Filtered records"
-          value={loading ? "—" : formatNumber(filteredProducts.length)}
+          value={loading ? "—" : formatCount(filteredProducts.length)}
           detail="Matching current filters"
         />
       </div>
@@ -584,71 +569,101 @@ export default function Products() {
         <SectionHeader title="Revenue concentration" description="Products ranked by revenue, with cumulative share" />
         {paretoData && (
           <>
-          <div className="analytics-filter-toolbar">
-            <label>
-              <span>Search product</span>
-              <input
-                type="text"
-                value={paretoSearch}
-                onChange={(event) => setParetoSearch(event.target.value)}
-                placeholder="Search by article or shade"
-              />
-            </label>
-            <label>
-              <span>Show</span>
-              <select
-                value={paretoTopN}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setParetoTopN(value === "all" ? "all" : parseInt(value));
-                }}
-              >
-                <option value="all">All</option>
-                <option value={5}>Top 5</option>
-                <option value={10}>Top 10</option>
-                <option value={20}>Top 20</option>
-                <option value={50}>Top 50</option>
-              </select>
-            </label>
-          </div>
-          <DataQualityNotice warnings={analyticsQualityWarnings(paretoData.data_quality)} />
-          <div className="analytics-chart">
-            <ResponsiveContainer width="100%" height={320}>
-              <ComposedChart data={filteredParetoRows}>
-                <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
-                <XAxis dataKey="name" hide />
-                <YAxis yAxisId="left" />
-                <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" />
-                <Tooltip />
-                <Bar yAxisId="left" dataKey="revenue" fill="var(--chart-1)" name="Revenue" />
-                <Line yAxisId="right" dataKey="cumulative" stroke="var(--color-amber)" name="Cumulative %" dot={false} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
+          <FilterBar
+            searchValue={paretoSearch}
+            onSearchChange={setParetoSearch}
+            searchLabel="Search product"
+            searchPlaceholder="Search by article or shade"
+            searchType="text"
+            topN={paretoTopN}
+            onTopNChange={setParetoTopN}
+            topNOptions={[5, 10, 20, 50]}
+          />
+          <RankedBarChart
+            rows={filteredParetoRows}
+            height={320}
+            showCumulative
+            valueLabel="Revenue"
+          />
         </>
       )}
     </section>
+      <section className="overview-table-section">
+        <SectionHeader title="Margin by product or category" description={`Recorded item profit as a share of matched revenue. Target: ${marginTarget}%.`} />
+        {marginResource.loading && <StateMessage variant="loading">Loading margin analytics...</StateMessage>}
+        {marginResource.error && <StateMessage variant="error" title="Could not load margin analytics.">{marginResource.error}</StateMessage>}
+        {marginResource.data && (
+          <>
+            <FilterBar
+              searchValue={marginSearch}
+              onSearchChange={setMarginSearch}
+              topN={marginTopN}
+              onTopNChange={setMarginTopN}
+              filters={
+                <label>
+                  <span>Level</span>
+                  <select
+                    value={marginLevel}
+                    onChange={(event) => setMarginLevel(event.target.value as ProductLevel)}
+                    aria-label="Margin level"
+                  >
+                    <option value="product">Product</option>
+                    <option value="category">Category</option>
+                  </select>
+                </label>
+              }
+            />
+            <RankedBarChart rows={filteredMarginRows} unit="%" target={marginTarget} targetLabel={`Target ${marginTarget}%`} valueLabel="Margin" height={360} />
+          </>
+        )}
+      </section>
+      <section className="overview-table-section">
+        <SectionHeader title="Item and shade rollup" description="Revenue, category share, velocity, concentration and stock value" />
+        {rollupResource.loading && <StateMessage variant="loading">Loading product rollup...</StateMessage>}
+        {rollupResource.error && <StateMessage variant="error" title="Could not load product rollup.">{rollupResource.error}</StateMessage>}
+        {rollupResource.data && (
+          <>
+            <div className="analytics-filter-toolbar">
+              <label><span>Level</span><select value={rollupLevel} onChange={(event) => setRollupLevel(event.target.value as ProductRollupLevel)} aria-label="Product rollup level">
+                <option value="item">Item</option><option value="shade">Shade</option>
+              </select></label>
+            </div>
+            <DataTable columns={rollupColumns} data={rollupRows} rowKey={(row) => `${row.category}-${row.item}-${row.shade ?? "item"}`} emptyMessage="No products match this period." />
+            <div
+              className="analytics-chart"
+              role="img"
+              aria-label={`Revenue versus margin for ${scatterRows.length} product records.`}
+            >
+              <ResponsiveContainer width="100%" height={320}>
+                <ScatterChart>
+                  <CartesianGrid stroke="var(--border-subtle)" />
+                  <XAxis dataKey="revenue" name="Revenue" tickFormatter={(value: number) => formatCurrency(value)} />
+                  <YAxis dataKey="margin" name="Margin" unit="%" />
+                  <Tooltip formatter={(value, name) => name === "Revenue" ? formatCurrency(Number(value)) : `${Number(value).toFixed(2)}%`} />
+                  <Scatter data={scatterRows} fill="var(--chart-1)" />
+                </ScatterChart>
+              </ResponsiveContainer>
+            </div>
+          </>
+        )}
+      </section>
       <section className="overview-table-section">
         <SectionHeader
           title="Product sales analytics"
           description="Select a category, article and shade to inspect recorded sales performance"
         />
         {analyticsResource.loading && (
-          <p className="data-message" role="status">
+          <StateMessage variant="loading">
             Loading product analytics...
-          </p>
+          </StateMessage>
         )}
         {analyticsResource.error && (
-          <div className="data-error" role="alert">
-            <p>Product analytics could not be loaded.</p>
-            <p>{analyticsResource.error}</p>
-          </div>
+          <StateMessage variant="error" title="Could not load product analytics.">
+            {analyticsResource.error}
+          </StateMessage>
         )}
         {productAnalytics && (
           <>
-            <DataQualityNotice
-              warnings={productWarnings}
-            />
             <div className="analytics-filter-toolbar">
               <label>
                 <span>Category</span>
@@ -703,33 +718,13 @@ export default function Products() {
               emptyMessage="No product sales match these filters."
             />
             {productAnalytics.total > 100 && (
-              <div className="transaction-server-pagination">
-                <span>
-                  Showing {formatCount(analyticsOffset + 1)}–
-                  {formatCount(Math.min(analyticsOffset + 100, productAnalytics.total))} of{" "}
-                  {formatCount(productAnalytics.total)}
-                </span>
-                <div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={analyticsOffset === 0 || analyticsResource.loading}
-                    onClick={() => setAnalyticsOffset(Math.max(0, analyticsOffset - 100))}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={analyticsOffset + 100 >= productAnalytics.total || analyticsResource.loading}
-                    onClick={() => setAnalyticsOffset(analyticsOffset + 100)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
+              <ServerPagination
+                offset={analyticsOffset}
+                pageSize={100}
+                total={productAnalytics.total}
+                loading={analyticsResource.loading}
+                onOffsetChange={setAnalyticsOffset}
+              />
             )}
             {selectedAnalyticsProduct && (
               <aside className="analytics-product-detail">
@@ -772,260 +767,87 @@ export default function Products() {
         <SectionHeader
           title="All products"
           description="Expand a product to inspect its individual shades and variants"
-        />
+          action={
+            <FilterBar
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search product, shade or barcode..."
+              filters={
+                <>
+                  <select
+                    value={categoryFilter}
+                    onChange={(event) => {
+                      setCategoryFilter(event.target.value);
+                      setSubCategoryFilter("all");
+                    }}
+                    aria-label="Filter by category"
+                  >
+                    <option value="all">All categories</option>
+                    {categories.map((category) => (
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
+                    ))}
+                  </select>
 
-        <FilterToolbar
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Search product, shade or barcode..."
-          filters={
-            <>
-              <select
-                value={categoryFilter}
-                onChange={(event) => {
-                  setCategoryFilter(event.target.value);
-                  setSubCategoryFilter("all");
-                }}
-                aria-label="Filter by category"
-              >
-                <option value="all">All categories</option>
-                {categories.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
+                  <select
+                    value={subCategoryFilter}
+                    onChange={(event) =>
+                      setSubCategoryFilter(event.target.value)
+                    }
+                    aria-label="Filter by subcategory"
+                  >
+                    <option value="all">All subcategories</option>
+                    {subCategories.map((subCategory) => (
+                      <option key={subCategory} value={subCategory}>
+                        {subCategory}
+                      </option>
+                    ))}
+                  </select>
 
-              <select
-                value={subCategoryFilter}
-                onChange={(event) =>
-                  setSubCategoryFilter(event.target.value)
-                }
-                aria-label="Filter by subcategory"
-              >
-                <option value="all">All subcategories</option>
-                {subCategories.map((subCategory) => (
-                  <option key={subCategory} value={subCategory}>
-                    {subCategory}
-                  </option>
-                ))}
-              </select>
-
-              {(categoryFilter !== "all" ||
-                subCategoryFilter !== "all" ||
-                search) && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={resetFilters}
-                >
-                  Clear filters
-                </Button>
-              )}
-            </>
+                  {(categoryFilter !== "all" ||
+                    subCategoryFilter !== "all" ||
+                    search) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={resetFilters}
+                    >
+                      Clear filters
+                    </Button>
+                  )}
+                </>
+              }
+            />
           }
         />
 
         {loading && (
-          <p className="data-message">Loading products...</p>
+          <StateMessage variant="loading" announce={false}>
+            Loading products...
+          </StateMessage>
         )}
 
         {!loading && error && (
-          <div className="data-error" role="alert">
-            <p>Couldn't load product data.</p>
-            <p>{error}</p>
-          </div>
+          <StateMessage variant="error" title="Could not load product data.">
+            {error}
+          </StateMessage>
         )}
 
         {!loading && !error && (
           <>
-            <div className="data-table-wrapper">
-              <div className="data-table-scroll">
-                <table className="data-table">
-                  <thead>
-                    {table.getHeaderGroups().map((headerGroup) => (
-                      <tr key={headerGroup.id}>
-                        {headerGroup.headers.map((header) => {
-                          const sorted = header.column.getIsSorted();
-                          const SortIcon =
-                            sorted === "asc"
-                              ? ArrowUp
-                              : sorted === "desc"
-                                ? ArrowDown
-                                : ArrowUpDown;
-
-                          return (
-                            <th
-                              key={header.id}
-                              aria-sort={
-                                sorted === "asc"
-                                  ? "ascending"
-                                  : sorted === "desc"
-                                    ? "descending"
-                                    : "none"
-                              }
-                            >
-                              <div
-                                    className={`data-table-heading${numericColumnIds.has(header.column.id) ? " align-right" : ""}`}
-                              >
-                                    {header.isPlaceholder
-                                      ? null
-                                      : header.column.getCanSort()
-                                        ? (
-                                            <button
-                                              type="button"
-                                              className="data-table-sort-button"
-                                              onClick={header.column.getToggleSortingHandler()}
-                                              aria-label={`Sort by ${String(header.column.columnDef.header)}`}
-                                            >
-                                              {flexRender(
-                                                header.column.columnDef.header,
-                                                header.getContext()
-                                              )}
-                                              <SortIcon
-                                                className={
-                                                  sorted
-                                                    ? undefined
-                                                    : "data-table-sort-idle"
-                                                }
-                                                size={14}
-                                                aria-hidden="true"
-                                              />
-                                            </button>
-                                          )
-                                        : flexRender(
-                                            header.column.columnDef.header,
-                                            header.getContext()
-                                          )}
-                              </div>
-                            </th>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </thead>
-
-                  <tbody>
-                    {table.getRowModel().rows.length > 0 ? (
-                      table.getRowModel().rows.map((row) => (
-                        <tr
-                          key={row.id}
-                          className={
-                            row.original.is_group
-                              ? "data-table-group-row"
-                              : "data-table-variant-row"
-                          }
-                        >
-                          {row.getVisibleCells().map((cell) => (
-                            <td
-                              key={cell.id}
-                              className={
-                                numericColumnIds.has(cell.column.id)
-                                  ? "align-right"
-                                  : undefined
-                              }
-                            >
-                              {flexRender(
-                                cell.column.columnDef.cell,
-                                cell.getContext()
-                              )}
-                            </td>
-                          ))}
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td
-                          className="data-table-empty"
-                          colSpan={columns.length}
-                        >
-                          No matching products found.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div className="data-table-footer">
-              <div className="data-table-page-info">
-                <span>
-                  Showing{" "}
-                  {table.getRowModel().rows.length.toLocaleString("en-IN")} rows
-                  on this page
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  Page {table.getState().pagination.pageIndex + 1} of{" "}
-                  {Math.max(table.getPageCount(), 1)}
-                </span>
-              </div>
-
-              <div className="data-table-pagination">
-                <label className="data-table-page-size">
-                  <span>Rows</span>
-                  <select
-                    aria-label="Rows per page"
-                    value={table.getState().pagination.pageSize}
-                    onChange={(event) =>
-                      table.setPageSize(Number(event.target.value))
-                    }
-                  >
-                    {[10, 25, 50, 100].map((pageSize) => (
-                      <option key={pageSize} value={pageSize}>
-                        {pageSize}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="First page"
-                  onClick={() => table.setPageIndex(0)}
-                  disabled={!table.getCanPreviousPage()}
-                >
-                  <ChevronsLeft aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="Previous page"
-                  onClick={() => table.previousPage()}
-                  disabled={!table.getCanPreviousPage()}
-                >
-                  <ChevronLeft aria-hidden="true" />
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="Next page"
-                  onClick={() => table.nextPage()}
-                  disabled={!table.getCanNextPage()}
-                >
-                  <ChevronRight aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  aria-label="Last page"
-                  onClick={() =>
-                    table.setPageIndex(Math.max(table.getPageCount() - 1, 0))
-                  }
-                  disabled={!table.getCanNextPage()}
-                >
-                  <ChevronsRight aria-hidden="true" />
-                </Button>
-              </div>
-            </div>
+            <DataTable
+              columns={columns}
+              data={rows}
+              rowKey={(row) => row.id}
+              getSubRows={(row) => row.subRows}
+              rowClassName={(row) =>
+                row.is_group ? "data-table-group-row" : "data-table-variant-row"
+              }
+              emptyMessage="No matching products found."
+              initialSorting={[{ id: "item", desc: false }]}
+            />
           </>
         )}
       </section>

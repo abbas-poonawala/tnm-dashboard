@@ -1,0 +1,264 @@
+/* metrics: kpi cards, empty states, and inline data messages. */
+
+.metric-card {
+  min-width: 0;
+  padding: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.metric-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 8px 22px rgb(37 41 35 / 4%);
+  transform: translateY(-1px);
+}
+
+.metric-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.metric-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.metric-value {
+  margin: 18px 0 7px;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.metric-detail {
+  margin: 0;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* accessibility: long indicators wrap inside the card at larger text sizes. */
+.metric-trend {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: 4px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.metric-trend svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.metrics-details {
+  margin-top: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.metrics-details summary {
+  padding: 14px 18px;
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.metrics-details .metrics-grid {
+  padding: 0 18px 18px;
+  margin-bottom: 0;
+}
+
+.metric-trend-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.metric-trend.up {
+  background: var(--color-green-soft);
+  color: var(--color-green);
+}
+
+.metric-trend.down {
+  background: var(--color-red-soft);
+  color: var(--color-red);
+}
+
+.metric-trend.neutral {
+  background: var(--color-canvas);
+  color: var(--color-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metric-card {
+    transition: none;
+  }
+
+  .metric-card:hover {
+    transform: none;
+  }
+}
+/* =========================================
+   overview empty state
+========================================= */
+
+.overview-empty-state {
+  min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 36px;
+  background: var(--color-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  transition: border-color 0.2s ease;
+}
+
+.overview-empty-state:hover {
+  border-color: var(--border-strong);
+}
+
+.empty-state-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: var(--color-green-soft);
+  color: var(--color-green);
+  border-radius: var(--radius-md);
+  font-family: var(--font-display);
+  font-size: 25px;
+  font-weight: 400;
+  letter-spacing: 0;
+  margin-bottom: 18px;
+}
+
+.overview-empty-state h3 {
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  margin: 0 0 8px;
+  color: var(--color-text);
+}
+
+.overview-empty-state p {
+  max-width: 440px;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.8;
+  letter-spacing: 0;
+}
+
+/* =========================================
+   status label
+========================================= */
+
+.empty-state-tag {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-green-soft);
+  color: var(--color-green);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 30px;
+}
+
+.data-message {
+  margin: 12px 0;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.data-error {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--color-red-soft);
+  border-radius: var(--radius-md);
+  background: var(--color-red-soft);
+  color: var(--color-red);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.data-error p {
+  margin: 0;
+}
+
+.data-warning {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--color-amber-soft);
+  border-radius: var(--radius-md);
+  background: var(--color-amber-soft);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.data-warning-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-amber);
+}
+
+.data-warning ul {
+  margin: 8px 0 0;
+  padding-left: 24px;
+}
+
+.data-error p + p {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}

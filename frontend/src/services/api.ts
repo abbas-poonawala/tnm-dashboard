@@ -511,7 +511,10 @@ export interface TrendsResponse {
     collected_revenue: string;
     matched_product_revenue: string;
     recorded_item_profit: string;
+    units_sold: string;
     items_per_bill: string;
+    courier_charges: string;
+    gpay_charges: string;
     profit_per_bill: string;
     gross_margin_percent: string | null;
     average_bill_value: string;
@@ -544,29 +547,24 @@ export interface TrendsResponse {
   gpay_charges: string;
   profit_per_bill: string;
   gross_margin_percent: string | null;
-  festivals: {
-    bill_count: number;
-    bill_share_percent: string | null;
+  daily_revenue_series: Array<{ period_start: string; collected_revenue: string }>;
+  festivals: Array<{
+    name: string;
+    start: string;
+    end: string;
     collected_revenue: string;
-    revenue_share_percent: string | null;
-    calendar_coverage: string;
-    event_bill_count_including_overlaps: number;
-    event_revenue_including_overlaps: string;
-    events: Array<{
-      name: string;
-      start_date: string;
-      end_date: string;
-      bill_count: number;
-      collected_revenue: string;
-    }>;
-  };
+    bill_count: number;
+    share_percent: string | null;
+    date_confidence: string;
+  }>;
   period_change: Record<
     | "bill_count"
     | "collected_revenue"
     | "matched_product_revenue"
     | "recorded_item_profit"
     | "items_per_bill"
-    | "average_bill_value",
+    | "average_bill_value"
+    | "units_sold",
     TrendMetricChange
   >;
   payment_mix: Array<{
@@ -589,6 +587,8 @@ export interface OverviewAnalytics {
     matched_product_revenue: string;
     recorded_item_profit: string;
     bill_count: number;
+    units_sold: string;
+    items_per_bill: string;
     average_collected_bill_value: string | null;
   };
   daily_trend: Array<{
@@ -668,6 +668,53 @@ export interface ProductAnalytics {
   data_quality: AnalyticsDataQuality;
 }
 
+export type ProductRollupLevel = "item" | "shade";
+
+export interface ProductRollupRow {
+  category: string;
+  sub_category: string | null;
+  item: string;
+  shade: string | null;
+  matched_product_revenue: string;
+  recorded_item_profit: string;
+  recorded_margin_percent: string | null;
+  quantity_sold: string;
+  category_share_percent: string | null;
+  shade_concentration_percent: string | null;
+  units_per_day: string | null;
+  shade_count: number;
+  total_stock_units: number | null;
+  stock_value_at_cost: string | null;
+  stock_value_at_cash_retail: string | null;
+  stock_value_at_gpay_retail: string | null;
+}
+
+export interface ProductRollupResponse {
+  status: string;
+  date_range: { start_date: string | null; end_date: string | null };
+  level: ProductRollupLevel;
+  days: number;
+  rows: ProductRollupRow[];
+  data_quality: AnalyticsDataQuality;
+}
+
+export interface StockAgeingRow {
+  item: string;
+  shade: string;
+  total_stock_units: number;
+  stock_value_at_cost: string | null;
+  last_sale_date: string | null;
+  age_days: number | null;
+  age_bucket: string;
+}
+
+export interface StockAgeingResponse {
+  status: string;
+  as_of: string;
+  products: StockAgeingRow[];
+  data_quality: AnalyticsDataQuality;
+}
+
 export interface ProfitabilityAnalytics {
   status: string;
   date_range: { start_date: string | null; end_date: string | null };
@@ -742,6 +789,7 @@ export interface TopProductsResponse {
 
 export interface ProductMarginRow {
   name: string;
+  shade: string | null;
   matched_product_revenue: string;
   recorded_item_profit: string;
   margin_percent: string | null;
@@ -1009,6 +1057,18 @@ export async function getProductAnalytics(
   return request<ProductAnalytics>(
     `/api/analytics/products${queryString(params)}`
   );
+}
+
+export async function getProductRollup(
+  params: DateRangeQuery & { level?: ProductRollupLevel } = {}
+): Promise<ProductRollupResponse> {
+  return request<ProductRollupResponse>(
+    `/api/analytics/products/rollup${queryString(params)}`
+  );
+}
+
+export async function getStockAgeing(): Promise<StockAgeingResponse> {
+  return request<StockAgeingResponse>("/api/analytics/inventory/ageing");
 }
 
 export async function getProfitabilityAnalytics(

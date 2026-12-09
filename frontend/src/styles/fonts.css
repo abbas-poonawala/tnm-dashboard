@@ -1,0 +1,128 @@
+/* fonts: local display and interface typefaces. */
+
+/* =========================================
+   1. anthropic serif display
+   display layer — regular weight is the default
+========================================= */
+
+@font-face {
+  font-family: "Anthropic Serif Display";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Light-Static.otf") format("opentype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Anthropic Serif Display";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Regular-Static.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Anthropic Serif Display";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Medium-Static.otf") format("opentype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Anthropic Serif Display";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Semibold-Static.otf") format("opentype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Anthropic Serif Display";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Bold-Static.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Anthropic Serif Display";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Display-Extrabold-Static.otf") format("opentype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* =========================================
+   2. anthropic serif text
+   registered for optional editorial use
+========================================= */
+
+@font-face {
+  font-family: "Anthropic Serif Text";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Light-Static.otf") format("opentype");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Anthropic Serif Text";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Regular-Static.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Anthropic Serif Text";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Medium-Static.otf") format("opentype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Anthropic Serif Text";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Semibold-Static.otf") format("opentype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Anthropic Serif Text";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Bold-Static.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Anthropic Serif Text";
+  src: url("../assets/fonts/anthropic-serif/AnthropicSerif-Text-Extrabold-Static.otf") format("opentype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* =========================================
+   3. montserrat
+   functional interface typography
+========================================= */
+
+@font-face {
+  font-family: "Montserrat";
+  src: url("../assets/fonts/montserrat/Montserrat-VariableFont_wght.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Montserrat";
+  src: url("../assets/fonts/montserrat/Montserrat-Italic-VariableFont_wght.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}

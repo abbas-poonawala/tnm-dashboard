@@ -1,0 +1,31 @@
+/* accessibility: visible focus and comfortable touch controls. */
+
+/* accessibility: keyboard focus stays visible on every interactive control. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: 3px;
+}
+
+@media (max-width: 550px) {
+  /* accessibility: touch targets stay large and mobile inputs avoid zoom. */
+  button,
+  input,
+  select,
+  textarea,
+  .filter-toolbar select,
+  .filter-toolbar input,
+  .analytics-filter-toolbar select,
+  .analytics-filter-toolbar input,
+  .analytics-query-controls select,
+  .analytics-query-controls input,
+  .topbar-date select,
+  .login-input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

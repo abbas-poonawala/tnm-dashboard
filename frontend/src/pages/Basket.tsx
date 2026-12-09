@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import { RefreshCw } from "lucide-react";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import MetricCard from "../components/MetricCard";
@@ -85,7 +86,7 @@ export default function Basket() {
       <div className="page-intro">
         <div>
           <p className="eyebrow">SALES / BASKET & CROSS-SELL</p>
-          <h2>Basket & Cross-sell</h2>
+          <h2>Basket & cross-sell</h2>
           <p>
             Find articles that appear together in bills and see useful
             complementary product suggestions.
@@ -154,14 +155,10 @@ export default function Basket() {
       </section>
 
       {resource.error && (
-        <div className="data-error" role="alert">
-          {resource.error}
-        </div>
+        <StateMessage variant="error">{resource.error}</StateMessage>
       )}
       {resource.loading && !data && (
-        <p className="data-message" role="status">
-          Analysing bills...
-        </p>
+        <StateMessage variant="loading">Analysing bills...</StateMessage>
       )}
       {data?.summary.truncated && (
         <p className="data-message" role="status">

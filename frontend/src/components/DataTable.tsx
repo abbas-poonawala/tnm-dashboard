@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import {
   flexRender,
   getCoreRowModel,
+  getExpandedRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
@@ -20,12 +21,16 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "./ui/button";
-import "./DataTable.css";
+
+export type TableRowActions = {
+  isExpanded: boolean;
+  toggleExpanded: () => void;
+};
 
 export type TableColumn<T> = {
   key: keyof T;
   label: string;
-  render?: (value: T[keyof T], row: T) => ReactNode;
+  render?: (value: T[keyof T], row: T, actions: TableRowActions) => ReactNode;
   align?: "left" | "center" | "right";
   sortable?: boolean;
 };
@@ -37,6 +42,9 @@ type DataTableProps<T> = {
   emptyMessage?: string;
   pagination?: boolean;
   initialPageSize?: number;
+  initialSorting?: SortingState;
+  getSubRows?: (row: T) => T[] | undefined;
+  rowClassName?: (row: T) => string;
 };
 
 export default function DataTable<T>({
@@ -46,6 +54,9 @@ export default function DataTable<T>({
   emptyMessage = "No records found",
   pagination = true,
   initialPageSize = 25,
+  initialSorting = [],
+  getSubRows,
+  rowClassName,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>([]);
 
@@ -67,8 +78,10 @@ export default function DataTable<T>({
           return (
             <div className={`data-table-heading align-${column.align ?? "left"}`}>
               {tableColumn.getCanSort() ? (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   className="data-table-sort-button"
                   onClick={tableColumn.getToggleSortingHandler()}
                   aria-label={`Sort by ${column.label}`}
@@ -79,7 +92,7 @@ export default function DataTable<T>({
                     size={14}
                     aria-hidden="true"
                   />
-                </button>
+                </Button>
               ) : (
                 column.label
               )}
@@ -89,7 +102,10 @@ export default function DataTable<T>({
         cell: ({ row }) => {
           const value = row.original[column.key];
           return column.render
-            ? column.render(value, row.original)
+            ? column.render(value, row.original, {
+                isExpanded: row.getIsExpanded(),
+                toggleExpanded: () => row.toggleExpanded(),
+              })
             : String(value ?? "—");
         },
       })),
@@ -102,9 +118,14 @@ export default function DataTable<T>({
     state: { sorting },
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
+    getExpandedRowModel: getExpandedRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    initialState: { pagination: { pageSize: initialPageSize } },
+    getSubRows,
+    initialState: {
+      pagination: { pageSize: initialPageSize },
+      sorting: initialSorting,
+    },
   });
 
   const pageRows = table.getRowModel().rows;
@@ -118,7 +139,16 @@ export default function DataTable<T>({
             {table.getHeaderGroups().map((headerGroup) => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map((header) => (
-                  <th key={header.id}>
+                  <th
+                    key={header.id}
+                    aria-sort={
+                      header.column.getIsSorted() === "asc"
+                        ? "ascending"
+                        : header.column.getIsSorted() === "desc"
+                          ? "descending"
+                          : "none"
+                    }
+                  >
                     {header.isPlaceholder
                       ? null
                       : flexRender(
@@ -134,7 +164,10 @@ export default function DataTable<T>({
           <tbody>
             {pageRows.length > 0 ? (
               pageRows.map((row) => (
-                <tr key={rowKey(row.original)}>
+                <tr
+                  key={rowKey(row.original)}
+                  className={rowClassName?.(row.original)}
+                >
                   {row.getVisibleCells().map((cell) => {
                     const column = columns.find(
                       (candidate) => String(candidate.key) === cell.column.id

@@ -1,0 +1,67 @@
+/* responsive: layout changes for narrow screens. */
+
+/* =========================================
+   responsive
+========================================= */
+
+@media (max-width: 700px) {
+  .page-intro {
+    flex-direction: column;
+  }
+
+  .page-intro h2 {
+    font-size: 28px;
+  }
+
+  .overview-empty-state {
+    min-height: 250px;
+    padding: 26px 20px;
+  }
+
+}
+@media (max-width: 1000px) {
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 550px) {
+  .metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .transaction-detail-panel {
+    padding: 20px 14px;
+  }
+
+  .transaction-detail-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .transaction-server-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .analytics-filter-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .analytics-filter-toolbar > label {
+    min-width: 0;
+  }
+
+  .analytics-query-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .analytics-query-controls > label {
+    min-width: 0;
+  }
+}
+@media (max-width: 600px) {
+  .login-panel {
+    padding: 32px 24px;
+  }
+}

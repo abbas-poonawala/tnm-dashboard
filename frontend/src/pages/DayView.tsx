@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
@@ -9,18 +10,14 @@ import {
   analyticsQualityWarnings,
   formatCount,
   formatCurrency,
-  localIsoDate,
 } from "../lib/format";
+import { formatFullDate, localIsoDate, shiftDate } from "../lib/dates";
+import { loadSettings } from "../lib/settings";
 import { getOverviewAnalytics, type OverviewAnalytics } from "../services/api";
 import { Button } from "../components/ui/button";
 
 type CategoryRow = OverviewAnalytics["category_breakdown"][number];
 type ProductRow = OverviewAnalytics["top_products"][number];
-
-function shiftDate(value: string, days: number): string {
-  const [year, month, day] = value.split("-").map(Number);
-  return localIsoDate(new Date(year, month - 1, day + days));
-}
 
 const categoryColumns: TableColumn<CategoryRow>[] = [
   { key: "category", label: "Category" },
@@ -70,6 +67,7 @@ const productColumns: TableColumn<ProductRow>[] = [
 export default function DayView() {
   const today = localIsoDate(new Date());
   const [selectedDate, setSelectedDate] = useState(today);
+  const [marginTarget] = useState(() => loadSettings().marginTarget);
   const fetchDay = useCallback(
     () =>
       getOverviewAnalytics({
@@ -83,16 +81,20 @@ export default function DayView() {
     resource.data?.date_range.start_date === selectedDate
       ? resource.data
       : null;
-  const displayDate = new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "full",
-  }).format(new Date(`${selectedDate}T00:00:00`));
+  const displayDate = formatFullDate(selectedDate);
+  const profitPerBill = data && data.metrics.bill_count > 0
+    ? Number(data.metrics.recorded_item_profit) / data.metrics.bill_count
+    : null;
+  const grossMargin = data && Number(data.metrics.matched_product_revenue) > 0
+    ? (Number(data.metrics.recorded_item_profit) / Number(data.metrics.matched_product_revenue)) * 100
+    : null;
 
   return (
     <div className="overview-page">
       <div className="page-intro">
         <div>
           <p className="eyebrow">BUSINESS PERFORMANCE</p>
-          <h2>Per Day View</h2>
+          <h2>Day view</h2>
           <p>Review sales and product performance one day at a time.</p>
         </div>
       </div>
@@ -139,15 +141,14 @@ export default function DayView() {
       </section>
 
       {resource.loading && !data && (
-        <p className="data-message" role="status">
+        <StateMessage variant="loading">
           Loading this day’s analytics...
-        </p>
+        </StateMessage>
       )}
       {resource.error && (
-        <div className="data-error" role="alert">
-          <p>Daily analytics could not be loaded.</p>
-          <p>{resource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Could not load daily analytics.">
+          {resource.error}
+        </StateMessage>
       )}
 
       {data && (
@@ -180,10 +181,26 @@ export default function DayView() {
               label="Average collected bill"
               value={formatCurrency(data.metrics.average_collected_bill_value)}
             />
+            <MetricCard label="Units sold" value={formatCount(data.metrics.units_sold)} detail="Matched BillItems.Qty" />
+            <MetricCard label="Items per bill" value={Number(data.metrics.items_per_bill).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
+            <MetricCard
+              label="Profit per bill"
+              value={profitPerBill === null ? "—" : formatCurrency(profitPerBill)}
+              detail="Recorded item profit ÷ bills"
+            />
+            <MetricCard
+              label="Gross margin"
+              value={grossMargin === null ? "—" : `${grossMargin.toFixed(2)}%`}
+              detail={`Target: ${marginTarget}%`}
+              trend={grossMargin === null ? "No matched product revenue" : grossMargin >= marginTarget ? "At or above target" : "Below target"}
+              trendDirection={grossMargin === null ? "neutral" : grossMargin >= marginTarget ? "up" : "down"}
+            />
           </div>
 
           {data.metrics.bill_count === 0 && (
-            <p className="data-message">No sales recorded on this day.</p>
+            <StateMessage variant="empty">
+              No sales recorded on this day.
+            </StateMessage>
           )}
 
           <section className="overview-table-section">

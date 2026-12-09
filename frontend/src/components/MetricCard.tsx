@@ -1,5 +1,4 @@
 
-import "./MetricCard.css";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 
 type MetricCardProps = {
@@ -31,7 +30,7 @@ export default function MetricCard({
             ) : (
               <Minus size={13} aria-hidden="true" />
             )}
-            {trend}
+            <span className="metric-trend-text">{trend}</span>
           </span>
         )}
       </div>

@@ -1,3 +1,4 @@
+/* sidebar: navigation and store identity. */
 
 .sidebar {
   width: 248px;
@@ -12,7 +13,7 @@
   padding: 25px 16px 16px;
 }
 
-/* Brand */
+/* brand */
 
 .sidebar-brand {
   display: flex;
@@ -29,14 +30,14 @@
 
 .sidebar-brand strong {
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
 }
 
 .sidebar-brand > div > span {
   font-family: var(--font-ui);
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--color-muted);
   letter-spacing: 0.1em;
@@ -57,7 +58,7 @@
   letter-spacing: 0;
 }
 
-/* Navigation */
+/* navigation */
 
 .sidebar-nav {
   display: flex;
@@ -69,7 +70,7 @@
 .nav-section-label {
   color: var(--color-muted);
   font-family: var(--font-ui);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
   padding: 0 11px;
@@ -88,7 +89,7 @@
   text-decoration: none;
   color: var(--color-muted);
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
   transition:
@@ -111,7 +112,7 @@
   flex-shrink: 0;
 }
 
-/* Bottom store information */
+/* bottom store information */
 
 .sidebar-bottom {
   margin-top: auto;
@@ -133,13 +134,13 @@
 
 .sidebar-store strong {
   font-family: var(--font-ui);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .sidebar-store span:last-child {
   font-family: var(--font-ui);
-  font-size: 9px;
+  font-size: 11px;
   color: var(--color-muted);
 }
 
@@ -149,4 +150,24 @@
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--color-green);
+}
+
+@media (max-width: 700px) {
+  .sidebar {
+    width: 68px;
+    min-width: 68px;
+    padding-inline: 10px;
+  }
+
+  .sidebar-brand > div,
+  .sidebar-nav .nav-section-label,
+  .nav-link > span:last-child,
+  .sidebar-bottom {
+    display: none;
+  }
+
+  .nav-link {
+    justify-content: center;
+    padding: 0;
+  }
 }

@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import type { DateRangeQuery } from "../services/api";
-import { localIsoDate } from "../lib/format";
+import { getRangeForDays } from "../lib/dates";
 
 export type AnalyticsDatePreset = "30d" | "90d" | "365d" | "all";
 
@@ -21,15 +21,8 @@ const AnalyticsDateRangeContext =
   createContext<AnalyticsDateRangeContextValue | undefined>(undefined);
 
 function getRange(preset: AnalyticsDatePreset): DateRangeQuery {
-  if (preset === "all") return {};
-  const days = preset === "30d" ? 30 : preset === "90d" ? 90 : 365;
-  const end = new Date();
-  const start = new Date(end.getFullYear(), end.getMonth(), end.getDate());
-  start.setDate(start.getDate() - days + 1);
-  return {
-    start_date: localIsoDate(start),
-    end_date: localIsoDate(end),
-  };
+  const days = preset === "all" ? null : preset === "30d" ? 30 : preset === "90d" ? 90 : 365;
+  return getRangeForDays(days);
 }
 
 export function AnalyticsDateRangeProvider({

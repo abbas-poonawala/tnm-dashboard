@@ -1,6 +1,5 @@
 
 import type { ReactNode } from "react";
-import "./SectionHeader.css";
 
 type SectionHeaderProps = {
   title: string;

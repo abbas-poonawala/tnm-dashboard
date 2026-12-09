@@ -2,6 +2,8 @@
 import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import logoUrl from "../assets/logo.svg";
+import { Button } from "../components/ui/button";
 
 export default function Login() {
   const { status, login } = useAuth();
@@ -38,7 +40,9 @@ export default function Login() {
   return (
     <main className="login-page">
       <section className="login-panel">
-        <div className="login-brand-mark">TNM</div>
+        <div className="login-brand-mark">
+          <img src={logoUrl} alt="TNM logo" />
+        </div>
 
         <p className="login-eyebrow">THREADS & MORE</p>
         <h1 className="login-heading">Welcome back</h1>
@@ -80,13 +84,14 @@ export default function Login() {
             </p>
           )}
 
-          <button
+          <Button
             className="login-submit"
             type="submit"
+            size="sm"
             disabled={submitting || !username.trim() || !password}
           >
             {submitting ? "Signing in..." : "Sign in"}
-          </button>
+          </Button>
         </form>
 
         <p className="login-footer">TNM Management Workspace</p>

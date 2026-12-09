@@ -1,10 +1,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import StateMessage from "../components/StateMessage";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import DataQualityNotice from "../components/DataQualityNotice";
 import ContextualQuip from "../components/ContextualQuip";
 import DataTable, { type TableColumn } from "../components/DataTable";
-import FilterToolbar from "../components/FilterToolbar";
+import FilterBar from "../components/FilterBar";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
@@ -12,63 +13,14 @@ import { useCatalogue } from "../context/CatalogueContext";
 import { useApiResource } from "../hooks/useApiResource";
 import {
   analyticsQualityWarnings,
-  dateLabel,
   formatCount,
   formatCurrency,
-  localIsoDate,
+  kpiChange,
 } from "../lib/format";
+import { dateLabel, getPreviousRange } from "../lib/dates";
 import { getOverviewAnalytics, getRestockingData, type OverviewAnalytics, type Product, } from "../services/api";
 
 type Greeting = { title: string; subtitle: string; };
-
-function kpiChange(
-  current: string | number | null,
-  previous: string | number | null | undefined
-) {
-  if (current === null || previous === null || previous === undefined) {
-    return {
-      trend: "No comparison available",
-      trendDirection: "neutral" as const,
-    };
-  }
-  const currentValue = Number(current);
-  const previousValue = Number(previous);
-  if (!Number.isFinite(currentValue) || !Number.isFinite(previousValue)) {
-    return {
-      trend: "No comparison available",
-      trendDirection: "neutral" as const,
-    };
-  }
-  if (previousValue === 0) {
-    return {
-      trend: "No previous-period baseline",
-      trendDirection: "neutral" as const,
-    };
-  }
-  const change = ((currentValue - previousValue) / Math.abs(previousValue)) * 100;
-  return {
-    trend: `${change > 0 ? "+" : ""}${change.toFixed(1)}% vs previous`,
-    trendDirection:
-      change > 0 ? ("up" as const) : change < 0 ? ("down" as const) : ("neutral" as const),
-  };
-}
-
-function getPreviousRange(range: { start_date?: string; end_date?: string }) {
-  if (!range.start_date || !range.end_date) return null;
-  const [startYear, startMonth, startDay] = range.start_date.split("-").map(Number);
-  const [endYear, endMonth, endDay] = range.end_date.split("-").map(Number);
-  const start = new Date(startYear, startMonth - 1, startDay);
-  const end = new Date(endYear, endMonth - 1, endDay);
-  const length = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
-  const previousEnd = new Date(start);
-  previousEnd.setDate(previousEnd.getDate() - 1);
-  const previousStart = new Date(previousEnd);
-  previousStart.setDate(previousStart.getDate() - length + 1);
-  return {
-    start_date: localIsoDate(previousStart),
-    end_date: localIsoDate(previousEnd),
-  };
-}
 
 function getGreeting(hour: number): Greeting {
   if (hour >= 5 && hour < 9) {
@@ -337,24 +289,26 @@ export default function Overview() {
         title="Business performance"
         description="Sales and profit from uniquely matched bills and recorded item values"
       />
+      <DataQualityNotice warnings={overviewWarnings} />
 
       {overviewResource.loading && (
-        <p className="data-message" role="status">
+        <StateMessage variant="loading">
           Loading sales analytics...
-        </p>
+        </StateMessage>
       )}
 
       {overviewResource.error && (
-        <div className="data-error" role="alert">
-          <p>Sales analytics could not be loaded.</p>
-          <p>{overviewResource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Could not load sales analytics.">
+          {overviewResource.error}
+        </StateMessage>
       )}
       {previousOverviewResource.error && (
-        <div className="data-error" role="alert">
-          <p>Previous-period comparison could not be loaded.</p>
-          <p>{previousOverviewResource.error}</p>
-        </div>
+        <StateMessage
+          variant="error"
+          title="Could not load previous-period comparison."
+        >
+          {previousOverviewResource.error}
+        </StateMessage>
       )}
 
       {overview && (
@@ -408,6 +362,18 @@ export default function Overview() {
               )}
             />
             <MetricCard
+              label="Units sold"
+              value={formatCount(overview.metrics.units_sold)}
+              detail="Matched BillItems.Qty"
+              {...kpiChange(overview.metrics.units_sold, previousOverview?.metrics.units_sold)}
+            />
+            <MetricCard
+              label="Items per bill"
+              value={Number(overview.metrics.items_per_bill).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              detail="Matched units divided by bills"
+              {...kpiChange(overview.metrics.items_per_bill, previousOverview?.metrics.items_per_bill)}
+            />
+            <MetricCard
               label="Product records"
               value={
                 catalogueLoading
@@ -428,22 +394,22 @@ export default function Overview() {
           </div>
 
           {restockingResource.error && (
-            <div className="data-error" role="alert">
-              <p>Stock alert count could not be loaded.</p>
-              <p>{restockingResource.error}</p>
-            </div>
+            <StateMessage variant="error" title="Could not load stock alert count.">
+              {restockingResource.error}
+            </StateMessage>
           )}
-
-          <DataQualityNotice warnings={overviewWarnings} />
 
           <section className="overview-table-section">
             <SectionHeader
               title="Daily performance"
               description="Collected revenue and recorded item profit"
             />
-
             {chartData.length > 0 ? (
-              <div className="analytics-chart">
+              <div
+                className="analytics-chart"
+                role="img"
+                aria-label={`Daily collected revenue and recorded item profit across ${chartData.length} days. Total collected revenue ${formatCurrency(overview.metrics.collected_revenue)}.`}
+              >
                 <ResponsiveContainer width="100%" height={300}>
                   <LineChart data={chartData}>
                     <CartesianGrid
@@ -531,25 +497,25 @@ export default function Overview() {
         <SectionHeader
           title="Stock snapshot"
           description="Live inventory data from the Hooks workbook"
-        />
-
-        <FilterToolbar
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Search items, shades or barcodes..."
+          action={
+            <FilterBar
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search items, shades or barcodes..."
+            />
+          }
         />
 
         {catalogueLoading && (
-          <p className="data-message" role="status">
+          <StateMessage variant="loading">
             Loading inventory...
-          </p>
+          </StateMessage>
         )}
 
         {catalogueError && (
-          <div className="data-error" role="alert">
-            <p>Couldn't load inventory data.</p>
-            <p>{catalogueError}</p>
-          </div>
+          <StateMessage variant="error" title="Could not load inventory data.">
+            {catalogueError}
+          </StateMessage>
         )}
 
         {!catalogueLoading && !catalogueError && (

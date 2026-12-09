@@ -4,7 +4,6 @@ import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { CatalogueProvider } from "../context/CatalogueContext";
 import { AnalyticsDateRangeProvider } from "../context/AnalyticsDateRangeContext";
-import "./DashboardLayout.css";
 
 export default function DashboardLayout() {
   return (

@@ -9,12 +9,11 @@ import {
   LayoutDashboard,
   Package,
   Receipt,
-  RefreshCw,
   Tags,
   Truck,
   Users,
+  PackageArrowBendUpLeft,
 } from "lucide-react";
-import "./Sidebar.css";
 
 const sections = [
   {
@@ -22,26 +21,26 @@ const sections = [
     items: [
       { name: "Overview", path: "/", icon: LayoutDashboard },
       { name: "Transactions", path: "/transactions", icon: Receipt },
+      { name: "Day view", path: "/day", icon: Calendar },
+    ],
+  },
+  {
+    label: "ANALYTICS",
+    items: [
       { name: "Categories", path: "/categories", icon: Tags },
       { name: "Products", path: "/products", icon: Package },
-      { name: "Basket & Cross-sell", path: "/basket", icon: ShoppingBasket },
-      { name: "Per Day View", path: "/day", icon: Calendar },
+      { name: "Basket & cross-sell", path: "/basket", icon: ShoppingBasket },
       { name: "Trends", path: "/trends", icon: ChartLine },
+      { name: "Customers", path: "/customers", icon: Users },
+      { name: "Profitability", path: "/profitability", icon: BarChart3 },
     ],
   },
   {
     label: "OPERATIONS",
     items: [
       { name: "Inventory", path: "/inventory", icon: Boxes },
-      { name: "Restocking", path: "/restocking", icon: RefreshCw },
+      { name: "Restocking", path: "/restocking", icon: PackageArrowBendUpLeft },
       { name: "Suppliers", path: "/suppliers", icon: Truck },
-    ],
-  },
-  {
-    label: "BUSINESS",
-    items: [
-      { name: "Customers", path: "/customers", icon: Users },
-      { name: "Profitability", path: "/profitability", icon: BarChart3 },
     ],
   },
 ];

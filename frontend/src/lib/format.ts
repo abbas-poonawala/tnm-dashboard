@@ -1,12 +1,5 @@
 import type { AnalyticsDataQuality } from "../services/api";
 
-export function localIsoDate(value: Date): string {
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, "0");
-  const day = String(value.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 export function formatCurrency(value: string | number | null | undefined): string {
   if (value === null || value === undefined || value === "") return "—";
   const amount = typeof value === "number" ? value : Number(value);
@@ -23,9 +16,41 @@ export function formatCount(value: number | string | null | undefined): string {
   return Number.isFinite(amount) ? amount.toLocaleString("en-IN") : "—";
 }
 
-export function dateLabel(isoDate: string): string {
-  const [, month, day] = isoDate.split("-");
-  return `${day}/${month}`;
+export function formatItemShade(item: string, shade?: string | null): string {
+  const normalizedShade = shade?.trim();
+  return normalizedShade ? `${item} ${normalizedShade}` : item;
+}
+
+export function kpiChange(
+  current: string | number | null | undefined,
+  previous: string | number | null | undefined
+) {
+  if (current === null || current === undefined || previous === null || previous === undefined) {
+    return {
+      trend: "No comparison available",
+      trendDirection: "neutral" as const,
+    };
+  }
+  const currentValue = Number(current);
+  const previousValue = Number(previous);
+  if (!Number.isFinite(currentValue) || !Number.isFinite(previousValue)) {
+    return {
+      trend: "No comparison available",
+      trendDirection: "neutral" as const,
+    };
+  }
+  if (previousValue === 0) {
+    return {
+      trend: "No previous-period baseline",
+      trendDirection: "neutral" as const,
+    };
+  }
+  const change = ((currentValue - previousValue) / Math.abs(previousValue)) * 100;
+  return {
+    trend: `${change > 0 ? "+" : ""}${change.toFixed(1)}% vs previous`,
+    trendDirection:
+      change > 0 ? ("up" as const) : change < 0 ? ("down" as const) : ("neutral" as const),
+  };
 }
 
 export function analyticsQualityWarnings(
@@ -46,4 +71,8 @@ export function analyticsQualityWarnings(
   return labels
     .filter(([key]) => quality[key] > 0)
     .map(([key, label]) => `${label}: ${quality[key].toLocaleString("en-IN")}.`);
+}
+
+export function mergeWarnings(...groups: string[][]): string[] {
+  return Array.from(new Set(groups.flat()));
 }

@@ -1,7 +1,7 @@
 import { useCallback } from "react";
+import StateMessage from "../components/StateMessage";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
-import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
 import { Button } from "../components/ui/button";
 import { useApiResource } from "../hooks/useApiResource";
@@ -129,39 +129,16 @@ export default function Suppliers() {
         description="Supplier information is loaded from the separate supplier workbook."
       />
       {resource.loading && (
-        <p className="data-message" role="status">Loading suppliers...</p>
+        <StateMessage variant="loading">Loading suppliers...</StateMessage>
       )}
       {resource.error && (
-        <div className="data-error" role="alert">
-          <p>Supplier data could not be loaded.</p>
-          <p>{resource.error}</p>
-        </div>
+        <StateMessage variant="error" title="Could not load supplier data.">
+          {resource.error}
+        </StateMessage>
       )}
       {result && (
         <>
           <DataQualityNotice warnings={warnings} />
-          <div className="metrics-grid">
-            <MetricCard
-              label="Suppliers"
-              value={formatCount(result.summary.supplier_count)}
-              detail="Registered supplier records"
-            />
-            <MetricCard
-              label="Article mappings"
-              value={formatCount(result.summary.article_mapping_count)}
-              detail="Existing supplier-to-article mappings"
-            />
-            <MetricCard
-              label="Duplicate mapping groups"
-              value={formatCount(result.summary.duplicate_mapping_groups)}
-              detail="Reported by the backend"
-            />
-            <MetricCard
-              label="Data issues"
-              value={formatCount(result.summary.issue_count)}
-              detail="Reported supplier data issues"
-            />
-          </div>
 
           <section className="overview-table-section">
             <SectionHeader title="Supplier directory" />
