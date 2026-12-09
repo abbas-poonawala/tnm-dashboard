@@ -168,6 +168,15 @@ export async function putRequest<T>(path: string, body: unknown): Promise<T> {
   }
 }
 
+export async function postRequest<T>(path: string, body: unknown): Promise<T> {
+  try {
+    const response = await apiClient.post<T>(path, body);
+    return response.data;
+  } catch (error) {
+    throw responseError(error);
+  }
+}
+
 export async function downloadCsvFile(path: string, filename: string): Promise<void> {
   try {
     const response = await apiClient.get<Blob>(path, { responseType: "blob" });

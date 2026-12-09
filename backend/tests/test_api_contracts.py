@@ -2,6 +2,7 @@ import asyncio
 import json
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -68,6 +69,37 @@ def _snapshot():
     )
 
 
+def _post(app, path, payload):
+    sent = []
+    body = json.dumps(payload).encode("utf-8")
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode("ascii"),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode("ascii"))],
+        "server": ("testserver", 80),
+        "client": ("testclient", 123),
+        "state": {},
+    }
+
+    async def receive():
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    asyncio.run(app(scope, receive, send))
+    status = next(message["status"] for message in sent if message["type"] == "http.response.start")
+    response_body = b"".join(message.get("body", b"") for message in sent if message["type"] == "http.response.body")
+    return status, json.loads(response_body)
+
+
 def _get(app, path, query_string=""):
     sent = []
     request_sent = False
@@ -127,6 +159,7 @@ def api_snapshot(monkeypatch):
     monkeypatch.setattr("app.services.trends.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.products.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.market_basket.get_data_cache", lambda: cache)
+    monkeypatch.setattr("app.services.restocking.get_data_cache", lambda: cache)
     return snapshot
 
 
@@ -159,6 +192,30 @@ def test_overview_api_preserves_historical_analytics_baseline(api_snapshot):
         ("2026-12-02", "90", "30"),
     ]
     assert payload["data_quality"]["orphan_bill_item_rows"] == 1
+
+
+def test_restocking_analysis_api_returns_low_stock_and_suggestions(api_snapshot):
+    status, payload = _get(
+        app,
+        "/api/analytics/restocking/analysis",
+        "start_date=2026-12-01&end_date=2026-12-02&threshold=2",
+    )
+
+    assert status == 200
+    assert payload["summary"]["low_stock_items"] == 1
+    assert payload["categories"][0]["items"][0]["item"] == "Bag Handles"
+    assert payload["recommendations"][0]["recommendation"] == "review"
+
+
+def test_restocking_analysis_api_rejects_reversed_dates(api_snapshot):
+    status, payload = _get(
+        app,
+        "/api/analytics/restocking/analysis",
+        "start_date=2026-12-03&end_date=2026-12-02",
+    )
+
+    assert status == 422
+    assert "start_date must be on or before end_date" in payload["detail"]
 
 
 def test_customer_api_keeps_partial_search_pagination_and_unpaged_summary(api_snapshot):
@@ -336,3 +393,36 @@ def test_dead_stock_api_rejects_unsupported_window(api_snapshot):
 
     assert status == 422
     assert payload["detail"] == "window_days must be either 60 or 90."
+
+
+def test_restock_log_read_reports_missing_sheet(api_snapshot, monkeypatch):
+    monkeypatch.setenv("TNM_ENABLE_RESTOCK_LOG_WRITE", "true")
+    service = MagicMock()
+    service.spreadsheets.return_value.get.return_value.execute.return_value = {
+        "properties": {"timeZone": "Asia/Kolkata"},
+        "sheets": [{"properties": {"title": "Bills", "sheetId": 1}}],
+    }
+    from app.services.restock_log import read_restock_log
+    with (
+        patch("app.services.restock_log.get_sheets_service", return_value=service),
+        patch("app.services.restock_log.get_workbook_id", return_value="sheet-id"),
+    ):
+        payload = read_restock_log()
+    assert payload["available"] is False
+    assert payload["write_enabled"] is True
+
+
+def test_restock_log_save_requires_explicit_write_opt_in(api_snapshot, monkeypatch):
+    monkeypatch.delenv("TNM_ENABLE_RESTOCK_LOG_WRITE", raising=False)
+    status, payload = _post(app, "/api/analytics/restocking/log", {"items": [{
+        "item": "Cotton Comfy", "shade": "4", "barcode": "000123",
+        "restock_from": "Loft", "date": "2026-12-07", "notes": "",
+        "current_quantity": 3, "restocked": False,
+    }]})
+    assert status == 409
+    assert "disabled" in payload["detail"]
+
+
+def test_restock_log_save_validates_payload(api_snapshot):
+    status, _ = _post(app, "/api/analytics/restocking/log", {"items": []})
+    assert status == 422

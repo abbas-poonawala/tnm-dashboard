@@ -26,7 +26,8 @@ Frontend:
 - Set `TNM_BASIC_AUTH_USER` / `TNM_BASIC_AUTH_PASSWORD` for any deployment.
   Without them the API is open (local dev only); on Vercel it refuses all
   requests except `/api/health`.
-- Share the Google sheets with the service account as Viewer only.
+- Share the Google sheets with the service account as Viewer by default.
+  Only opt into Restock Log writes as described below.
 - Never commit `.env*` (except the `.env.example` templates) or `backend/credentials/`.
 
 ## Operations
@@ -42,6 +43,35 @@ Frontend:
 On Vercel, function storage is read-only. Set `TNM_SETTINGS_JSON` to a full or
 partial settings object and redeploy; the UI will show that settings are
 environment-managed.
+
+### Restock Log writes (optional)
+
+Restocking > **Smart restock list** can append selected recommendations to the
+`Restock Log` sheet in the Hooks workbook. The separate **Restock log** tab reads
+that sheet, marks duplicate rows, and offers CSV export. Saving does not change
+stock quantities or mark items as received.
+
+Writing is disabled by default:
+
+1. Set `TNM_ENABLE_RESTOCK_LOG_WRITE=true` in the backend environment.
+2. Delete any cached Google OAuth token so the backend can request the full
+   `https://www.googleapis.com/auth/spreadsheets` scope instead of the read-only
+   scope. The token cache path is configurable with `GOOGLE_TOKEN_FILE`.
+3. Share the `TNM_HOOKS` workbook with the service account email as **Editor**.
+   Keep other workbooks as Viewer.
+4. Redeploy the backend.
+
+If the sheet is missing, the backend creates it with these headers:
+`Item`, `Shade / Variant`, `Barcode ID`, `Restock from`, `Date`, `Time`, `Notes`,
+`Current Quantity [Overall]`, `Restocked?`.
+
+Duplicates use item + shade (case, spaces, and punctuation are ignored), falling
+back to item + barcode when shade is blank. Existing pending and restocked rows
+both count. If any selected item is a duplicate, **nothing in that request is
+written**; the dashboard lists the conflicting sheet rows so you can remove the
+duplicate selection. This check is serialized within one backend instance, but
+multiple backend instances or manual sheet edits can still race, so review the
+log after saving. Row time uses UTC.
 
 See [Operations API contracts](backend/docs/operations-api.md) for schemas,
 export resources, and alert exclusions.

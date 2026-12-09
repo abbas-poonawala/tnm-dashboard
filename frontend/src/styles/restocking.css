@@ -1,0 +1,257 @@
+.restock-inline-filter,
+.restock-smart-summary > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.restock-inline-filter select,
+.restock-smart-summary select {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.restock-category {
+  margin-bottom: 22px;
+}
+
+.restock-category-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.restock-category-heading > span:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.restock-category-heading strong {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.restock-category-heading small {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.restock-category-heading > span:last-child {
+  color: var(--color-muted);
+  font-size: 22px;
+}
+
+.restock-category .data-table-wrapper {
+  border-top: 0;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
+.restock-stock-cell {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.restock-stock-cell.is-low {
+  color: var(--color-red);
+}
+
+.restock-stock-cell strong {
+  font-weight: 600;
+}
+
+.restock-stock-cell small {
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.restock-stock-cell.is-low small {
+  color: inherit;
+}
+
+.restock-item-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 160px;
+}
+
+.restock-item-cell span,
+.restock-item-cell small {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.restock-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  padding: 3px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--color-canvas);
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.restock-badge--restock_now {
+  border-color: var(--color-red);
+  background: var(--color-red-soft);
+  color: var(--color-red);
+}
+
+.restock-badge--move_stock {
+  border-color: var(--color-green);
+  background: var(--color-green-soft);
+  color: var(--color-green);
+}
+
+.restock-badge--small_refill {
+  border-color: var(--color-amber);
+  background: var(--color-amber-soft);
+  color: var(--color-amber);
+}
+
+.restock-badge--review {
+  border-color: var(--border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.restock-add-button,
+.restock-remove-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-green);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.restock-add-button:hover:not(:disabled) {
+  background: var(--color-green-soft);
+}
+
+.restock-add-button:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+
+.restock-remove-button {
+  color: var(--color-red);
+}
+
+.restock-smart-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.restock-smart-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.restock-smart-summary p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.restock-smart-summary p strong {
+  color: var(--color-text);
+}
+
+.restock-smart-summary > small {
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.restock-reason {
+  min-width: 280px;
+  max-width: 440px;
+}
+
+.restock-reason p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.restock-reason-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+  color: var(--color-muted);
+  font-size: 11px;
+}
+
+.restock-row-warnings {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 7px;
+  color: var(--color-amber);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.restock-row-warnings svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.restock-quantity-input {
+  width: 92px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.restock-method-note {
+  margin: -4px 0 22px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
