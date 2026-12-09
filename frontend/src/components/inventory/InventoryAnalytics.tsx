@@ -14,7 +14,12 @@ const InventoryValueChart = lazy(() => import("../charts/InventoryCategoryCharts
 const DaysOfStockChart = lazy(() => import("../charts/InventoryCategoryCharts").then((module) => ({ default: module.DaysOfStockChart })));
 const SellThroughChart = lazy(() => import("../charts/InventoryCategoryCharts").then((module) => ({ default: module.SellThroughChart })));
 
-export default function InventoryAnalytics({ inventory }: { inventory: InventoryData }) {
+type InventoryAnalyticsProps = {
+  inventory: InventoryData;
+  view?: "all" | "graphs" | "risk";
+};
+
+export default function InventoryAnalytics({ inventory, view = "all" }: InventoryAnalyticsProps) {
   const { range } = useAnalyticsDateRange();
   const { data, loading, error } = inventory.metrics;
   if (loading && !data) return <StateMessage variant="loading">Loading inventory analytics...</StateMessage>;
@@ -27,48 +32,54 @@ export default function InventoryAnalytics({ inventory }: { inventory: Inventory
 
   return (
     <>
-      <section className="overview-table-section">
-        <SectionHeader title="Stock on hand by category" description="Packet-aware known stock units across all locations." />
-        <Suspense fallback={<ChartSkeleton />}>
-          <StockByCategoryChart rows={data.categories} excludedCount={0} />
-        </Suspense>
-      </section>
+      {view !== "risk" && (
+        <>
+          <section className="overview-table-section">
+            <SectionHeader title="Stock on hand by category" description="Known stock units across all locations." />
+            <Suspense fallback={<ChartSkeleton />}>
+              <StockByCategoryChart rows={data.categories} excludedCount={0} />
+            </Suspense>
+          </section>
 
-      <section className="overview-table-section">
-        <SectionHeader title="Stock value: cost vs cash retail" description="Recorded stock valuation; categories with incomplete values are excluded." />
-        <Suspense fallback={<ChartSkeleton />}>
-          <InventoryValueChart rows={data.categories} excludedCount={valueExcluded} />
-        </Suspense>
-      </section>
+          <section className="overview-table-section">
+            <SectionHeader title="Stock value: cost vs cash retail" description="Categories missing cost or cash retail values are left out." />
+            <Suspense fallback={<ChartSkeleton />}>
+              <InventoryValueChart rows={data.categories} excludedCount={valueExcluded} />
+            </Suspense>
+          </section>
 
-      <section className="overview-table-section">
-        <SectionHeader title="Days of stock left" description={`Current known stock divided by ${formatCount(data.days)} days of sales velocity; 14 days is the reference threshold. ${formatCount(data.summary.unknown_stock_records)} unknown stock records leave affected categories blank.`} />
-        <Suspense fallback={<ChartSkeleton />}>
-          <DaysOfStockChart rows={data.categories} excludedCount={coverageExcluded} />
-        </Suspense>
-      </section>
+          <section className="overview-table-section">
+            <SectionHeader title="Days of stock left" description={`Current known stock divided by ${formatCount(data.days)} days of sales. The reference line is 14 days. ${formatCount(data.summary.unknown_stock_records)} records with unknown stock are left out.`} />
+            <Suspense fallback={<ChartSkeleton />}>
+              <DaysOfStockChart rows={data.categories} excludedCount={coverageExcluded} />
+            </Suspense>
+          </section>
 
-      <section className="overview-table-section">
-        <SectionHeader title="Stock-out risk" description="Ranked by severity, then days of stock. Records without assessable stock or sales velocity are excluded." />
-        <DataTable
-          columns={riskColumns}
-          data={data.risk_rows}
-          rowKey={(row) => `${row.category}-${row.item}-${row.shade}`}
-          exportFileName="tnm-stock-out-risk.csv"
-          exportPath={exportPath("inventory-risk", range)}
-          emptyMessage="No stocked products have sales velocity in this range."
-        />
-        <p className="data-message">
-          {formatCount(data.summary.unassessable_records)} records could not be assessed for stock-out risk.
-        </p>
-      </section>
+          <section className="overview-table-section">
+            <SectionHeader title="Sell-through by category" description="Units sold compared with units sold plus current stock." />
+            <Suspense fallback={<ChartSkeleton />}>
+              <SellThroughChart rows={data.categories} excludedCount={sellThroughExcluded} />
+            </Suspense>
+          </section>
+        </>
+      )}
 
-      <section className="overview-table-section">
-        <SectionHeader title="Sell-through by category" description="Units sold divided by units sold plus current known stock." />
-        <Suspense fallback={<ChartSkeleton />}>
-          <SellThroughChart rows={data.categories} excludedCount={sellThroughExcluded} />
-        </Suspense>
-      </section>
+      {view !== "graphs" && (
+        <section className="overview-table-section">
+          <SectionHeader title="Stock-out risk" description="Ranked by risk, then days of stock left. Records without stock or sales history are left out." />
+          <DataTable
+            columns={riskColumns}
+            data={data.risk_rows}
+            rowKey={(row) => `${row.category}-${row.item}-${row.shade}`}
+            exportFileName="tnm-stock-out-risk.csv"
+            exportPath={exportPath("inventory-risk", range)}
+            emptyMessage="No stocked products have sales history in this range."
+          />
+          <p className="data-message">
+            {formatCount(data.summary.unassessable_records)} records could not be checked for stock-out risk.
+          </p>
+        </section>
+      )}
     </>
   );
 }

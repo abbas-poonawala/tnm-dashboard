@@ -6,6 +6,7 @@ import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterBar from "../components/FilterBar";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
+import PageTabs, { TabPanel } from "../components/PageTabs";
 import { Button } from "../components/ui/button";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useCatalogue } from "../context/CatalogueContext";
@@ -39,8 +40,18 @@ type CategoryRow = CategoryAnalytics["categories"][number] & {
   sub_categories: string;
 };
 
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "share", label: "Revenue share" },
+  { id: "over-time", label: "Over time" },
+  { id: "performance", label: "Performance" },
+] as const;
+
+type CategoryTab = (typeof TABS)[number]["id"];
+
 export default function Categories() {
   const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState<CategoryTab>("overview");
   const {
     products,
     loading: catalogueLoading,
@@ -193,6 +204,14 @@ export default function Categories() {
         description="Product revenue and profit use recorded BillItems values for uniquely matched bills"
       />
 
+      <PageTabs
+        tabs={TABS}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Category views"
+        idPrefix="categories"
+      />
+
       {resource.loading && (
         <StateMessage variant="loading">Loading category analytics...</StateMessage>
       )}
@@ -220,6 +239,11 @@ export default function Categories() {
               {catalogueError}
             </StateMessage>
           )}
+          <TabPanel
+            id="categories-panel-overview"
+            labelledBy="categories-tab-overview"
+            active={activeTab === "overview"}
+          >
           <div className="metrics-grid">
             <MetricCard
               label="Categories"
@@ -237,7 +261,13 @@ export default function Categories() {
               detail="Across registered products"
             />
           </div>
+          </TabPanel>
 
+          <TabPanel
+            id="categories-panel-share"
+            labelledBy="categories-tab-share"
+            active={activeTab === "share"}
+          >
           <section className="overview-table-section">
             <SectionHeader title="Category revenue share" description="Share of matched product revenue in the selected period" />
             {shareResource.error && <StateMessage variant="error" title="Could not load category revenue share.">{shareResource.error}</StateMessage>}
@@ -250,6 +280,13 @@ export default function Categories() {
               </Suspense>
             )}
           </section>
+          </TabPanel>
+
+          <TabPanel
+            id="categories-panel-over-time"
+            labelledBy="categories-tab-over-time"
+            active={activeTab === "over-time"}
+          >
           <section className="overview-table-section">
             <SectionHeader title="Category share over time" description="Monthly revenue mix by category" />
             {trendResource.error && <StateMessage variant="error" title="Could not load category revenue trend.">{trendResource.error}</StateMessage>}
@@ -263,6 +300,13 @@ export default function Categories() {
               </Suspense>
             )}
           </section>
+          </TabPanel>
+
+          <TabPanel
+            id="categories-panel-performance"
+            labelledBy="categories-tab-performance"
+            active={activeTab === "performance"}
+          >
           <section className="overview-table-section">
             <SectionHeader
               title="Category performance"
@@ -283,6 +327,7 @@ export default function Categories() {
               emptyMessage="No categories match this search."
             />
           </section>
+          </TabPanel>
         </>
       )}
     </div>

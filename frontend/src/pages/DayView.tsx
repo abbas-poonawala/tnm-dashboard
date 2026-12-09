@@ -5,6 +5,7 @@ import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
+import PageTabs, { TabPanel } from "../components/PageTabs";
 import { useApiResource } from "../hooks/useApiResource";
 import {
   analyticsQualityWarnings,
@@ -18,6 +19,14 @@ import { Button } from "../components/ui/button";
 
 type CategoryRow = OverviewAnalytics["category_breakdown"][number];
 type ProductRow = OverviewAnalytics["top_products"][number];
+
+const TABS = [
+  { id: "summary", label: "Summary" },
+  { id: "categories", label: "Categories" },
+  { id: "products", label: "Top products" },
+] as const;
+
+type DayViewTab = (typeof TABS)[number]["id"];
 
 const categoryColumns: TableColumn<CategoryRow>[] = [
   { key: "category", label: "Category" },
@@ -68,6 +77,7 @@ export default function DayView() {
   const today = localIsoDate(new Date());
   const [selectedDate, setSelectedDate] = useState(today);
   const [marginTarget] = useState(() => loadSettings().marginTarget);
+  const [activeTab, setActiveTab] = useState<DayViewTab>("summary");
   const fetchDay = useCallback(
     () =>
       getOverviewAnalytics({
@@ -140,6 +150,14 @@ export default function DayView() {
         />
       </section>
 
+      <PageTabs
+        tabs={TABS}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Day views"
+        idPrefix="day"
+      />
+
       {resource.loading && !data && (
         <StateMessage variant="loading">
           Loading this day’s analytics...
@@ -157,6 +175,11 @@ export default function DayView() {
             warnings={analyticsQualityWarnings(data.data_quality)}
           />
 
+          <TabPanel
+            id="day-panel-summary"
+            labelledBy="day-tab-summary"
+            active={activeTab === "summary"}
+          >
           <div className="metrics-grid">
             <MetricCard
               label="Collected revenue"
@@ -202,7 +225,13 @@ export default function DayView() {
               No sales recorded on this day.
             </StateMessage>
           )}
+          </TabPanel>
 
+          <TabPanel
+            id="day-panel-categories"
+            labelledBy="day-tab-categories"
+            active={activeTab === "categories"}
+          >
           <section className="overview-table-section">
             <SectionHeader title="Sales by category" />
             <DataTable
@@ -212,7 +241,13 @@ export default function DayView() {
               emptyMessage="No category sales for this day."
             />
           </section>
+          </TabPanel>
 
+          <TabPanel
+            id="day-panel-products"
+            labelledBy="day-tab-products"
+            active={activeTab === "products"}
+          >
           <section className="overview-table-section">
             <SectionHeader
               title="Top products"
@@ -225,6 +260,7 @@ export default function DayView() {
               emptyMessage="No matched product sales for this day."
             />
           </section>
+          </TabPanel>
         </>
       )}
     </div>

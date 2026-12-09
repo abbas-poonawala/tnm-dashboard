@@ -135,6 +135,47 @@
   width: 220px;
 }
 
+.page-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 24px;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.page-tabs button {
+  flex: 1;
+  min-width: max-content;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.page-tabs button:hover {
+  background: var(--color-canvas);
+  color: var(--color-text);
+}
+
+.page-tabs button.is-active {
+  background: var(--color-green-soft);
+  color: var(--color-green);
+}
+
+.page-tabs button:focus-visible {
+  outline: 2px solid var(--color-green);
+  outline-offset: -2px;
+}
+
 .day-navigation {
   display: flex;
   align-items: center;

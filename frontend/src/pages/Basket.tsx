@@ -8,6 +8,7 @@ import DataTable, { type TableColumn } from "../components/DataTable";
 import FilterBar from "../components/FilterBar";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
+import PageTabs, { TabPanel } from "../components/PageTabs";
 import { Button } from "../components/ui/button";
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
 import { useApiResource } from "../hooks/useApiResource";
@@ -58,12 +59,22 @@ const recommendationColumns: TableColumn<ProductAffinityRecommendation>[] = [
   },
 ];
 
+const TABS = [
+  { id: "summary", label: "Summary" },
+  { id: "overlap", label: "Overlap" },
+  { id: "combinations", label: "Combinations" },
+  { id: "suggestions", label: "Suggestions" },
+] as const;
+
+type BasketTab = (typeof TABS)[number]["id"];
+
 export default function Basket() {
   const { range, key: rangeKey } = useAnalyticsDateRange();
   const [search, setSearch] = useState("");
   const [combinationType, setCombinationType] =
     useState<BasketCombinationType>("popular_pairs");
   const [minBillsInput, setMinBillsInput] = useState("3");
+  const [activeTab, setActiveTab] = useState<BasketTab>("summary");
   const minBills = Math.min(
     1000,
     Math.max(2, Math.round(Number(minBillsInput)) || 2)
@@ -172,6 +183,14 @@ export default function Basket() {
         />
       </section>
 
+      <PageTabs
+        tabs={TABS}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Basket analysis views"
+        idPrefix="basket"
+      />
+
       {resource.error && (
         <StateMessage variant="error" title="Could not load basket analysis.">{resource.error}</StateMessage>
       )}
@@ -187,6 +206,11 @@ export default function Basket() {
 
       {data && (
         <>
+          <TabPanel
+            id="basket-panel-summary"
+            labelledBy="basket-tab-summary"
+            active={activeTab === "summary"}
+          >
           <div className="metrics-grid">
             <MetricCard
               label="Bills analysed"
@@ -209,7 +233,13 @@ export default function Basket() {
               detail="Ambiguous bill numbers are not counted"
             />
           </div>
+          </TabPanel>
 
+          <TabPanel
+            id="basket-panel-overlap"
+            labelledBy="basket-tab-overlap"
+            active={activeTab === "overlap"}
+          >
           <section className="overview-table-section">
             <SectionHeader
               title="Article co-occurrence"
@@ -217,7 +247,13 @@ export default function Basket() {
             />
             <BasketCooccurrence data={data.co_occurrence} />
           </section>
+          </TabPanel>
 
+          <TabPanel
+            id="basket-panel-combinations"
+            labelledBy="basket-tab-combinations"
+            active={activeTab === "combinations"}
+          >
           <section className="overview-table-section">
             <SectionHeader
               title="Frequently bought together"
@@ -230,7 +266,13 @@ export default function Basket() {
               emptyMessage="No combinations match these filters."
             />
           </section>
+          </TabPanel>
 
+          <TabPanel
+            id="basket-panel-suggestions"
+            labelledBy="basket-tab-suggestions"
+            active={activeTab === "suggestions"}
+          >
           <section className="overview-table-section">
             <SectionHeader
               title="Cross-sell recommendations"
@@ -243,6 +285,7 @@ export default function Basket() {
               emptyMessage="No recommendations match these filters."
             />
           </section>
+          </TabPanel>
         </>
       )}
     </div>

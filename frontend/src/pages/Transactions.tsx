@@ -5,6 +5,7 @@ import DataTable from "../components/DataTable";
 import FilterBar from "../components/FilterBar";
 import ServerPagination from "../components/ServerPagination";
 import SectionHeader from "../components/SectionHeader";
+import PageTabs, { TabPanel } from "../components/PageTabs";
 import StateMessage from "../components/StateMessage";
 import TransactionDetailPanel from "../components/transactions/TransactionDetailPanel";
 import {
@@ -26,12 +27,20 @@ import {
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 100];
 const EMPTY_TRANSACTIONS: Transaction[] = [];
 
+const TABS = [
+  { id: "bills", label: "Bills" },
+  { id: "data-quality", label: "Data quality" },
+] as const;
+
+type TransactionTab = (typeof TABS)[number]["id"];
+
 export default function Transactions() {
   const [offset, setOffset] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [search, setSearch] = useState("");
   const [paymentMode, setPaymentMode] = useState("all");
   const [selectedBillNo, setSelectedBillNo] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<TransactionTab>("bills");
 
   const fetchTransactions = useCallback(
     () => getTransactions(
@@ -112,13 +121,30 @@ export default function Transactions() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => void transactionsResource.refresh()}
-          disabled={transactionsResource.loading}
+          onClick={() => {
+            void transactionsResource.refresh();
+            void salesSummaryResource.refresh();
+            void salesIssuesResource.refresh();
+          }}
+          disabled={transactionsResource.loading || salesSummaryResource.loading || salesIssuesResource.loading}
         >
           {transactionsResource.loading ? "Refreshing..." : "Refresh"}
         </Button>
       </div>
 
+      <PageTabs
+        tabs={TABS}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Transaction views"
+        idPrefix="transactions"
+      />
+
+      <TabPanel
+        id="transactions-panel-bills"
+        labelledBy="transactions-tab-bills"
+        active={activeTab === "bills"}
+      >
       <SectionHeader
         title="Bill transactions"
         description={`${formatCount(total)} matching bills of ${formatCount(overallTotal)} total bills`}
@@ -157,15 +183,6 @@ export default function Transactions() {
           {transactionsResource.error}
         </StateMessage>
       )}
-      {salesSummaryResource.loading && (
-        <StateMessage variant="loading">Loading sales data-quality summary...</StateMessage>
-      )}
-      {salesSummaryResource.error && (
-        <StateMessage variant="error" title="Could not load sales data-quality summary.">
-          {salesSummaryResource.error}
-        </StateMessage>
-      )}
-      {salesSummary && <DataQualityNotice warnings={salesWarnings} />}
       {transactionsResource.data && !transactionsResource.error && (
         <>
           <DataTable
@@ -202,6 +219,22 @@ export default function Transactions() {
           />
         </>
       )}
+      </TabPanel>
+
+      <TabPanel
+        id="transactions-panel-data-quality"
+        labelledBy="transactions-tab-data-quality"
+        active={activeTab === "data-quality"}
+      >
+        {salesSummaryResource.loading && (
+          <StateMessage variant="loading">Loading sales data-quality summary...</StateMessage>
+        )}
+        {salesSummaryResource.error && (
+          <StateMessage variant="error" title="Could not load sales data-quality summary.">
+            {salesSummaryResource.error}
+          </StateMessage>
+        )}
+        {salesSummary && <DataQualityNotice warnings={salesWarnings} />}
 
       <section className="overview-table-section">
         <SectionHeader
@@ -226,6 +259,7 @@ export default function Transactions() {
           />
         )}
       </section>
+      </TabPanel>
 
       {selectedBillNo && (
         <TransactionDetailPanel

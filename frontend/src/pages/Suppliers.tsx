@@ -1,8 +1,9 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import StateMessage from "../components/StateMessage";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
 import SectionHeader from "../components/SectionHeader";
+import PageTabs, { TabPanel } from "../components/PageTabs";
 import { Button } from "../components/ui/button";
 import { useApiResource } from "../hooks/useApiResource";
 import { formatCount, formatCurrency } from "../lib/format";
@@ -14,10 +15,19 @@ import {
 } from "../services/api";
 import { RefreshCw } from "lucide-react";
 
+const TABS = [
+  { id: "directory", label: "Directory" },
+  { id: "articles", label: "Articles" },
+  { id: "issues", label: "Data issues" },
+] as const;
+
+type SupplierTab = (typeof TABS)[number]["id"];
+
 export default function Suppliers() {
   const fetchSuppliers = useCallback(() => getSuppliers(), []);
   const resource = useApiResource("suppliers", fetchSuppliers);
   const result = resource.data;
+  const [activeTab, setActiveTab] = useState<SupplierTab>("directory");
 
   const warnings = result
     ? [
@@ -130,6 +140,15 @@ export default function Suppliers() {
         title="Supplier overview"
         description="Supplier information is loaded from the separate supplier workbook."
       />
+
+      <PageTabs
+        tabs={TABS}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Supplier views"
+        idPrefix="suppliers"
+      />
+
       {resource.loading && (
         <StateMessage variant="loading">Loading suppliers...</StateMessage>
       )}
@@ -142,6 +161,11 @@ export default function Suppliers() {
         <>
           <DataQualityNotice warnings={warnings} />
 
+          <TabPanel
+            id="suppliers-panel-directory"
+            labelledBy="suppliers-tab-directory"
+            active={activeTab === "directory"}
+          >
           <section className="overview-table-section">
             <SectionHeader title="Supplier directory" />
             <DataTable
@@ -151,7 +175,13 @@ export default function Suppliers() {
               emptyMessage="No supplier records are available."
             />
           </section>
+          </TabPanel>
 
+          <TabPanel
+            id="suppliers-panel-articles"
+            labelledBy="suppliers-tab-articles"
+            active={activeTab === "articles"}
+          >
           <section className="overview-table-section">
             <SectionHeader title="Article mappings" />
             <DataTable
@@ -161,19 +191,29 @@ export default function Suppliers() {
               emptyMessage="No article supplier mappings are available."
             />
           </section>
-          {result.issues.length > 0 && (
-            <section className="overview-table-section">
-              <SectionHeader title="Supplier data-quality issues" />
-              <DataTable
-                columns={issueColumns}
-                data={result.issues}
-                rowKey={(row) =>
-                  `${row.source_sheet}-${row.source_row ?? row.source_rows?.join("-") ?? ""}-${row.type}`
-                }
-                emptyMessage="No supplier data-quality issues were reported."
-              />
-            </section>
-          )}
+          </TabPanel>
+
+          <TabPanel
+            id="suppliers-panel-issues"
+            labelledBy="suppliers-tab-issues"
+            active={activeTab === "issues"}
+          >
+            {result.issues.length > 0 ? (
+              <section className="overview-table-section">
+                <SectionHeader title="Supplier data-quality issues" />
+                <DataTable
+                  columns={issueColumns}
+                  data={result.issues}
+                  rowKey={(row) =>
+                    `${row.source_sheet}-${row.source_row ?? row.source_rows?.join("-") ?? ""}-${row.type}`
+                  }
+                  emptyMessage="No supplier data-quality issues were reported."
+                />
+              </section>
+            ) : (
+              <StateMessage variant="empty">No supplier data issues were reported.</StateMessage>
+            )}
+          </TabPanel>
         </>
       )}
     </div>
