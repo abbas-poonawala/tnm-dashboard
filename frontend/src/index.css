@@ -8,5 +8,6 @@
 @import "./styles/tables.css";
 @import "./styles/filters.css";
 @import "./styles/metrics.css";
+@import "./styles/pages.css";
 
 @custom-variant dark (&:is(.dark *));
