@@ -1,9 +1,9 @@
-import type { FormEvent } from "react";
 import ServerPagination from "../components/ServerPagination";
 import StateMessage from "../components/StateMessage";
 import { useCallback, useState } from "react";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
+import FilterBar from "../components/FilterBar";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
 import { Button } from "../components/ui/button";
@@ -85,8 +85,7 @@ export default function Profitability() {
     },
   ];
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function applyFilters() {
     setCategory(categoryDraft.trim());
     setItem(itemDraft.trim());
     setOffset(0);
@@ -117,6 +116,46 @@ export default function Profitability() {
       <SectionHeader
         title="Profitability summary"
         description="Date range is shared with Overview, Categories and Products"
+        action={
+          <FilterBar
+            searchValue={itemDraft}
+            onSearchChange={setItemDraft}
+            searchPlaceholder="Exact article name"
+            filters={
+              <label>
+                <span>Category</span>
+                <input
+                  value={categoryDraft}
+                  onChange={(event) => setCategoryDraft(event.target.value)}
+                  placeholder="Exact category"
+                />
+              </label>
+            }
+            actions={
+              <>
+                <Button type="button" variant="outline" size="sm" onClick={applyFilters}>
+                  Apply filters
+                </Button>
+                {(category || item) && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setCategoryDraft("");
+                      setItemDraft("");
+                      setCategory("");
+                      setItem("");
+                      setOffset(0);
+                    }}
+                  >
+                    Clear
+                  </Button>
+                )}
+              </>
+            }
+          />
+        }
       />
 
       {resource.loading && (
@@ -163,44 +202,6 @@ export default function Profitability() {
               detail="Using recorded item profit"
             />
           </div>
-
-          <form className="analytics-query-controls" onSubmit={applyFilters}>
-            <label>
-              <span>Category</span>
-              <input
-                value={categoryDraft}
-                onChange={(event) => setCategoryDraft(event.target.value)}
-                placeholder="Exact category"
-              />
-            </label>
-            <label>
-              <span>Product</span>
-              <input
-                value={itemDraft}
-                onChange={(event) => setItemDraft(event.target.value)}
-                placeholder="Exact article name"
-              />
-            </label>
-            <Button type="submit" variant="outline" size="sm">
-              Apply filters
-            </Button>
-            {(category || item) && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setCategoryDraft("");
-                  setItemDraft("");
-                  setCategory("");
-                  setItem("");
-                  setOffset(0);
-                }}
-              >
-                Clear
-              </Button>
-            )}
-          </form>
 
           <section className="overview-table-section">
             <SectionHeader

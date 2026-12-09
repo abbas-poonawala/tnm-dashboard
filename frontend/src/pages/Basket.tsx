@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import StateMessage from "../components/StateMessage";
 import { RefreshCw } from "lucide-react";
 import DataTable, { type TableColumn } from "../components/DataTable";
+import FilterBar from "../components/FilterBar";
 import MetricCard from "../components/MetricCard";
 import SectionHeader from "../components/SectionHeader";
 import { Button } from "../components/ui/button";
@@ -21,12 +22,12 @@ const combinationColumns: TableColumn<ProductAffinityCombination>[] = [
     label: "Articles",
     sortable: false,
     render: (_value, row) => (
-      <div className="flex flex-col gap-1">
+      <div className="table-stack">
         {row.item_details.map((detail) => (
-          <div key={detail.item} className="flex flex-col">
+          <div key={detail.item}>
             <strong>{detail.item}</strong>
             {detail.shades.length > 0 && (
-              <span className="text-[0.7rem] text-[var(--color-muted)]">
+              <span className="table-secondary-text">
                 Shades in date range: {detail.shades.join(", ")}
               </span>
             )}
@@ -108,54 +109,54 @@ export default function Basket() {
         <SectionHeader
           title="Find product combinations"
           description="Repeated quantities and shades count as one article per bill. The global analytics date range applies."
+          action={
+            <FilterBar
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Search article name"
+              filters={
+                <>
+                  <label>
+                    <span>Combination type</span>
+                    <select
+                      value={combinationType}
+                      onChange={(event) => {
+                        const nextValue = event.target.value;
+                        if (
+                          nextValue === "popular_pairs" ||
+                          nextValue === "groups_of_3" ||
+                          nextValue === "all"
+                        ) {
+                          setCombinationType(nextValue);
+                        }
+                      }}
+                    >
+                      <option value="popular_pairs">Popular pairs</option>
+                      <option value="groups_of_3">Groups of 3</option>
+                      <option value="all">All combinations</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Minimum bills together</span>
+                    <input
+                      type="number"
+                      min="2"
+                      max="1000"
+                      step="1"
+                      value={minBillsInput}
+                      onChange={(event) => setMinBillsInput(event.target.value)}
+                      onBlur={() => setMinBillsInput(String(minBills))}
+                    />
+                  </label>
+                </>
+              }
+            />
+          }
         />
-        <div className="analytics-filter-toolbar">
-          <label>
-            <span>Product search</span>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search article name"
-            />
-          </label>
-          <label>
-            <span>Combination type</span>
-            <select
-              value={combinationType}
-              onChange={(event) => {
-                const nextValue = event.target.value;
-                if (
-                  nextValue === "popular_pairs" ||
-                  nextValue === "groups_of_3" ||
-                  nextValue === "all"
-                ) {
-                  setCombinationType(nextValue);
-                }
-              }}
-            >
-              <option value="popular_pairs">Popular pairs</option>
-              <option value="groups_of_3">Groups of 3</option>
-              <option value="all">All combinations</option>
-            </select>
-          </label>
-          <label>
-            <span>Minimum bills together</span>
-            <input
-              type="number"
-              min="2"
-              max="1000"
-              step="1"
-              value={minBillsInput}
-              onChange={(event) => setMinBillsInput(event.target.value)}
-              onBlur={() => setMinBillsInput(String(minBills))}
-            />
-          </label>
-        </div>
       </section>
 
       {resource.error && (
-        <StateMessage variant="error">{resource.error}</StateMessage>
+        <StateMessage variant="error" title="Could not load basket analysis.">{resource.error}</StateMessage>
       )}
       {resource.loading && !data && (
         <StateMessage variant="loading">Analysing bills...</StateMessage>

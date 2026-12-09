@@ -1,9 +1,9 @@
-import type { FormEvent } from "react";
 import ServerPagination from "../components/ServerPagination";
 import StateMessage from "../components/StateMessage";
 import { useCallback, useState } from "react";
 import DataQualityNotice from "../components/DataQualityNotice";
 import DataTable, { type TableColumn } from "../components/DataTable";
+import FilterBar from "../components/FilterBar";
 import SectionHeader from "../components/SectionHeader";
 import { Button } from "../components/ui/button";
 import { useApiResource } from "../hooks/useApiResource";
@@ -73,8 +73,7 @@ export default function Restocking() {
     },
   ];
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function applyFilters() {
     setCategory(categoryDraft.trim());
     setSearch(searchDraft.trim());
     setOffset(0);
@@ -105,6 +104,46 @@ export default function Restocking() {
       <SectionHeader
         title="Restocking candidates"
         description="No reorder quantity is inferred; review the existing Hooks alert and stock data."
+        action={
+          <FilterBar
+            searchValue={searchDraft}
+            onSearchChange={setSearchDraft}
+            searchPlaceholder="Item or shade"
+            filters={
+              <label>
+                <span>Category</span>
+                <input
+                  value={categoryDraft}
+                  onChange={(event) => setCategoryDraft(event.target.value)}
+                  placeholder="Category"
+                />
+              </label>
+            }
+            actions={
+              <>
+                <Button type="button" variant="outline" size="sm" onClick={applyFilters}>
+                  Apply filters
+                </Button>
+                {(category || search) && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setCategory("");
+                      setSearch("");
+                      setCategoryDraft("");
+                      setSearchDraft("");
+                      setOffset(0);
+                    }}
+                  >
+                    Clear
+                  </Button>
+                )}
+              </>
+            }
+          />
+        }
       />
 
       {resource.loading && (
@@ -118,43 +157,6 @@ export default function Restocking() {
       {result && (
         <>
           <DataQualityNotice warnings={result.data_quality_warnings} />
-          <form className="analytics-query-controls" onSubmit={applyFilters}>
-            <label>
-              <span>Category</span>
-              <input
-                value={categoryDraft}
-                onChange={(event) => setCategoryDraft(event.target.value)}
-                placeholder="Category"
-              />
-            </label>
-            <label>
-              <span>Search products</span>
-              <input
-                value={searchDraft}
-                onChange={(event) => setSearchDraft(event.target.value)}
-                placeholder="Item or shade"
-              />
-            </label>
-            <Button type="submit" variant="outline" size="sm">
-              Apply filters
-            </Button>
-            {(category || search) && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setCategory("");
-                  setSearch("");
-                  setCategoryDraft("");
-                  setSearchDraft("");
-                  setOffset(0);
-                }}
-              >
-                Clear
-              </Button>
-            )}
-          </form>
           <DataTable
             columns={columns}
             data={result.items}

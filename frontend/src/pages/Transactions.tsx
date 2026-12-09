@@ -1,23 +1,25 @@
-import { useCallback, useState } from "react";
-import ServerPagination from "../components/ServerPagination";
-import StateMessage from "../components/StateMessage";
-import { X } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import ContextualQuip from "../components/ContextualQuip";
-import DataTable, { type TableColumn } from "../components/DataTable";
 import DataQualityNotice from "../components/DataQualityNotice";
+import DataTable from "../components/DataTable";
 import FilterBar from "../components/FilterBar";
+import ServerPagination from "../components/ServerPagination";
 import SectionHeader from "../components/SectionHeader";
+import StateMessage from "../components/StateMessage";
+import TransactionDetailPanel from "../components/transactions/TransactionDetailPanel";
+import {
+  createTransactionColumns,
+  issueColumns,
+} from "../components/transactions/transactionColumns";
 import { Button } from "../components/ui/button";
 import { useApiResource } from "../hooks/useApiResource";
-import { formatCurrency, formatCount } from "../lib/format";
+import { formatCount } from "../lib/format";
 import {
-  getTransaction,
-  getSalesSummary,
   getSalesIssues,
+  getSalesSummary,
+  getTransaction,
   getTransactions,
-  type SalesIssue,
   type Transaction,
-  type TransactionItem,
 } from "../services/api";
 
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 100];
@@ -43,113 +45,26 @@ export default function Transactions() {
     `sales-transactions:${pageSize}:${offset}:${search.trim()}:${paymentMode}`,
     fetchTransactions
   );
-  const fetchSalesSummary = useCallback(() => getSalesSummary(), []);
   const salesSummaryResource = useApiResource(
     "sales-summary",
-    fetchSalesSummary
+    useCallback(() => getSalesSummary(), [])
   );
-  const fetchSalesIssues = useCallback(() => getSalesIssues(), []);
   const salesIssuesResource = useApiResource(
     "sales-issues",
-    fetchSalesIssues
-  );
-  const fetchDetail = useCallback(
-    () => getTransaction(selectedBillNo ?? ""),
-    [selectedBillNo]
+    useCallback(() => getSalesIssues(), [])
   );
   const detailResource = useApiResource(
     `sales-transaction:${selectedBillNo ?? "none"}`,
-    fetchDetail,
+    useCallback(() => getTransaction(selectedBillNo ?? ""), [selectedBillNo]),
     selectedBillNo !== null
   );
 
-  const transactions =
-    transactionsResource.data?.transactions ?? EMPTY_TRANSACTIONS;
-  const paymentModes =
-    transactionsResource.data?.available_payment_modes ?? [];
-
-  const columns: TableColumn<Transaction>[] = [
-    {
-      key: "bill_no",
-      label: "Bill No",
-      sortable: false,
-      render: (_value, row) => (
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          disabled={!row.bill_no}
-          onClick={() => row.bill_no && setSelectedBillNo(row.bill_no)}
-        >
-          {row.bill_no ?? "—"}
-        </Button>
-      ),
-    },
-    { key: "date", label: "Date", sortable: false },
-    { key: "time", label: "Time" },
-    { key: "payment_mode", label: "Payment mode" },
-    {
-      key: "item_count",
-      label: "Lines",
-      align: "right",
-      render: (value) => formatCount(value as number),
-    },
-    {
-      key: "final_total",
-      label: "Collected",
-      align: "right",
-      render: (value) => formatCurrency(value as string | null),
-    },
-  ];
-
-  const itemColumns: TableColumn<TransactionItem>[] = [
-    { key: "item", label: "Item" },
-    { key: "shade", label: "Shade / Variant" },
-    {
-      key: "quantity",
-      label: "Qty",
-      align: "right",
-    },
-    {
-      key: "price",
-      label: "Unit price",
-      align: "right",
-      render: (value) => formatCurrency(value),
-    },
-    {
-      key: "total",
-      label: "Recorded revenue",
-      align: "right",
-      render: (value) => formatCurrency(value),
-    },
-    {
-      key: "profit",
-      label: "Recorded profit",
-      align: "right",
-      render: (value) => formatCurrency(value),
-    },
-  ];
-
-  const issueColumns: TableColumn<SalesIssue>[] = [
-    { key: "severity", label: "Severity" },
-    { key: "type", label: "Issue" },
-    { key: "source_sheet", label: "Source" },
-    {
-      key: "source_row",
-      label: "Row",
-      align: "right",
-      render: (value) => formatCount(value as number | null),
-    },
-    { key: "bill_no", label: "Bill No" },
-    { key: "message", label: "Details" },
-    {
-      key: "difference",
-      label: "Difference",
-      align: "right",
-      render: (value) => formatCurrency(value as string | null),
-    },
-  ];
-
+  const transactions = transactionsResource.data?.transactions ?? EMPTY_TRANSACTIONS;
+  const paymentModes = transactionsResource.data?.available_payment_modes ?? [];
+  const columns = useMemo(
+    () => createTransactionColumns(setSelectedBillNo),
+    []
+  );
   const total = transactionsResource.data?.total ?? 0;
   const overallTotal = transactionsResource.data?.overall_total ?? 0;
   const salesSummary = salesSummaryResource.data;
@@ -166,17 +81,6 @@ export default function Transactions() {
           : []),
       ]
     : [];
-  const details = detailResource.data?.records ?? [];
-  const selectedTransactions = details.filter(
-    (transaction) => transaction.bill_no === selectedBillNo
-  );
-  const selected = selectedTransactions[0];
-  const allItems = selectedTransactions.flatMap(
-    (transaction) => transaction.items
-  );
-  const selectedHasDuplicate = selectedTransactions.some(
-    (transaction) => transaction.duplicate_bill_number
-  );
 
   return (
     <div className="overview-page">
@@ -253,15 +157,10 @@ export default function Transactions() {
         </StateMessage>
       )}
       {salesSummaryResource.loading && (
-        <StateMessage variant="loading">
-          Loading sales data-quality summary...
-        </StateMessage>
+        <StateMessage variant="loading">Loading sales data-quality summary...</StateMessage>
       )}
       {salesSummaryResource.error && (
-        <StateMessage
-          variant="error"
-          title="Could not load sales data-quality summary."
-        >
+        <StateMessage variant="error" title="Could not load sales data-quality summary.">
           {salesSummaryResource.error}
         </StateMessage>
       )}
@@ -323,89 +222,11 @@ export default function Transactions() {
       </section>
 
       {selectedBillNo && (
-        <div className="transaction-detail-backdrop">
-          <section
-            className="transaction-detail-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="transaction-detail-title"
-          >
-            <div className="transaction-detail-heading">
-              <div>
-                <p className="eyebrow">BILL DETAIL</p>
-                <h3 id="transaction-detail-title">{selectedBillNo}</h3>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label="Close transaction details"
-                onClick={() => setSelectedBillNo(null)}
-              >
-                <X size={16} aria-hidden="true" />
-              </Button>
-            </div>
-
-            {detailResource.loading && (
-              <StateMessage variant="loading">
-                Loading bill details...
-              </StateMessage>
-            )}
-            {detailResource.error && (
-              <StateMessage variant="error">
-                {detailResource.error}
-              </StateMessage>
-            )}
-            {!detailResource.loading && selected && (
-              <>
-                <dl className="transaction-detail-metrics">
-                  <div>
-                    <dt>Date &amp; time</dt>
-                    <dd>{selected.date} {selected.time}</dd>
-                  </div>
-                  <div>
-                    <dt>Payment mode</dt>
-                    <dd>{selected.payment_mode || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>Collected bill value</dt>
-                    <dd>{formatCurrency(selected.final_total)}</dd>
-                  </div>
-                  <div>
-                    <dt>Recorded bill profit</dt>
-                    <dd>{formatCurrency(selected.total_profit)}</dd>
-                  </div>
-                  <div>
-                    <dt>Courier charges</dt>
-                    <dd>{formatCurrency(selected.courier_charges ?? "0")}</dd>
-                  </div>
-                  <div>
-                    <dt>GPay charges</dt>
-                    <dd>{formatCurrency(selected.gpay_charges ?? "0")}</dd>
-                  </div>
-                </dl>
-
-                {selectedHasDuplicate && (
-                  <div className="data-warning" role="alert">
-                    This bill number is duplicated. Its item lines are not
-                    matched to either bill record.
-                  </div>
-                )}
-
-                <SectionHeader
-                  title="Recorded bill items"
-                  description="Revenue and profit are shown as recorded; current prices are not used to reprice this bill."
-                />
-                <DataTable
-                  columns={itemColumns}
-                  data={allItems}
-                  rowKey={(item) => `${item.sheet_row}-${item.item}-${item.shade}`}
-                  emptyMessage="No uniquely matched item lines are available for this bill."
-                />
-              </>
-            )}
-          </section>
-        </div>
+        <TransactionDetailPanel
+          billNo={selectedBillNo}
+          resource={detailResource}
+          onClose={() => setSelectedBillNo(null)}
+        />
       )}
     </div>
   );
