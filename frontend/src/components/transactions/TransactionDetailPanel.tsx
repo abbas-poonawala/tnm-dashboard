@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { X } from "lucide-react";
 import DataTable, { type TableColumn } from "../DataTable";
 import SectionHeader from "../SectionHeader";
@@ -50,6 +51,14 @@ export default function TransactionDetailPanel({
   const selectedHasDuplicate = selectedTransactions.some(
     (transaction) => transaction.duplicate_bill_number
   );
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
 
   return (
     <div className="transaction-detail-backdrop">

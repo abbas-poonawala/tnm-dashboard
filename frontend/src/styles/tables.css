@@ -209,7 +209,9 @@
 .transaction-detail-panel {
   width: min(760px, 100%);
   height: 100%;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 28px;
   background: var(--color-canvas);
   box-shadow: -12px 0 32px var(--color-panel-shadow);
