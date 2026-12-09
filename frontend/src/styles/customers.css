@@ -1,0 +1,292 @@
+/* customers: analytics tabs, charts, cohorts, and lapsed-customer controls. */
+
+.customer-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 24px;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.customer-tabs button {
+  flex: 1;
+  min-width: max-content;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.customer-tabs button:hover {
+  background: var(--color-canvas);
+  color: var(--color-text);
+}
+
+.customer-tabs button.is-active {
+  background: var(--color-green-soft);
+  color: var(--color-green);
+}
+
+.customer-directory-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.customer-directory-actions .filter-toolbar {
+  margin-bottom: 0;
+}
+
+.customer-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.customer-repeat-bullet {
+  margin: -8px 0 22px;
+  padding: 16px 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.customer-repeat-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+
+.customer-repeat-heading strong {
+  color: var(--color-text);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-repeat-track {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-canvas);
+}
+
+.customer-repeat-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--chart-2), var(--chart-1));
+}
+
+.customer-repeat-bullet p {
+  margin: 8px 0 0;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.customer-segment-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.customer-segment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 13px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+
+.customer-segment-chip strong {
+  color: var(--color-text);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-cohort-card {
+  padding: 18px 18px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--color-card-shadow);
+}
+
+.customer-cohort-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.customer-cohort-table {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+
+.customer-cohort-table caption {
+  padding: 8px 6px 12px;
+  color: var(--color-muted);
+  font-size: 11px;
+  text-align: left;
+}
+
+.customer-cohort-table th,
+.customer-cohort-table td {
+  padding: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.customer-cohort-table thead th {
+  min-width: 46px;
+  height: 36px;
+  color: var(--color-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.customer-cohort-table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 104px;
+  padding: 5px 9px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.customer-cohort-table tbody td:nth-child(2) {
+  min-width: 74px;
+  padding: 0 8px;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-cohort-cell {
+  display: inline-grid;
+  width: 44px;
+  height: 32px;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.customer-cohort-cell.level-0 {
+  background: var(--color-canvas);
+  color: var(--color-muted);
+}
+
+.customer-cohort-cell.level-1 {
+  background: var(--color-green-soft);
+  color: var(--color-green);
+}
+
+.customer-cohort-cell.level-2 {
+  background: var(--chart-5);
+  color: var(--color-text);
+}
+
+.customer-cohort-cell.level-3 {
+  background: var(--chart-3);
+  color: var(--color-text);
+}
+
+.customer-cohort-cell.level-4 {
+  background: var(--chart-1);
+  color: var(--color-surface);
+}
+
+.customer-cohort-cell.is-empty {
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.customer-lapsed-actions {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.customer-lapsed-actions label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.customer-lapsed-actions select {
+  min-width: 132px;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+
+@media (max-width: 1000px) {
+  .customer-chart-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .customer-tabs button {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+
+  .customer-directory-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .customer-lapsed-actions {
+    width: 100%;
+  }
+
+  .customer-lapsed-actions label,
+  .customer-lapsed-actions select,
+  .customer-lapsed-actions button {
+    width: 100%;
+  }
+
+  .customer-cohort-card {
+    padding: 14px 10px 10px;
+  }
+}

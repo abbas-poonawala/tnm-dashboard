@@ -123,6 +123,7 @@ def api_snapshot(monkeypatch):
 
     monkeypatch.setattr("app.services.analytics.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.customers.get_data_cache", lambda: cache)
+    monkeypatch.setattr("app.services.customer_metrics.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.trends.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.products.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.market_basket.get_data_cache", lambda: cache)
@@ -178,6 +179,47 @@ def test_customer_api_keeps_partial_search_pagination_and_unpaged_summary(api_sn
         "duplicate_customer_ids": 1,
         "rows_missing_customer_id": 1,
     }
+
+
+def test_customer_analytics_routes_return_each_group(api_snapshot):
+    segment_status, segments = _get(
+        app,
+        "/api/customers/analytics/segments",
+        "start_date=2026-12-01&end_date=2026-12-02",
+    )
+    cohort_status, cohorts = _get(
+        app,
+        "/api/customers/analytics/cohorts",
+        "end_date=2026-12-02",
+    )
+    lapsed_status, lapsed = _get(
+        app,
+        "/api/customers/analytics/lapsed",
+        "end_date=2026-12-02&days=1",
+    )
+    concentration_status, concentration = _get(
+        app,
+        "/api/customers/analytics/concentration",
+        "end_date=2026-12-02",
+    )
+
+    assert segment_status == cohort_status == lapsed_status == concentration_status == 200
+    assert segments["summary"]["active_customers"] == 2
+    assert len(segments["rfm_points"]) == 2
+    assert cohorts["cohort_customer_count"] == 2
+    assert sum(row["cohort_size"] for row in cohorts["cohorts"]) == 2
+    assert lapsed["total"] == 1
+    assert lapsed["customers"][0]["customer_id"] == "C-101"
+    assert concentration["total_revenue"] == "240"
+    assert concentration["points"][-1]["revenue_share"] == "100.00"
+
+    invalid_status, invalid_payload = _get(
+        app,
+        "/api/customers/analytics/segments",
+        "start_date=2026-12-03&end_date=2026-12-02",
+    )
+    assert invalid_status == 422
+    assert "start_date" in invalid_payload["detail"]
 
 
 def test_trends_api_validates_grain_and_returns_series(api_snapshot):
