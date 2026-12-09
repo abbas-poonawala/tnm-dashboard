@@ -79,12 +79,11 @@
 }
 
 .nav-link {
-  height: 42px;
   min-height: 42px;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 11px;
+  padding: 8px 11px;
   margin: 2px 0;
   border-radius: var(--radius-sm);
   text-decoration: none;
@@ -112,6 +111,13 @@
 
 .nav-icon {
   flex-shrink: 0;
+}
+
+.nav-link > span {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 /* bottom store information */
