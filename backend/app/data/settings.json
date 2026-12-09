@@ -2,7 +2,5 @@
   "revenue_target": 1000000,
   "profit_target": 300000,
   "margin_target_percent": 40,
-  "stock_cover_days": 14,
-  "alert_window_days": 30,
-  "daily_summary_recipients": []
+  "stock_cover_days": 14
 }

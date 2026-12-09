@@ -33,17 +33,11 @@ function statusLabel(status: string): string {
 }
 
 function TargetsForm({ settings, onSaved, onCancel }: TargetsFormProps) {
-  const [draft, setDraft] = useState<OperationsSettings>(() => ({
-    ...settings,
-    daily_summary_recipients: [...settings.daily_summary_recipients],
-  }));
+  const [draft, setDraft] = useState<OperationsSettings>(() => ({ ...settings }));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  function updateNumber(
-    key: Exclude<keyof OperationsSettings, "daily_summary_recipients">,
-    value: string,
-  ) {
+  function updateNumber(key: keyof OperationsSettings, value: string) {
     setDraft((current) => ({ ...current, [key]: Number(value) }));
   }
 
@@ -51,13 +45,7 @@ function TargetsForm({ settings, onSaved, onCancel }: TargetsFormProps) {
     setSaving(true);
     setSaveError(null);
     try {
-      await saveOperationsSettings({
-        ...draft,
-        daily_summary_recipients: draft.daily_summary_recipients
-          .flatMap((address) => address.split(","))
-          .map((address) => address.trim())
-          .filter(Boolean),
-      });
+      await saveOperationsSettings(draft);
       await onSaved();
     } catch (saveFailure) {
       setSaveError(saveFailure instanceof Error ? saveFailure.message : "Could not save targets.");
@@ -93,24 +81,7 @@ function TargetsForm({ settings, onSaved, onCancel }: TargetsFormProps) {
             value={draft.stock_cover_days}
             onChange={(event) => updateNumber("stock_cover_days", event.target.value)} />
         </label>
-        <label>
-          <span>Daily summary lookback (days)</span>
-          <input type="number" min="1" max="365" step="1" required
-            value={draft.alert_window_days}
-            onChange={(event) => updateNumber("alert_window_days", event.target.value)} />
-        </label>
-        <label>
-          <span>Daily summary recipients (comma-separated)</span>
-          <input type="text"
-            value={draft.daily_summary_recipients.join(", ")}
-            onChange={(event) => setDraft((current) => ({
-              ...current, daily_summary_recipients: [event.target.value],
-            }))} />
-        </label>
       </div>
-      <p className="data-message">
-        The daily email uses this lookback ending on the latest loaded sale date. SMTP must be configured on the server.
-      </p>
       {saveError && <p className="data-error" role="alert">{saveError}</p>}
       <div className="operations-actions">
         <Button type="submit" size="sm" disabled={saving}>{saving ? "Saving..." : "Save targets"}</Button>

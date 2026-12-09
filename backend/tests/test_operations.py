@@ -2,8 +2,6 @@ import asyncio
 import csv
 import io
 import json
-from email import policy
-from email.parser import BytesParser
 from types import SimpleNamespace
 
 import pytest
@@ -11,7 +9,6 @@ from pydantic import ValidationError
 
 from conftest import catalog_product, sales_sheets, snapshot_from_sheets
 from main import app
-from app.services.daily_summary import SummaryDeliveryError, build_daily_summary
 from app.services.exports import csv_cell, csv_response
 from app.services.operations import build_operations_status
 from app.services.settings import (
@@ -52,13 +49,12 @@ def _snapshot():
 
 @pytest.fixture
 def operations_snapshot(monkeypatch):
-    for name in ("TNM_BASIC_AUTH_USER", "TNM_BASIC_AUTH_PASSWORD", "VERCEL", "CRON_SECRET"):
+    for name in ("TNM_BASIC_AUTH_USER", "TNM_BASIC_AUTH_PASSWORD", "VERCEL"):
         monkeypatch.delenv(name, raising=False)
     snapshot = _snapshot()
     cache = SimpleNamespace(get=lambda: snapshot)
     for module in ("analytics", "products", "customer_metrics", "customers", "trends"):
         monkeypatch.setattr(f"app.services.{module}.get_data_cache", lambda: cache)
-    monkeypatch.setattr("app.services.daily_summary.get_data_cache", lambda: cache)
     return snapshot
 
 
@@ -95,7 +91,7 @@ def _request(method, path, query="", body=b"", headers=()):
 def test_targets_and_alert_rules_match_overview_metrics(operations_snapshot):
     settings = OperationsSettings(
         revenue_target=500, profit_target=100, margin_target_percent=40,
-        stock_cover_days=14, alert_window_days=30,
+        stock_cover_days=14,
     )
     result = build_operations_status(None, None, settings)
     assert result["metrics"]["collected_revenue"] == "440"
@@ -125,19 +121,32 @@ def test_settings_round_trip_and_validation(operations_snapshot, monkeypatch, tm
     monkeypatch.setenv("TNM_SETTINGS_FILE", str(path))
     settings = OperationsSettings(
         revenue_target=2500, profit_target=500, margin_target_percent=35,
-        stock_cover_days=10, alert_window_days=7,
-        daily_summary_recipients=["Owner@example.com", "owner@example.com"],
+        stock_cover_days=10,
     )
     saved = save_settings(settings)
     assert saved["settings"]["revenue_target"] == 2500
-    assert saved["settings"]["daily_summary_recipients"] == ["Owner@example.com"]
     loaded, storage = get_settings()
     assert loaded == settings
     assert storage["editable"] is True
     with pytest.raises(ValidationError):
         OperationsSettings(stock_cover_days=0)
     with pytest.raises(ValidationError):
-        OperationsSettings(daily_summary_recipients=["not-an-email"])
+        OperationsSettings(unknown_setting=True)
+
+
+def test_removed_email_settings_are_ignored_for_config_compatibility():
+    settings = OperationsSettings.model_validate({
+        "revenue_target": 42,
+        "daily_summary_recipients": ["owner@example.com"],
+        "alert_window_days": 7,
+    })
+    assert settings.revenue_target == 42
+    assert settings.model_dump() == {
+        "revenue_target": 42.0,
+        "profit_target": 300000.0,
+        "margin_target_percent": 40.0,
+        "stock_cover_days": 14,
+    }
 
 
 def test_environment_settings_are_read_only(operations_snapshot, monkeypatch):
@@ -199,89 +208,3 @@ def test_csv_export_escapes_formulas_and_streams_full_rows(operations_snapshot):
     rows = list(csv.DictReader(io.StringIO(content.decode("utf-8-sig"))))
     assert len(rows) == 3
     assert next(row for row in rows if row["item"] == "'= Silk Thread")
-
-
-def test_daily_summary_uses_latest_data_day_and_sends_once(operations_snapshot, monkeypatch):
-    sent = []
-
-    class FakeSMTP:
-        def __init__(self, host, port, timeout):
-            assert (host, port) == ("smtp.example.com", 587)
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def starttls(self, context):
-            assert context is not None
-
-        def send_message(self, message):
-            sent.append(message)
-
-    monkeypatch.setenv("TNM_SMTP_HOST", "smtp.example.com")
-    monkeypatch.setenv("TNM_SMTP_FROM", "reports@example.com")
-    monkeypatch.setattr("app.services.daily_summary.smtplib.SMTP", FakeSMTP)
-    settings = OperationsSettings(
-        revenue_target=500, profit_target=100, margin_target_percent=40,
-        daily_summary_recipients=["owner@example.com"],
-    )
-    summary = build_daily_summary(settings)
-    assert summary["date_range"] == {"start_date": "2026-11-04", "end_date": "2026-12-03"}
-    assert summary["metrics"]["collected_revenue"] == "440"
-    assert summary["metrics"]["recorded_item_profit"] == "170"
-    assert summary["delivery"] == {"status": "sent", "reason": None, "sent": 1}
-    assert len(sent) == 1
-    message = BytesParser(policy=policy.default).parsebytes(sent[0].as_bytes())
-    assert message["To"] == "owner@example.com"
-    assert "Collected revenue: INR 440.00" in message.get_body(preferencelist=("plain",)).get_content()
-
-
-def test_daily_summary_fails_loudly_without_delivery_configuration(operations_snapshot, monkeypatch):
-    for name in ("TNM_SMTP_HOST", "TNM_SMTP_FROM", "TNM_SMTP_USERNAME"):
-        monkeypatch.delenv(name, raising=False)
-    with pytest.raises(SummaryDeliveryError, match="delivery is not configured"):
-        build_daily_summary(OperationsSettings())
-
-
-def test_cron_requires_bearer_secret_when_configured(operations_snapshot, monkeypatch):
-    monkeypatch.setenv("CRON_SECRET", "test-cron-secret-at-least-16")
-    monkeypatch.setenv("TNM_BASIC_AUTH_USER", "user")
-    monkeypatch.setenv("TNM_BASIC_AUTH_PASSWORD", "password")
-    status, _, _ = _request("GET", "/api/cron/daily-summary", "dry_run=true")
-    assert status == 401
-    status, _, _ = _request(
-        "GET", "/api/cron/daily-summary", "dry_run=true",
-        headers=[(b"authorization", b"Bearer wrong")],
-    )
-    assert status == 401
-    status, _, content = _request(
-        "GET", "/api/cron/daily-summary", "dry_run=true",
-        headers=[(b"authorization", b"Bearer test-cron-secret-at-least-16")],
-    )
-    assert status == 200
-    assert json.loads(content)["delivery"]["status"] == "preview"
-
-
-def test_local_cron_can_fall_back_to_basic_auth(operations_snapshot, monkeypatch):
-    import base64
-
-    monkeypatch.setenv("TNM_BASIC_AUTH_USER", "user")
-    monkeypatch.setenv("TNM_BASIC_AUTH_PASSWORD", "password")
-    status, _, _ = _request("GET", "/api/cron/daily-summary", "dry_run=true")
-    assert status == 401
-    token = base64.b64encode(b"user:password").decode()
-    status, _, _ = _request(
-        "GET", "/api/cron/daily-summary", "dry_run=true",
-        headers=[(b"authorization", f"Basic {token}".encode())],
-    )
-    assert status == 200
-
-
-def test_vercel_cron_without_secret_fails_closed(operations_snapshot, monkeypatch):
-    monkeypatch.setenv("VERCEL", "1")
-    monkeypatch.delenv("CRON_SECRET", raising=False)
-    status, _, content = _request("GET", "/api/cron/daily-summary", "dry_run=true")
-    assert status == 503
-    assert json.loads(content)["detail"] == "Cron authentication is not configured."

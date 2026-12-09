@@ -3,7 +3,6 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.analytics import router as analytics_router
 from app.api.customers import router as customers_router
-from app.api.cron import router as cron_router
 from app.api.data import router as data_router
 from app.api.exports import router as exports_router
 from app.api.operations import router as operations_router
@@ -35,7 +34,6 @@ app.include_router(analytics_router)
 app.include_router(customers_router)
 app.include_router(operations_router)
 app.include_router(exports_router)
-app.include_router(cron_router)
 
 
 @app.get("/")
