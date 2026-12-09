@@ -53,10 +53,11 @@ def _decimal(value: Any) -> Decimal | None:
     return number if number.is_finite() else None
 
 
-def _number(value: Decimal | None) -> int | float | None:
+def _number(value: Decimal | int | float | None) -> int | float | None:
     if value is None:
         return None
-    return int(value) if value == value.to_integral_value() else float(value)
+    number = value if isinstance(value, Decimal) else Decimal(str(value))
+    return int(number) if number == number.to_integral_value() else float(number)
 
 
 def _two_places(value: Decimal | None) -> str | None:

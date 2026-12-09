@@ -123,6 +123,19 @@ class RestockingAnalysisTests(TestCase):
         self.assertEqual(row["suggested_quantity"], 0)
         self.assertEqual(row["recommendation"], "no_action")
 
+    def test_small_refill_handles_integer_threshold_quantity(self):
+        result = self.analyze(
+            [catalog_product(
+                item="Alpha", shade="Red", packet_size=6,
+                hook_stock=1, upind=12, uppack=0, hook_bhiwandi=0,
+            )],
+            items=[["B-1", "Alpha", "Red", "1", "100", "20", "100"]],
+            threshold=10,
+        )
+        row = result["recommendations"][0]
+        self.assertEqual(row["recommendation"], "small_refill")
+        self.assertEqual(row["suggested_quantity"], 10)
+
     def test_healthy_hook_is_not_a_task_even_when_backup_is_low(self):
         result = self.analyze([
             catalog_product(
