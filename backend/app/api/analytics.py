@@ -2,7 +2,7 @@ import logging
 from datetime import date
 from typing import Any, Callable, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from app.api._responses import run_route
 from app.services.market_basket import get_incoming_stock, get_product_affinity
@@ -279,8 +279,14 @@ def products_velocity(
 
 @router.get("/products/dead-stock")
 def products_dead_stock(
-    window_days: Literal[60, 90] = Query(default=90),
+    window_days: int = Query(default=90, ge=1),
 ):
+    if window_days not in (60, 90):
+        raise HTTPException(
+            status_code=422,
+            detail="window_days must be either 60 or 90.",
+        )
+
     return _run_analytics(
         lambda: dead_stock(window_days),
         "Dead stock analytics failed",
