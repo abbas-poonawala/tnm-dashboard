@@ -10,6 +10,7 @@ from app.services.analytics import get_category_analytics
 from app.services.products import (
     category_share,
     dead_stock,
+    inventory_metrics,
     margin_by_group,
     pareto,
     product_rollup,
@@ -45,6 +46,8 @@ def _snapshot():
             hook_bhiwandi=0,
             total_stock_units=3,
             stock_value_at_cost="30.00",
+            stock_value_at_cash_retail="150.00",
+            stock_value_at_gpay_retail="150.00",
         ),
         catalog_product(
             category="Accessories",
@@ -61,6 +64,8 @@ def _snapshot():
             hook_bhiwandi=0,
             total_stock_units=4,
             stock_value_at_cost="40.00",
+            stock_value_at_cash_retail="240.00",
+            stock_value_at_gpay_retail="240.00",
         ),
         catalog_product(
             category="Yarn",
@@ -77,6 +82,8 @@ def _snapshot():
             hook_bhiwandi=0,
             total_stock_units=5,
             stock_value_at_cost="25.00",
+            stock_value_at_cash_retail="100.00",
+            stock_value_at_gpay_retail="100.00",
         ),
     ]
     return snapshot_from_sheets(
@@ -166,3 +173,85 @@ class ProductsTests(TestCase):
         self.assertEqual(alpha["age_bucket"], "30-59 days")
         self.assertIsNone(gamma["age_days"])
         self.assertEqual(gamma["age_bucket"], "Never sold")
+
+    def test_inventory_metrics_hand_checked_category_values_and_risk(self):
+        result = inventory_metrics(date(2026, 12, 1), date(2026, 12, 2))
+        yarn = next(row for row in result["categories"] if row["category"] == "Yarn")
+        accessories = next(row for row in result["categories"] if row["category"] == "Accessories")
+
+        self.assertEqual(result["days"], 2)
+        self.assertEqual(yarn["stock_units"], 8)
+        self.assertEqual(yarn["stock_value_at_cost"], "55.00")
+        self.assertEqual(yarn["stock_value_at_cash_retail"], "250.00")
+        self.assertEqual(yarn["units_sold"], "2")
+        self.assertEqual(yarn["units_per_day"], "1.00")
+        self.assertEqual(yarn["days_of_stock"], "8.00")
+        self.assertEqual(yarn["sell_through_percent"], "20.00")
+        self.assertEqual(accessories["days_of_stock"], "8.00")
+        self.assertEqual(accessories["sell_through_percent"], "20.00")
+        self.assertEqual(result["summary"]["known_stock_units"], 12)
+        self.assertEqual(result["summary"]["units_sold"], "3")
+        self.assertEqual(result["summary"]["stock_turnover"], "0.25")
+        self.assertEqual(result["summary"]["at_risk_records"], 2)
+        self.assertEqual(result["summary"]["unassessable_records"], 1)
+        self.assertEqual(
+            [(row["item"], row["risk"], row["days_of_stock"]) for row in result["risk_rows"]],
+            [("Alpha", "high", "3.00"), ("Beta", "medium", "8.00")],
+        )
+
+    def test_inventory_metrics_do_not_invent_coverage_when_stock_is_unknown(self):
+        products = self.snapshot.valued_catalog["products"]
+        products[-1]["total_stock_units"] = None
+        products[-1]["stock_value_at_cost"] = None
+        result = inventory_metrics(date(2026, 12, 1), date(2026, 12, 2))
+        yarn = next(row for row in result["categories"] if row["category"] == "Yarn")
+
+        self.assertEqual(result["summary"]["known_stock_units"], 7)
+        self.assertEqual(result["summary"]["unknown_stock_records"], 1)
+        self.assertIsNone(result["summary"]["stock_turnover"])
+        self.assertEqual(yarn["stock_units"], 3)
+        self.assertIsNone(yarn["days_of_stock"])
+        self.assertIsNone(yarn["sell_through_percent"])
+        self.assertIsNone(yarn["stock_value_at_cost"])
+
+    def test_inventory_metrics_rank_stocked_out_products_first(self):
+        products = self.snapshot.valued_catalog["products"]
+        products[0]["total_stock_units"] = 0
+        products[0]["stock_value_at_cost"] = "0.00"
+        result = inventory_metrics(date(2026, 12, 1), date(2026, 12, 2))
+
+        self.assertEqual(result["risk_rows"][0]["item"], "Alpha")
+        self.assertEqual(result["risk_rows"][0]["risk"], "stocked_out")
+        self.assertEqual(result["risk_rows"][0]["days_of_stock"], "0.00")
+
+    def test_inventory_metrics_leave_sales_only_categories_unassessed(self):
+        sheets = sales_sheets(
+            bills=[["B-1", "C-1", "1/12/2026", "10:00", "Cash", "", "", "50", "", ""]],
+            items=[["B-1", "Missing", "001", "1", "50", "10", "50"]],
+        )
+        products = [catalog_product(
+            item="Alpha",
+            total_stock_units=5,
+            stock_value_at_cost="50.00",
+            stock_value_at_cash_retail="100.00",
+            stock_value_at_gpay_retail="100.00",
+        )]
+        snapshot = snapshot_from_sheets(
+            sheets,
+            catalog_products=products,
+            valued_catalog={"products": products},
+        )
+        with patch("app.services.products.get_data_cache", return_value=DatasetCache(lambda: snapshot)):
+            result = inventory_metrics(date(2026, 12, 1), date(2026, 12, 1))
+        unassigned = next(row for row in result["categories"] if row["category"] == "Unassigned")
+
+        self.assertEqual(unassigned["stock_units"], 0)
+        self.assertEqual(unassigned["unknown_stock_records"], 1)
+        self.assertIsNone(unassigned["days_of_stock"])
+        self.assertIsNone(unassigned["sell_through_percent"])
+        self.assertIsNone(unassigned["stock_value_at_cost"])
+        self.assertIsNone(result["summary"]["stock_turnover"])
+
+    def test_inventory_metrics_reject_reversed_ranges(self):
+        with self.assertRaises(ValueError):
+            inventory_metrics(date(2026, 12, 3), date(2026, 12, 1))

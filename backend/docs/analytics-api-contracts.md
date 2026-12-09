@@ -197,6 +197,23 @@ counts.
 }
 ```
 
+## `GET /api/analytics/inventory/metrics`
+
+Accepts the shared date bounds. Returns category stock and valuation, sales
+velocity, days of stock, sell-through, stock-out risk, and a turnover KPI from
+the loaded catalogue and precomputed sales groups.
+
+- Days of stock is current known stock divided by selected-period units per
+  day. Sell-through is units sold divided by units sold plus current stock.
+- Turnover is units sold divided by current known stock. It is a current-stock
+  proxy because historical average inventory is not present in the sheets.
+- Unknown stock makes category coverage and turnover `null`; known partial
+  stock and value sums remain visible with `unknown_stock_records`.
+- Risk levels are `stocked_out`, `high` (under 7 days), `medium` (7–13),
+  `low` (14–29), and `healthy` (30+). Products without assessable stock or
+  sales velocity are counted in `unassessable_records` and omitted from
+  `risk_rows`.
+
 ## `GET /api/analytics/products`
 
 Accepts the shared date bounds and optional `category`, `item`, `limit`

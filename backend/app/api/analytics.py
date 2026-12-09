@@ -18,6 +18,7 @@ from app.services.products import(
     category_share,
     category_share_over_time,
     dead_stock,
+    inventory_metrics,
     margin_by_group,
     margin_vs_volume,
     pareto,
@@ -104,6 +105,18 @@ def products_rollup(
         lambda: product_rollup(start_date, end_date, level),
         "Product rollup failed",
         "Could not load product rollup.",
+    )
+
+
+@router.get("/inventory/metrics")
+def inventory_analytics_metrics(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+):
+    return _run_analytics(
+        lambda: inventory_metrics(start_date, end_date),
+        "Inventory metrics failed",
+        "Could not load inventory metrics.",
     )
 
 

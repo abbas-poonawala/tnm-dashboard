@@ -204,6 +204,30 @@ def test_trends_api_validates_grain_and_returns_series(api_snapshot):
     assert invalid_payload["detail"][0]["loc"][-1] == "grain"
 
 
+def test_inventory_metrics_api_uses_selected_range(api_snapshot):
+    status, payload = _get(
+        app,
+        "/api/analytics/inventory/metrics",
+        "start_date=2026-12-01&end_date=2026-12-02",
+    )
+
+    assert status == 200
+    assert payload["days"] == 2
+    assert payload["summary"]["known_stock_units"] == 0
+    assert payload["summary"]["unknown_stock_records"] == 2
+    assert payload["summary"]["units_sold"] == "3"
+    assert payload["summary"]["stock_turnover"] is None
+    assert payload["risk_rows"] == []
+    assert sum(Decimal(row["units_sold"]) for row in payload["categories"]) == Decimal("3")
+
+    invalid_status, _ = _get(
+        app,
+        "/api/analytics/inventory/metrics",
+        "start_date=2026-12-03&end_date=2026-12-01",
+    )
+    assert invalid_status == 422
+
+
 def test_phase3_rollup_and_ageing_endpoints(api_snapshot):
     status, payload = _get(app, "/api/analytics/products/rollup", "level=item")
     assert status == 200

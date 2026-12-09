@@ -18,6 +18,7 @@ from app.services.analytics import (
     filtered_sales,
 )
 from app.services.sales import sales_record_value
+from app.services.inventory import compute_inventory_metrics
 from app.services.trends import _period_start
 
 Metric = Literal["revenue", "profit", "units"]
@@ -316,6 +317,10 @@ def velocity(start, end) -> dict[str, Any]:
         "products": rows,
         "data_quality": quality,
     }
+
+
+def inventory_metrics(start_date: date | None, end_date: date | None) -> dict[str, Any]:
+    return compute_inventory_metrics(get_data_cache().get(), start_date, end_date)
 
 
 def _stock_age_rows(today: date) -> tuple[list[dict[str, Any]], dict[str, Any]]:
