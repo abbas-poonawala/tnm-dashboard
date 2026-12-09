@@ -143,6 +143,49 @@ export interface VelocityResponse {
   data_quality: AnalyticsDataQuality;
 }
 
+export type InventoryRiskLevel = "stocked_out" | "high" | "medium" | "low" | "healthy";
+
+export interface InventoryCategoryMetrics {
+  category: string;
+  stock_units: number;
+  unknown_stock_records: number;
+  stock_value_at_cost: string | null;
+  stock_value_at_cash_retail: string | null;
+  stock_value_at_gpay_retail: string | null;
+  units_sold: string;
+  units_per_day: string | null;
+  days_of_stock: string | null;
+  sell_through_percent: string | null;
+}
+
+export interface InventoryRiskRow {
+  category: string;
+  item: string;
+  shade: string;
+  stock_units: number;
+  units_sold: string;
+  units_per_day: string;
+  days_of_stock: string;
+  risk: InventoryRiskLevel;
+}
+
+export interface InventoryMetricsResponse {
+  status: string;
+  date_range: { start_date: string | null; end_date: string | null };
+  days: number;
+  summary: {
+    known_stock_units: number;
+    unknown_stock_records: number;
+    unassessable_records: number;
+    units_sold: string;
+    stock_turnover: string | null;
+    at_risk_records: number;
+  };
+  categories: InventoryCategoryMetrics[];
+  risk_rows: InventoryRiskRow[];
+  data_quality: AnalyticsDataQuality;
+}
+
 export interface DeadStockRow {
   item: string;
   shade: string;
@@ -275,6 +318,14 @@ export async function getVelocity(
 ): Promise<VelocityResponse> {
   return request<VelocityResponse>(
     `/api/analytics/products/velocity${queryString(range)}`
+  );
+}
+
+export async function getInventoryMetrics(
+  range: DateRangeQuery = {}
+): Promise<InventoryMetricsResponse> {
+  return request<InventoryMetricsResponse>(
+    `/api/analytics/inventory/metrics${queryString(range)}`
   );
 }
 

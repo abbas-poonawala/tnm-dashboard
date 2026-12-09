@@ -274,3 +274,37 @@
   font-size: 11px;
   line-height: 1.5;
 }
+
+.risk-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--color-canvas);
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.risk-badge--stocked_out,
+.risk-badge--high {
+  border-color: color-mix(in srgb, var(--color-red) 28%, transparent);
+  background: var(--color-red-soft);
+  color: var(--color-red);
+}
+
+.risk-badge--medium {
+  border-color: color-mix(in srgb, var(--color-amber) 28%, transparent);
+  background: var(--color-amber-soft);
+  color: var(--color-amber);
+}
+
+.risk-badge--low,
+.risk-badge--healthy {
+  border-color: color-mix(in srgb, var(--color-green) 24%, transparent);
+  background: var(--color-green-soft);
+  color: var(--color-green);
+}
