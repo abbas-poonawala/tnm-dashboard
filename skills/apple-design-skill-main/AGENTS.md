@@ -1,0 +1,152 @@
+# AGENTS.md
+
+Operating manual for AI agents working in this repository, or using it from another project.
+
+## What this repository is
+
+Apple Design Skill: a design-review skill (`SKILL.md`) backed by 123 pages of Apple's Human
+Interface Guidelines pulled from developer.apple.com into `references/hig/`, one curated guide,
+a generated lookup table, and the script that regenerates all of it. The same skill ships as a
+Claude Code and Codex plugin from `plugin/`, whose skill folder is a generated copy of the root
+without Apple's text.
+
+## Running a design review
+
+1. Read `SKILL.md` in full. It defines the reviewer's stance, Apple's eight design principles,
+   the five audit lenses, the report format, and the improvement process.
+2. Pick files from `SKILL.md`: the always-load set, the "Load by what is on screen" table, and
+   the index of every page by Apple's section. `references/hig-lookup.md` adds Apple's
+   one-line summary of each page and the list of pages left out; open it to check what a page
+   covers when its name is ambiguous.
+3. Load the always-load set (`accessibility.md`, `layout.md`, `typography.md`, `color.md`, plus
+   `designing-for-ios.md` or `designing-for-macos.md`, plus `references/cross-platform.md` unless
+   the app is SwiftUI, UIKit, or AppKit) and 3 to 6 more files for what is on screen. Never load
+   the whole directory.
+4. Quote the guideline and cite it as `file.md › Heading`. Use the user's framework vocabulary
+   (Flutter, React Native, Tauri, Electron, SwiftUI, UIKit, AppKit).
+5. Write the report in the `SKILL.md` format: Summary, Critical, Improvements, Craft notes,
+   What works, Platform notes. Each finding has a What, a Why with a citation, and a Fix.
+
+## File map
+
+| Path | Role | Edit by hand? |
+| --- | --- | --- |
+| `SKILL.md` | The skill: stance, principles, lenses, report format, improvement mode | Yes |
+| `AGENTS.md` | This file | Yes |
+| `README.md` | Installation and overview for people | Yes |
+| `.cursorrules` | Entry point for Cursor | Yes |
+| `GEMINI.md` | Entry point for Antigravity | Yes |
+| `.github/FUNDING.yml` | GitHub Sponsors button configuration | Yes |
+| `.github/workflows/checks.yml` | CI: runs the offline checks below on every pull request and push to `main`. `main` merges only when its `checks` job passes | Yes |
+| `references/hig-lookup.md` | Generated table of every page with Apple's summary and change date, plus an omitted-pages list | No, re-run the script |
+| `references/hig/*.md` | 123 generated pages in Apple's wording | No, re-run the script |
+| `references/hig/liquid-glass.md` | Curated Liquid Glass guide; the script never touches it | Yes |
+| `references/cross-platform.md` | Apple's vocabulary and conventions for Flutter, React Native, Tauri, and Electron | Yes |
+| `references/code-audit.md` | Code patterns to search for (Apple Pay, Liquid Glass, iPhone Duo), with citations and replacements | Yes |
+| `references/heritage.md` | Classic principles from Apple's archived 1980 to 2014 guidelines, summarized in our own words, mapped to today's | Yes |
+| `scripts/pull-hig.mjs` | Pull script, Node 18 or newer, no dependencies | Yes |
+| `references/tokens.md` | Every value with its source class and check date. The generated table must match the stylesheet | Yes, then run the checks |
+| `references/web-build.md` | Build track for new HTML and CSS screens | Yes |
+| `references/pt-br-copy.md` | Portuguese copy: capitalization and labels with their verification status | Yes |
+| `assets/apple-style.css`, `assets/exemplo.html` | Web tokens, components, and example screen | Yes, then run the checks |
+| `scripts/contrast.mjs`, `scripts/contrast.test.mjs` | Contrast checks and their tests | Yes |
+| `scripts/check-refs.mjs` | Checks that referenced paths exist and citations point to real headings | Yes |
+| `evals/` | Prompts and rubric for comparing answers with and without the skill | Yes |
+| `NOTICE.md` | Origin, additions, Apple text notice, and items not verified | Yes |
+| `.claude-plugin/marketplace.json`, `plugin/.claude-plugin/plugin.json` | Claude Code marketplace and plugin manifest. The manifest and `README.md` become the Claude plugin directory listing; submit with plugin path `plugin` | Yes |
+| `plugin/.claude-plugin/icon.png` | Directory listing icon, 1024 px | Yes, but the directory takes the listing icon only once, when the plugin is first saved or submitted in its portal |
+| `plugin/.codex-plugin/`, `.agents/plugins/marketplace.json` | Codex plugin manifest, listing logo, and marketplace | Yes |
+| `plugin/skills/apple-design/` | The plugins' copy of `SKILL.md`, `references/`, `assets/`, and the scripts the skill names, without Apple's generated pages and `references/hig-lookup.md` | No, run `node scripts/sync-plugin.mjs` |
+| `scripts/sync-plugin.mjs`, `scripts/sync-plugin.test.mjs` | Writes and checks the plugins' copy, and its tests | Yes |
+
+## Refreshing the references
+
+```bash
+node scripts/pull-hig.mjs                 # pull from developer.apple.com into references/
+node scripts/pull-hig.mjs --cache .cache  # also keep the raw JSON for fast re-runs
+```
+
+Options: `--out <dir>`, `--lookup <file>`, `--cache <dir>`, `--concurrency <n>`, `--no-prune`,
+`--force-prune`.
+
+What the script does:
+
+- Crawls Apple's six HIG sections and their sub-collections (158 pages as of October 2026).
+- Keeps every page that applies to iOS, iPadOS, or macOS, omits Apple-only hardware and services
+  listed in `OMITTED_PAGES`, and records every omission with a reason in `hig-lookup.md`.
+- Renders Apple's JSON to Markdown faithfully: headings, paragraphs, lists, tables, notes, and
+  tabbed content as sub-headings. Images and videos are dropped except for check-mark glyphs in
+  comparison tables.
+- Relabels platform headings by device class (`Phone (iOS)`, `Tablet (iPadOS)`,
+  `Mobile (iOS, iPadOS)`, `Desktop (macOS)`, and combinations), drops sections that apply only
+  to tvOS, visionOS, or watchOS (sentences that mention them stay), and rewrites cross-references
+  as local links whose anchors match the relabeled headings. Links to headings that were dropped
+  or that Apple no longer publishes point at the file instead.
+- Keeps each page's change log and turns Apple's "Related" links into a "Related guidelines"
+  list.
+- Prunes generated files for pages Apple removed. Curated files are never pruned, and a run
+  that would prune more than a tenth of the files stops and asks for `--force-prune`.
+
+After running it:
+
+1. Review `git diff --stat` and spot-check a changed file.
+2. Refresh `liquid-glass.md` if a page it links to changed. If pages were added or removed,
+   update the page counts in `README.md`, `SKILL.md`, and this file, and add or remove the page
+   in the "Every page, by Apple's section" table in `SKILL.md`. A new "Designing for" page has
+   no platform metadata: if its `Platforms covered` line doesn't name a platform, add its slug
+   to `DESIGNING_FOR_COVERAGE` in the script.
+3. Run `node scripts/sync-plugin.mjs`, then the checks below.
+4. Raise `version` (see "Releasing the plugin").
+
+## Releasing the plugin
+
+`version` in `plugin/.claude-plugin/plugin.json` decides when Claude Code users get an update: an
+installed copy stays as it is until that string changes, however many commits land, and the
+plugin directory asks for a new value with every release. Raise it (semver) in every change that
+alters anything under `plugin/`: patch for wording and reference updates,
+minor for a new mode or reference file, major for a change to how people install or invoke the
+skill.
+
+## Checks before finishing any change
+
+```bash
+node --check scripts/pull-hig.mjs
+node scripts/pull-hig.mjs --cache .cache && git status --short   # second run must change nothing
+grep -rl 'doc://' references/hig                                  # must print nothing
+ls references/hig | while read -r f; do sed -n '/^### Every page/,/^## /p' SKILL.md | grep -q "\`$f\`" || echo "not in the page table: $f"; done   # must print nothing
+npx skills add . --list                                           # must find the apple-design skill
+node scripts/check-refs.mjs                                             # must report no failures
+node --test scripts/*.test.mjs                                         # must pass
+node scripts/contrast.mjs assets/apple-style.css --tokens references/tokens.md   # must pass
+node scripts/sync-plugin.mjs --check                                   # must report a match
+claude plugin validate plugin --profile directory --strict             # must pass (needs Claude Code)
+claude plugin validate . --strict                                      # the marketplace; must pass
+```
+
+CI runs every check above except the pull, `npx skills`, and `claude plugin validate`, which need the network or Claude Code; run those locally. Two checks keep `SKILL.md` in step with `references/hig/`. The page-table check (first in the block above) confirms that every page is in the skill's "Every page, by Apple's section" table. `scripts/check-refs.mjs` confirms that every path the skill names exists and that every `file.md › Heading` citation points to a real heading. `scripts/sync-plugin.mjs --check` keeps the plugins' copy in step with the root, and `scripts/sync-plugin.test.mjs` also runs `check-refs.mjs` inside the copy, so a file the skill names but the copy lacks fails the tests. Bare folder names such as `evals/` are not checked.
+
+## Conventions
+
+- Keep `SKILL.md` under about 450 lines; Anthropic's skill guidance caps the body at 500. It loads
+  in full every time the skill triggers, and it names every guideline page so that no reference
+  sits more than one level away from it.
+- Apple's text in `references/hig/` is quoted, not paraphrased. Cross-platform translation lives
+  in `references/cross-platform.md`, `SKILL.md`, and `liquid-glass.md`, and code patterns in
+  `references/code-audit.md`, not in the pulled files.
+- `references/heritage.md` is the opposite: it summarizes the archived editions in our own words
+  and never reproduces them. Don't add the archived PDFs or long excerpts to the repository, and
+  keep its "Superseded advice" table in step when a current page replaces an old rule.
+- Don't add pages to `references/hig/` by hand. Change `OMITTED_PAGES` or the platform rule in
+  the script instead.
+- A hand-written file in `references/hig/` must be registered in `CURATED_FILES` and must not
+  start with the generated header (a `> Source: <...>` line followed by `> Section:`). Open it
+  with `> Curated guide` as `liquid-glass.md` does, so prune can never mistake it for output.
+- `plugin/skills/apple-design/` holds real files, never symlinks: the Claude plugin directory
+  refuses symlinks and Codex drops them on install. It leaves out Apple's text (every page in
+  `references/hig/` that opens with the generated header, and `references/hig-lookup.md`), which
+  the skill downloads with `scripts/pull-hig.mjs` on first use. Edit the root, then run
+  `node scripts/sync-plugin.mjs`.
+  When the skill starts naming a file outside `references/` and `assets/`, add it to
+  `MIRRORED` in that script.
+- Commit generated changes separately from hand-written changes.
+- Do not commit `.cache/`, `.omc/`, or other local state.
