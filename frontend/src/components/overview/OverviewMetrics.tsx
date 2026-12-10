@@ -1,3 +1,4 @@
+import MetricGrid from "../MetricGrid";
 import MetricCard from "../MetricCard";
 import { formatCount, formatCurrency, kpiChange } from "../../lib/format";
 import type { OverviewAnalytics, Product } from "../../services/api";
@@ -23,7 +24,7 @@ export default function OverviewMetrics({
   const previous = previousOverview?.metrics;
 
   return (
-    <div className="metrics-grid">
+    <MetricGrid>
       <MetricCard
         label="Collected revenue"
         value={formatCurrency(metrics.collected_revenue)}
@@ -76,6 +77,6 @@ export default function OverviewMetrics({
         value={restockingLoading ? "—" : formatCount(restockingTotal)}
         detail="Products with an Alerts value"
       />
-    </div>
+    </MetricGrid>
   );
 }

@@ -1,3 +1,4 @@
+import PageIntro from "../components/PageIntro";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import ContextualQuip from "../components/ContextualQuip";
@@ -46,7 +47,7 @@ export default function Inventory() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">INVENTORY / STOCK OVERVIEW</p>
           <h2>Inventory</h2>
@@ -68,7 +69,7 @@ export default function Inventory() {
           <RefreshCw size={14} aria-hidden="true" />
           {loading || inventory.metrics.loading ? "Loading..." : "Refresh data"}
         </Button>
-      </div>
+      </PageIntro>
 
       <DataQualityNotice warnings={inventory.warnings} />
 

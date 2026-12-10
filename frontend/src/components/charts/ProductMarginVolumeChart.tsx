@@ -1,13 +1,12 @@
 import {
   CartesianGrid,
   ReferenceLine,
-  Scatter,
   ScatterChart,
-  Tooltip,
   XAxis,
   YAxis,
   type TooltipContentProps,
 } from "recharts";
+import { ChartScatter, ChartTooltip } from "./ChartMotion";
 import ChartFrame from "./ChartFrame";
 import { formatCount, formatCurrency } from "../../lib/format";
 
@@ -73,7 +72,7 @@ export default function ProductMarginVolumeChart({
           tickFormatter={(value: number) => formatCurrency(value)}
         />
         <YAxis dataKey="margin" name="Margin" unit="%" />
-        <Tooltip
+        <ChartTooltip
           content={(props) => <MarginVolumeTooltip {...props} />}
           cursor={{ stroke: "var(--border-subtle)", strokeDasharray: "3 3" }}
         />
@@ -93,7 +92,7 @@ export default function ProductMarginVolumeChart({
             label="Median margin"
           />
         )}
-        <Scatter data={rows} fill="var(--chart-1)" />
+        <ChartScatter data={rows} fill="var(--chart-1)" />
       </ScatterChart>
     </ChartFrame>
   );

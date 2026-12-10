@@ -26,8 +26,8 @@ def _snapshot():
             ["B-2", "C-2", "2/12/2026", "11:00", "GPay", "", "", "60", "20", ""],
         ],
         items=[
-            ["B-1", "Alpha", "001", "2", "50", "30", "100"],
-            ["B-2", "Beta", "002", "1", "60", "20", "60"],
+            ["B-1", "C-1", "Alpha", "001", "2", "50", "50", "", "30", "100", "Catalog"],
+            ["B-2", "C-2", "Beta", "002", "1", "60", "60", "", "20", "60", "Catalog"],
         ],
     )
     products = [
@@ -149,8 +149,8 @@ class ProductsTests(TestCase):
         sheets = sales_sheets(
             bills=[["B-1", "C-1", "1/12/2026", "10:00", "Cash", "", "", "100", "50", ""]],
             items=[
-                ["B-1", "Alpha", "001", "1", "60", "30", "60"],
-                ["B-1", "Alpha", "002", "1", "40", "20", "40"],
+                ["B-1", "C-1", "Alpha", "001", "1", "60", "60", "", "30", "60", "Catalog"],
+                ["B-1", "C-1", "Alpha", "002", "1", "40", "40", "", "20", "40", "Catalog"],
             ],
         )
         products = [
@@ -227,7 +227,7 @@ class ProductsTests(TestCase):
     def test_inventory_metrics_leave_sales_only_categories_unassessed(self):
         sheets = sales_sheets(
             bills=[["B-1", "C-1", "1/12/2026", "10:00", "Cash", "", "", "50", "", ""]],
-            items=[["B-1", "Missing", "001", "1", "50", "10", "50"]],
+            items=[["B-1", "C-1", "Missing", "001", "1", "50", "50", "", "10", "50", "Misc"]],
         )
         products = [catalog_product(
             item="Alpha",

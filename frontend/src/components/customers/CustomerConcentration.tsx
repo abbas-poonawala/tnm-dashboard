@@ -1,3 +1,4 @@
+import MetricGrid from "../MetricGrid";
 import { useCallback } from "react";
 import { ConcentrationChart } from "../charts/CustomerCharts";
 import DataQualityNotice from "../DataQualityNotice";
@@ -55,12 +56,12 @@ export default function CustomerConcentration() {
         description="Shows how much of all recorded sales comes from the highest-spending customers."
       />
       <DataQualityNotice warnings={warnings} />
-      <div className="metrics-grid">
+      <MetricGrid>
         <MetricCard label="Total sales" value={formatCurrency(result.total_revenue)} detail={`${formatCount(result.included_customer_count)} customers with complete bill totals`} />
         <MetricCard label="Top 10% of customers" value={percent(result.top_10_percent_revenue_share)} detail="Share of sales from the highest-spending customers" />
         <MetricCard label="Top 20% of customers" value={percent(result.top_20_percent_revenue_share)} detail="Share of sales from the highest-spending customers" />
         <MetricCard label="Spending gap" value={result.gini_coefficient ?? "—"} detail="0 means sales are evenly spread; 1 means sales are concentrated in fewer customers" />
-      </div>
+      </MetricGrid>
       {result.included_customer_count === 0 ? (
         <StateMessage variant="empty">No complete customer sales history is available.</StateMessage>
       ) : (

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
+import Stack from "@mui/material/Stack";
 import type { TopN } from "../hooks/useFilteredRows";
 
 const DEFAULT_TOP_N_OPTIONS: readonly number[] = [10, 20, 50];
@@ -33,8 +34,20 @@ export default function FilterBar({
   const showTopN = topN !== undefined && onTopNChange !== undefined;
 
   return (
-    <div className="filter-toolbar">
-      <div className="filter-toolbar-main">
+    <Stack
+      className="filter-toolbar"
+      direction={{ xs: "column", md: "row" }}
+      spacing={{ xs: 1.75, md: 1.25 }}
+      useFlexGap
+      sx={{ alignItems: { xs: "stretch", md: "center" }, justifyContent: "space-between" }}
+    >
+      <Stack
+        className="filter-toolbar-main"
+        direction="row"
+        spacing={1.25}
+        useFlexGap
+        sx={{ flex: 1, minWidth: 0, justifyContent: { md: "flex-end" } }}
+      >
         {showSearch && (
           <label className="filter-search">
             <Search className="filter-search-icon" size={16} aria-hidden="true" />
@@ -69,9 +82,9 @@ export default function FilterBar({
         )}
 
         {filters && <div className="filter-toolbar-filters">{filters}</div>}
-      </div>
+      </Stack>
 
       {actions && <div className="filter-toolbar-actions">{actions}</div>}
-    </div>
+    </Stack>
   );
 }

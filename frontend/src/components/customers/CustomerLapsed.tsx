@@ -1,3 +1,4 @@
+import MetricGrid from "../MetricGrid";
 import { useCallback, useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import CustomerDetailPanel from "./CustomerDetailPanel";
@@ -154,12 +155,12 @@ export default function CustomerLapsed() {
       {resource.error && <StateMessage variant="error" title="Could not load inactive customers.">{resource.error}</StateMessage>}
       {result && (
         <>
-          <div className="metrics-grid">
+          <MetricGrid>
             <MetricCard label="Inactive customers" value={formatCount(result.total)} detail={`No visit for at least ${days} days`} />
             <MetricCard label="Longest time away" value={oldest ? `${formatCount(oldest.days_since_last_visit)} days` : "—"} detail={oldest?.customer_name ?? "No inactive customers"} />
             <MetricCard label="As of" value={result.as_of_date ? formatDateLabel(result.as_of_date, "numeric") : "—"} detail="End of the selected period or latest known date" />
             <MetricCard label="Missing visit dates" value={formatCount(result.exclusion_reasons.missing_last_visit + result.exclusion_reasons.invalid_last_visit + result.exclusion_reasons.future_last_visit)} detail="Missing, invalid, or future last-visit dates" />
-          </div>
+          </MetricGrid>
           <DataTable
             columns={columns}
             data={result.customers}

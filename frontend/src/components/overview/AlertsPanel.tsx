@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import Stack from "@mui/material/Stack";
 import type { ApiResource } from "../../hooks/useApiResource";
 import { formatCount } from "../../lib/format";
 import type { OperationsAlert, OperationsStatus } from "../../services/api";
@@ -56,10 +57,20 @@ export default function AlertsPanel({ resource }: AlertsPanelProps) {
 
   return (
     <section className="operations-panel" aria-labelledby="alerts-heading">
-      <div className="operations-panel-heading">
+      <Stack
+        className="operations-panel-heading"
+        direction={{ xs: "column", md: "row" }}
+        spacing={2.5}
+        useFlexGap
+        sx={{
+          alignItems: { xs: "stretch", md: "flex-start" },
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+        }}
+      >
         <div>
           <p className="eyebrow">OPERATIONS / ACTION QUEUE</p>
-          <h3 id="alerts-heading">Margin & stock alerts</h3>
+          <h3 id="alerts-heading">Margin &amp; stock alerts</h3>
           <p>
             Margin below {data?.alerts.rules.margin_below_percent ?? "—"}%, or stock cover at or below{" "}
             {data?.alerts.rules.stock_cover_at_or_below_days ?? "—"} days.
@@ -69,7 +80,7 @@ export default function AlertsPanel({ resource }: AlertsPanelProps) {
           <RefreshCw aria-hidden="true" />
           {loading ? "Refreshing..." : "Refresh alerts"}
         </Button>
-      </div>
+      </Stack>
 
       {loading && !data && <p className="data-message" role="status">Loading alerts...</p>}
       {error && <p className="data-error" role="alert">{error}</p>}

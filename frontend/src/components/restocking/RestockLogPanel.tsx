@@ -1,5 +1,7 @@
+import MetricGrid from "../MetricGrid";
 import { useCallback, useEffect, useState } from "react";
 import { Download, RefreshCw } from "lucide-react";
+import Box from "@mui/material/Box";
 import DataQualityNotice from "../DataQualityNotice";
 import DataTable, { type TableColumn } from "../DataTable";
 import MetricCard from "../MetricCard";
@@ -126,17 +128,17 @@ export default function RestockLogPanel({ refreshKey }: { refreshKey: number }) 
         <>
           <DataQualityNotice warnings={result.warnings} />
           {!result.write_enabled && (
-            <div className="data-warning">
+            <Box className="data-warning" sx={{ overflowWrap: "anywhere" }}>
               Restock Log writing is disabled on the server. Reading still works, but saving requires
               TNM_ENABLE_RESTOCK_LOG_WRITE=true and Sheets edit access.
-            </div>
+            </Box>
           )}
-          <div className="metrics-grid">
+          <MetricGrid>
             <MetricCard label="Log entries" value={formatCount(result.total)} detail={result.sheet_name} />
             <MetricCard label="Waiting to be restocked" value={formatCount(result.summary.pending)} detail="Restocked? is No or blank" />
             <MetricCard label="Restocked" value={formatCount(result.summary.restocked)} detail="Restocked? is Yes" />
             <MetricCard label="Duplicate rows" value={formatCount(result.summary.duplicates)} detail="Same item and shade, or item and barcode" />
-          </div>
+          </MetricGrid>
           <DataTable
             columns={columns}
             data={records}

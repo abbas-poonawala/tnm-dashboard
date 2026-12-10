@@ -20,6 +20,7 @@ import {
   ChevronsRight,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import Box from "@mui/material/Box";
 import { Button } from "./ui/button";
 import CsvExportButton from "./CsvExportButton";
 
@@ -95,7 +96,11 @@ export default function DataTable<T>({
                 >
                   {column.label}
                   <SortIcon
-                    className={sorted ? undefined : "data-table-sort-idle"}
+                    className={[
+                      "data-table-sort-icon",
+                      sorted === "desc" ? "is-desc" : "",
+                      sorted ? "" : "data-table-sort-idle",
+                    ].filter(Boolean).join(" ")}
                     size={14}
                     aria-hidden="true"
                   />
@@ -139,7 +144,7 @@ export default function DataTable<T>({
   const pageCount = Math.max(table.getPageCount(), 1);
 
   return (
-    <div className="data-table-wrapper">
+    <Box className="data-table-wrapper" sx={{ minWidth: 0, maxWidth: "100%" }}>
       <div className="data-table-toolbar">
         <span>{exportPath ? "Full filtered export" : `${data.length.toLocaleString("en-IN")} loaded rows`}</span>
         <CsvExportButton
@@ -150,7 +155,7 @@ export default function DataTable<T>({
           disabled={exportDisabled}
         />
       </div>
-      <div className="data-table-scroll">
+      <Box className="data-table-scroll" sx={{ width: "100%", maxWidth: "100%", overflowX: "auto" }}>
         <table className="data-table">
           <thead>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -216,7 +221,7 @@ export default function DataTable<T>({
             )}
           </tbody>
         </table>
-      </div>
+      </Box>
 
       {pagination && data.length > 0 && (
         <div className="data-table-footer">
@@ -295,6 +300,6 @@ export default function DataTable<T>({
           </div>
         </div>
       )}
-    </div>
+    </Box>
   );
 }

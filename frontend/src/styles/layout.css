@@ -9,6 +9,8 @@
 .dashboard-main {
   min-width: 0;
   flex: 1;
+  container-name: dashboard-main;
+  container-type: inline-size;
 }
 
 .route-fallback {
@@ -37,14 +39,6 @@
   font-family: var(--font-display);
   font-size: 28px;
   box-shadow: var(--color-float-shadow);
-  animation: route-pulse 1.2s ease-in-out infinite alternate;
-}
-
-@keyframes route-pulse {
-  to {
-    transform: translateY(-3px);
-    box-shadow: var(--color-card-shadow);
-  }
 }
 
 .dashboard-content {
@@ -54,7 +48,7 @@
 }
 
 .overview-page {
-  animation: page-enter 0.35s ease both;
+  animation: page-enter var(--duration-long) var(--ease-editorial) both;
 }
 
 @keyframes page-enter {
@@ -75,11 +69,6 @@
 }
 
 .section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 20px;
   margin-bottom: 18px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border-subtle);
@@ -136,6 +125,7 @@
 }
 
 .page-tabs {
+  position: relative;
   display: flex;
   gap: 4px;
   margin-bottom: 24px;
@@ -146,7 +136,25 @@
   background: var(--color-surface);
 }
 
+.page-tabs-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  width: 1px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--color-green);
+  transform-origin: left center;
+  transition:
+    transform var(--duration-base) var(--ease-editorial),
+    opacity var(--duration-fast) var(--ease-editorial);
+  pointer-events: none;
+}
+
 .page-tabs button {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: max-content;
   min-height: 40px;
@@ -186,7 +194,7 @@
 .day-navigation input {
   min-height: 38px;
   padding: 0 10px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
@@ -194,17 +202,6 @@
   font-size: 12px;
 }
 
-@media (max-width: 600px) {
-  .section-header {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .section-header-action {
-    width: 100%;
-  }
-}
 /* =========================================
    overview
 ========================================= */
@@ -215,10 +212,6 @@
 
 .page-intro {
   position: relative;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
   padding: 26px 28px;
   margin-bottom: 26px;
   overflow: hidden;

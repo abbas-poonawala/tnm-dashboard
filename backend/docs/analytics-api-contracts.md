@@ -169,6 +169,55 @@ breakdown, top products and data-quality counts.
 }
 ```
 
+## `GET /api/analytics/colour-of-the-week`
+
+Accepts the shared date bounds. Returns performance for `BillItems` rows whose
+`Reason of Change` is `Colour of the Week`. Matching ignores case and repeated
+whitespace. Only rows linked to a unique bill are included; orphan rows and
+rows linked to duplicate bill numbers remain excluded.
+
+The response groups tagged lines by category, item, and shade. Summary counts
+are integers; revenue, profit, quantity, and percentage values are decimal
+strings. `revenue_share_percent` compares tagged product revenue with all
+matched product revenue in the same selected range.
+
+```json
+{
+  "status": "completed",
+  "reason": "Colour of the Week",
+  "date_range": { "start_date": null, "end_date": null },
+  "summary": {
+    "line_count": 0,
+    "bill_count": 0,
+    "variant_count": 0,
+    "units_sold": "0",
+    "matched_product_revenue": "0",
+    "recorded_item_profit": "0",
+    "recorded_margin_percent": null,
+    "revenue_share_percent": null,
+    "average_revenue_per_bill": null
+  },
+  "colours": [{
+    "category": "Unassigned",
+    "sub_category": null,
+    "item": "Example",
+    "shade": "001",
+    "matched_product_revenue": "0",
+    "recorded_item_profit": "0",
+    "recorded_margin_percent": null,
+    "quantity_sold": "0",
+    "bill_count": 0,
+    "line_count": 0
+  }],
+  "data_quality": {
+    "unmatched_catalog_item_rows": 0,
+    "invalid_product_total_rows": 0,
+    "invalid_recorded_profit_rows": 0,
+    "invalid_quantity_rows": 0
+  }
+}
+```
+
 ## `GET /api/analytics/categories`
 
 Accepts the shared date bounds. Returns catalogue counts alongside matched

@@ -75,7 +75,7 @@ class RestockingAnalysisTests(TestCase):
                 item="Alpha", shade="Red", packet_size=6,
                 hook_stock=0, upind=0, uppack=0, hook_bhiwandi=0,
             )],
-            items=[["B-1", "Alpha", "Red", "12", "100", "20", "1200"]],
+            items=[["B-1", "C-1", "Alpha", "Red", "12", "100", "100", "", "20", "1200", "Catalog"]],
         )
         row = result["recommendations"][0]
         self.assertEqual(row["recommendation"], "restock_now")
@@ -101,7 +101,7 @@ class RestockingAnalysisTests(TestCase):
                 item="Alpha", shade="Red", packet_size=6,
                 hook_stock=0, upind=12, uppack=0, hook_bhiwandi=0,
             )],
-            items=[["B-1", "Alpha", "Red", "7", "100", "20", "700"]],
+            items=[["B-1", "C-1", "Alpha", "Red", "7", "100", "100", "", "20", "700", "Catalog"]],
         )
         row = result["recommendations"][0]
         self.assertEqual(row["recommendation"], "move_stock")
@@ -115,7 +115,7 @@ class RestockingAnalysisTests(TestCase):
                 item="Alpha", shade="Red", packet_size=1,
                 hook_stock=0, upind=0, uppack=0, hook_bhiwandi=0,
             )],
-            items=[["B-1", "Alpha", "Red", "7", "100", "20", "700"]],
+            items=[["B-1", "C-1", "Alpha", "Red", "7", "100", "100", "", "20", "700", "Catalog"]],
             incoming_log=[{"item": "Alpha", "shadevariant": "Red", "qty": "100"}],
         )
         row = result["categories"][0]["items"][0]
@@ -129,7 +129,7 @@ class RestockingAnalysisTests(TestCase):
                 item="Alpha", shade="Red", packet_size=6,
                 hook_stock=1, upind=12, uppack=0, hook_bhiwandi=0,
             )],
-            items=[["B-1", "Alpha", "Red", "1", "100", "20", "100"]],
+            items=[["B-1", "C-1", "Alpha", "Red", "1", "100", "100", "", "20", "100", "Catalog"]],
             threshold=10,
         )
         row = result["recommendations"][0]
@@ -152,7 +152,7 @@ class RestockingAnalysisTests(TestCase):
                 item="Alpha", shade="Red", packet_size=1,
                 hook_stock=0, upind=0, uppack=0, hook_bhiwandi=0,
             )],
-            items=[["B-1", "Alpha", "Red", "1", "100", "20", "100"]],
+            items=[["B-1", "C-1", "Alpha", "Red", "1", "100", "100", "", "20", "100", "Catalog"]],
             category="yarn",
         )
         row = result["categories"][0]["items"][0]

@@ -1,5 +1,6 @@
 
 import type { ReactNode } from "react";
+import Stack from "@mui/material/Stack";
 
 type SectionHeaderProps = {
   title: string;
@@ -13,7 +14,17 @@ export default function SectionHeader({
   action,
 }: SectionHeaderProps) {
   return (
-    <div className="section-header">
+    <Stack
+      className="section-header"
+      direction={{ xs: "column", md: "row" }}
+      spacing={{ xs: 1.5, md: 2.5 }}
+      useFlexGap
+      sx={{
+        alignItems: { xs: "stretch", md: "center" },
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+      }}
+    >
       <div className="section-header-copy">
         <h3>{title}</h3>
         {description && <p>{description}</p>}
@@ -24,6 +35,6 @@ export default function SectionHeader({
           {action}
         </div>
       )}
-    </div>
+    </Stack>
   );
 }

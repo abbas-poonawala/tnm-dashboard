@@ -4,12 +4,12 @@
   position: sticky;
   top: 0;
   z-index: 10;
-  min-height: 88px;
+  min-height: clamp(72px, 6vw, 88px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding: 0 36px;
+  gap: clamp(12px, 2vw, 24px);
+  padding: 0 clamp(16px, 2.5vw, 36px);
   background: var(--color-surface);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -22,23 +22,29 @@
 
 .topbar-breadcrumb {
   margin: 0 0 7px;
+  overflow: hidden;
   color: var(--color-muted);
   font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
+  text-overflow: ellipsis;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .topbar-heading h1 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text);
   font-family: var(--font-display);
   font-size: 25px;
   font-weight: 400;
   line-height: 1.2;
   letter-spacing: -0.02em;
-  margin: 0;
-  color: var(--color-text);
+  text-overflow: ellipsis;
   text-transform: none;
+  white-space: nowrap;
 }
 
 /* right-side controls */
@@ -46,11 +52,12 @@
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: clamp(8px, 1.4vw, 20px);
   flex-shrink: 0;
 }
 
 .sync-status {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -69,6 +76,7 @@
 .sync-dot {
   width: 7px;
   height: 7px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: var(--color-green);
 }
@@ -85,8 +93,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   padding: 10px 12px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
@@ -99,6 +108,7 @@
 .topbar-date select {
   min-width: 108px;
   min-height: 36px;
+  max-width: 100%;
   padding: 0;
   border: 0;
   outline: 0;
@@ -119,15 +129,170 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 650px) {
+@container dashboard-main (max-width: 960px) {
   .topbar {
-    padding: 18px 20px;
-    align-items: flex-start;
-    flex-direction: column;
+    gap: 16px;
+    padding-inline: 24px;
   }
 
   .topbar-actions {
-    flex-wrap: wrap;
     gap: 12px;
+  }
+
+  .topbar-heading h1 {
+    font-size: 23px;
+  }
+
+  .theme-toggle-button {
+    width: 34px;
+    height: 34px;
+  }
+
+  .topbar-date {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .topbar-date select {
+    min-width: 100px;
+    min-height: 34px;
+  }
+
+  .topbar-logout {
+    min-height: 34px;
+  }
+}
+
+@container dashboard-main (max-width: 760px) {
+  .topbar {
+    min-height: 68px;
+    gap: 12px;
+    padding-inline: 20px;
+  }
+
+  .topbar-breadcrumb {
+    display: none;
+  }
+
+  .topbar-heading h1 {
+    font-size: 21px;
+  }
+
+  .topbar-actions {
+    gap: 8px;
+  }
+
+  .sync-status {
+    padding: 7px;
+  }
+
+  .sync-status > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+    white-space: nowrap;
+  }
+
+  .topbar-date {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .topbar-date select {
+    min-width: 96px;
+    min-height: 34px;
+  }
+
+  .topbar-logout {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+  }
+
+  .topbar-logout span {
+    display: none;
+  }
+}
+
+@container dashboard-main (max-width: 560px) {
+  .topbar {
+    min-height: 0;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+
+  .topbar-heading {
+    width: 100%;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 44px 28px minmax(0, 1fr) 44px;
+    gap: 8px;
+  }
+
+  .topbar .theme-toggle-button,
+  .topbar .topbar-logout {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .topbar .theme-menu {
+    right: auto;
+    left: 0;
+  }
+
+  .topbar .topbar-logout {
+    padding: 0;
+  }
+
+  .topbar .sync-status {
+    width: 28px;
+    height: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 0;
+    border-radius: var(--radius-sm);
+  }
+
+  .topbar .topbar-date {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+  }
+
+  .topbar .topbar-date select {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    height: 42px;
+  }
+}
+
+@container dashboard-main (max-width: 340px) {
+  .topbar {
+    padding-inline: 12px;
+  }
+
+  .topbar-actions {
+    gap: 6px;
+  }
+
+  .topbar .topbar-date {
+    padding-inline: 8px;
+  }
+
+  .topbar .date-icon {
+    display: none;
   }
 }

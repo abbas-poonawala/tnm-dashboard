@@ -1,3 +1,4 @@
+import PageIntro from "../components/PageIntro";
 import { useState } from "react";
 import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
@@ -30,7 +31,7 @@ export default function Trends() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">BUSINESS PERFORMANCE</p>
           <h2>Trends</h2>
@@ -84,7 +85,7 @@ export default function Trends() {
             </>
           }
         />
-      </div>
+      </PageIntro>
 
       <DataQualityNotice warnings={trends.warnings} />
 

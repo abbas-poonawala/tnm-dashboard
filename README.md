@@ -36,6 +36,9 @@ Frontend:
   and margin targets plus low-margin and stock-cover alerts for the selected
   period. Edit targets on self-hosted deployments; the validated settings live
   in `backend/app/data/settings.json`.
+- **Colour of the Week:** the Analytics page summarizes uniquely matched
+  `BillItems` rows whose `Reason of Change` is `Colour of the Week`, grouped by
+  item and shade for the selected date range.
 - **CSV exports:** every table has an export control. Server-paginated tables
   use `/api/exports/{resource}.csv` to export all filtered rows, not just the
   visible page. Client-side tables export all loaded rows.

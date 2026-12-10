@@ -6,9 +6,12 @@ import {
   type ReactNode,
 } from "react";
 import type { DateRangeQuery } from "../services/api";
-import { getRangeForDays } from "../lib/dates";
-
-export type AnalyticsDatePreset = "30d" | "90d" | "365d" | "all";
+import { getRangeForDays, getRangeForMonth } from "../lib/dates";
+import type {
+  AnalyticsDatePreset,
+  GeneralDatePreset,
+  MonthDatePreset,
+} from "../lib/datePresets";
 
 type AnalyticsDateRangeContextValue = {
   preset: AnalyticsDatePreset;
@@ -20,9 +23,25 @@ type AnalyticsDateRangeContextValue = {
 const AnalyticsDateRangeContext =
   createContext<AnalyticsDateRangeContextValue | undefined>(undefined);
 
+const rollingDays: Record<Exclude<GeneralDatePreset, "all">, number> = {
+  today: 1,
+  "7d": 7,
+  "30d": 30,
+  "60d": 60,
+  "90d": 90,
+  "365d": 365,
+};
+
+function isMonthPreset(preset: AnalyticsDatePreset): preset is MonthDatePreset {
+  return preset.startsWith("month-");
+}
+
 function getRange(preset: AnalyticsDatePreset): DateRangeQuery {
-  const days = preset === "all" ? null : preset === "30d" ? 30 : preset === "90d" ? 90 : 365;
-  return getRangeForDays(days);
+  if (preset === "all") return {};
+  if (isMonthPreset(preset)) {
+    return getRangeForMonth(Number(preset.slice("month-".length)));
+  }
+  return getRangeForDays(rollingDays[preset]);
 }
 
 export function AnalyticsDateRangeProvider({

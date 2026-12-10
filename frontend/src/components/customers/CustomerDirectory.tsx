@@ -1,3 +1,4 @@
+import MetricGrid from "../MetricGrid";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import CustomerDetailPanel from "./CustomerDetailPanel";
@@ -119,7 +120,7 @@ export default function CustomerDirectory() {
       {result && (
         <>
           <DataQualityNotice warnings={warnings} />
-          <div className="metrics-grid">
+          <MetricGrid>
             <MetricCard
               label="Customers"
               value={formatCount(result.summary.unique_customer_count)}
@@ -140,7 +141,7 @@ export default function CustomerDirectory() {
               value={formatCount(result.summary.rows_missing_customer_id)}
               detail="Customer records without an ID"
             />
-          </div>
+          </MetricGrid>
 
           <DataTable
             columns={columns}

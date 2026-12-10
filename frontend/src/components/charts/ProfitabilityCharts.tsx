@@ -1,15 +1,13 @@
 import {
-  Bar,
   BarChart,
   CartesianGrid,
   Cell,
   ComposedChart,
   Legend,
-  Line,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartBar, ChartLine, ChartTooltip } from "./ChartMotion";
 import ChartFrame from "./ChartFrame";
 import { dateLabel } from "../../lib/dates";
 import { formatCount, formatCurrency, formatItemShade } from "../../lib/format";
@@ -63,17 +61,17 @@ export function ProfitWaterfallChart({ waterfall }: { waterfall: ProfitabilityWa
         <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
         <XAxis dataKey="label" interval={0} angle={-16} textAnchor="end" height={68} />
         <YAxis tickFormatter={(value: number) => formatCurrency(value)} width={92} />
-        <Tooltip
+        <ChartTooltip
           formatter={(_value, name, item) => {
             if (name === "Invisible base") return null;
             const step = item.payload as WaterfallStep & { amount: number };
             return [formatCurrency(step.kind === "delta" ? -step.amount : step.amount), step.label];
           }}
         />
-        <Bar dataKey="base" name="Invisible base" stackId="waterfall" fill="transparent" tooltipType="none" />
-        <Bar dataKey="amount" name="Amount" stackId="waterfall" radius={[4, 4, 0, 0]}>
+        <ChartBar dataKey="base" name="Invisible base" stackId="waterfall" fill="transparent" tooltipType="none" />
+        <ChartBar dataKey="amount" name="Amount" stackId="waterfall" radius={[4, 4, 0, 0]}>
           {data.map((step) => <Cell key={step.label} fill={step.color} />)}
-        </Bar>
+        </ChartBar>
       </BarChart>
     </ChartFrame>
   );
@@ -103,16 +101,16 @@ export function ProfitMarginTrendChart({ trend }: { trend: ProfitabilityMarginTr
         <XAxis dataKey="period_start" tickFormatter={dateLabel} minTickGap={28} />
         <YAxis yAxisId="money" tickFormatter={(value: number) => formatCurrency(value)} width={92} />
         <YAxis yAxisId="percent" orientation="right" unit="%" domain={["auto", "auto"]} />
-        <Tooltip
+        <ChartTooltip
           labelFormatter={(label) => dateLabel(String(label))}
           formatter={(value, name) => name === "Gross margin"
             ? [`${Number(value).toFixed(2)}%`, name]
             : [formatCurrency(Number(value)), name]}
         />
         <Legend />
-        <Bar yAxisId="money" dataKey="product_revenue" name="Product revenue" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
-        <Line yAxisId="money" type="monotone" dataKey="gross_profit" name="Gross profit" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
-        <Line yAxisId="percent" type="monotone" dataKey="margin_percent" name="Gross margin" stroke="var(--color-amber)" strokeWidth={2} dot={false} connectNulls={false} />
+        <ChartBar yAxisId="money" dataKey="product_revenue" name="Product revenue" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
+        <ChartLine yAxisId="money" type="monotone" dataKey="gross_profit" name="Gross profit" stroke="var(--chart-1)" strokeWidth={2} dot={false} />
+        <ChartLine yAxisId="percent" type="monotone" dataKey="margin_percent" name="Gross margin" stroke="var(--color-amber)" strokeWidth={2} dot={false} connectNulls={false} />
       </ComposedChart>
     </ChartFrame>
   );
@@ -138,10 +136,10 @@ export function DiscountLeakageChart({ leakage }: { leakage: ProfitabilityDiscou
         <CartesianGrid stroke="var(--border-subtle)" horizontal={false} />
         <XAxis type="number" tickFormatter={(value: number) => formatCurrency(value)} />
         <YAxis type="category" dataKey="name" width={170} />
-        <Tooltip formatter={(value, name) => [formatCurrency(Number(value)), name]} />
+        <ChartTooltip formatter={(value, name) => [formatCurrency(Number(value)), name]} />
         <Legend />
-        <Bar dataKey="expected_revenue" name="List value" fill="var(--chart-3)" radius={[0, 4, 4, 0]} />
-        <Bar dataKey="sold_revenue" name="Sold value" fill="var(--chart-1)" radius={[0, 4, 4, 0]} />
+        <ChartBar dataKey="expected_revenue" name="List value" fill="var(--chart-3)" radius={[0, 4, 4, 0]} />
+        <ChartBar dataKey="sold_revenue" name="Sold value" fill="var(--chart-1)" radius={[0, 4, 4, 0]} />
       </BarChart>
     </ChartFrame>
   );

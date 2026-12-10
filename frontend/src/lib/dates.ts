@@ -73,6 +73,17 @@ export function getRangeForDays(
   };
 }
 
+export function getRangeForMonth(
+  month: number,
+  now: Date = new Date()
+): Required<DateRangeQuery> {
+  const year = now.getFullYear();
+  return {
+    start_date: localIsoDate(new Date(year, month - 1, 1)),
+    end_date: localIsoDate(new Date(year, month, 0)),
+  };
+}
+
 export function formatDateLabel(
   value: string,
   year: "2-digit" | "numeric" = "2-digit"

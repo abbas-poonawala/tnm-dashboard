@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import DataTable, { type TableColumn } from "../DataTable";
 import SectionHeader from "../SectionHeader";
@@ -9,8 +10,8 @@ import { formatCount, formatCurrency } from "../../lib/format";
 import type {
   CustomerDetail,
   Transaction,
-  TransactionItem,
 } from "../../services/api";
+import { billItemColumns } from "../transactions/billItemColumns";
 
 const transactionColumns: TableColumn<Transaction>[] = [
   { key: "bill_no", label: "Bill No" },
@@ -31,24 +32,6 @@ const transactionColumns: TableColumn<Transaction>[] = [
   },
 ];
 
-const itemColumns: TableColumn<TransactionItem>[] = [
-  { key: "item", label: "Item" },
-  { key: "shade", label: "Shade / Variant" },
-  { key: "quantity", label: "Qty", align: "right" },
-  {
-    key: "total",
-    label: "Sales",
-    align: "right",
-    render: (value) => formatCurrency(value),
-  },
-  {
-    key: "profit",
-    label: "Profit",
-    align: "right",
-    render: (value) => formatCurrency(value),
-  },
-];
-
 type CustomerDetailPanelProps = {
   customerId: string;
   resource: ApiResource<CustomerDetail>;
@@ -63,18 +46,74 @@ export default function CustomerDetailPanel({
   const customer = resource.data?.customer;
   const transactions = resource.data?.transactions ?? [];
   const items = transactions.flatMap((transaction) => transaction.items);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const onCloseRef = useRef(onClose);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useLayoutEffect(() => {
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    const scrollPosition = { x: window.scrollX, y: window.scrollY };
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const hasVisibleScrollbar =
+      window.innerWidth > document.documentElement.clientWidth;
+    if (hasVisibleScrollbar) {
+      document.documentElement.classList.add("detail-drawer-open");
+    }
+    document.documentElement.style.overflow = "hidden";
     document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus({ preventScroll: true });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !panelRef.current) return;
+
+      const focusable = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (!first || !last) return;
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+      if (hasVisibleScrollbar) {
+        document.documentElement.classList.remove("detail-drawer-open");
+      }
+      document.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus({ preventScroll: true });
+      window.scrollTo({
+        left: scrollPosition.x,
+        top: scrollPosition.y,
+        behavior: "instant",
+      });
     };
   }, []);
 
-  return (
+  return createPortal(
     <div className="transaction-detail-backdrop">
       <section
+        ref={panelRef}
         className="transaction-detail-panel"
         role="dialog"
         aria-modal="true"
@@ -88,6 +127,7 @@ export default function CustomerDetailPanel({
             </h3>
           </div>
           <Button
+            ref={closeButtonRef}
             type="button"
             variant="outline"
             size="icon-sm"
@@ -139,7 +179,7 @@ export default function CustomerDetailPanel({
                   description="Items bought, with recorded sales and profit"
                 />
                 <DataTable
-                  columns={itemColumns}
+                  columns={billItemColumns}
                   data={items}
                   rowKey={(row) => `${row.sheet_row}-${row.item}-${row.shade}`}
                   emptyMessage="No items could be matched to this customer."
@@ -149,6 +189,7 @@ export default function CustomerDetailPanel({
           </>
         )}
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -1,3 +1,4 @@
+import MetricGrid from "../MetricGrid";
 import { useCallback } from "react";
 import DataQualityNotice from "../DataQualityNotice";
 import CsvExportButton from "../CsvExportButton";
@@ -78,12 +79,12 @@ export default function CustomerCohorts() {
         description="Shows how many customers from each first-visit month came back in later months."
       />
       <DataQualityNotice warnings={warnings} />
-      <div className="metrics-grid">
+      <MetricGrid>
         <MetricCard label="Customers included" value={formatCount(result.cohort_customer_count)} detail={`${formatCount(result.cohorts.length)} first-visit months`} />
         <MetricCard label="Customers with usable IDs" value={formatCount(result.total_customer_count)} detail="Duplicate and missing IDs left out" />
         <MetricCard label="Not included" value={formatCount(result.excluded_customer_count)} detail="Missing or unusable first-visit dates" />
         <MetricCard label="Months tracked" value={`${result.retention_months} months`} detail="From the first-visit month onward" />
-      </div>
+      </MetricGrid>
 
       {result.cohorts.length === 0 ? (
         <StateMessage variant="empty">No customer groups are available for this period.</StateMessage>

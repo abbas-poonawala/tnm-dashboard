@@ -1,36 +1,14 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import DataTable, { type TableColumn } from "../DataTable";
+import DataTable from "../DataTable";
 import SectionHeader from "../SectionHeader";
 import StateMessage from "../StateMessage";
 import { Button } from "../ui/button";
 import type { ApiResource } from "../../hooks/useApiResource";
 import { formatCurrency } from "../../lib/format";
-import type { TransactionDetail, TransactionItem } from "../../services/api";
-
-const itemColumns: TableColumn<TransactionItem>[] = [
-  { key: "item", label: "Item" },
-  { key: "shade", label: "Shade / Variant" },
-  { key: "quantity", label: "Qty", align: "right" },
-  {
-    key: "price",
-    label: "Unit price",
-    align: "right",
-    render: (value) => formatCurrency(value),
-  },
-  {
-    key: "total",
-    label: "Recorded revenue",
-    align: "right",
-    render: (value) => formatCurrency(value),
-  },
-  {
-    key: "profit",
-    label: "Recorded profit",
-    align: "right",
-    render: (value) => formatCurrency(value),
-  },
-];
+import type { TransactionDetail } from "../../services/api";
+import { billItemColumns } from "./billItemColumns";
 
 type TransactionDetailPanelProps = {
   billNo: string;
@@ -51,18 +29,74 @@ export default function TransactionDetailPanel({
   const selectedHasDuplicate = selectedTransactions.some(
     (transaction) => transaction.duplicate_bill_number
   );
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const onCloseRef = useRef(onClose);
 
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useLayoutEffect(() => {
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    const scrollPosition = { x: window.scrollX, y: window.scrollY };
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const hasVisibleScrollbar =
+      window.innerWidth > document.documentElement.clientWidth;
+    if (hasVisibleScrollbar) {
+      document.documentElement.classList.add("detail-drawer-open");
+    }
+    document.documentElement.style.overflow = "hidden";
     document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus({ preventScroll: true });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !panelRef.current) return;
+
+      const focusable = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      if (!first || !last) return;
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+      if (hasVisibleScrollbar) {
+        document.documentElement.classList.remove("detail-drawer-open");
+      }
+      document.removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus({ preventScroll: true });
+      window.scrollTo({
+        left: scrollPosition.x,
+        top: scrollPosition.y,
+        behavior: "instant",
+      });
     };
   }, []);
 
-  return (
+  return createPortal(
     <div className="transaction-detail-backdrop">
       <section
+        ref={panelRef}
         className="transaction-detail-panel"
         role="dialog"
         aria-modal="true"
@@ -74,6 +108,7 @@ export default function TransactionDetailPanel({
             <h3 id="transaction-detail-title">{billNo}</h3>
           </div>
           <Button
+            ref={closeButtonRef}
             type="button"
             variant="outline"
             size="icon-sm"
@@ -115,7 +150,7 @@ export default function TransactionDetailPanel({
               description="Revenue and profit are shown as recorded; current prices are not used to reprice this bill."
             />
             <DataTable
-              columns={itemColumns}
+              columns={billItemColumns}
               data={allItems}
               rowKey={(item) => `${item.sheet_row}-${item.item}-${item.shade}`}
               emptyMessage="No uniquely matched item lines are available for this bill."
@@ -123,6 +158,7 @@ export default function TransactionDetailPanel({
           </>
         )}
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }

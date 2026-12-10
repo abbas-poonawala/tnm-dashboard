@@ -1,3 +1,5 @@
+import PageIntro from "../components/PageIntro";
+import MetricGrid from "../components/MetricGrid";
 import ServerPagination from "../components/ServerPagination";
 import StateMessage from "../components/StateMessage";
 import { useCallback, useState } from "react";
@@ -106,7 +108,7 @@ export default function Profitability() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">SALES / PROFIT ANALYSIS</p>
           <h2>Profitability</h2>
@@ -125,7 +127,7 @@ export default function Profitability() {
           <RefreshCw size={14} aria-hidden="true" />
           {resource.loading ? "Loading..." : "Refresh"}
         </Button>
-      </div>
+      </PageIntro>
 
       <PageTabs
         tabs={TABS}
@@ -199,7 +201,7 @@ export default function Profitability() {
           <DataQualityNotice
             warnings={warnings}
           />
-          <div className="metrics-grid">
+          <MetricGrid>
             <MetricCard
               label="Recorded revenue"
               value={formatCurrency(result.summary.matched_product_revenue)}
@@ -220,7 +222,7 @@ export default function Profitability() {
               value={formatCurrency(result.discount_leakage.discount_leakage)}
               detail={result.discount_leakage.leakage_percent === null ? "No comparable list value" : `${Number(result.discount_leakage.leakage_percent).toFixed(2)}% against current list prices`}
             />
-          </div>
+          </MetricGrid>
           <p className="data-message">
             {formatCount(result.summary.line_count)} matched lines; {formatCount(result.summary.profitable_line_count)} profitable and {formatCount(result.summary.loss_line_count)} loss lines using recorded item profit.
           </p>

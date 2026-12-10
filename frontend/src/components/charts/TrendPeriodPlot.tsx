@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import {
   CartesianGrid,
   ComposedChart,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartTooltip } from "./ChartMotion";
 import ChartFrame from "./ChartFrame";
 import { formatCount, formatCurrency } from "../../lib/format";
 import { formatDateLabel } from "../../lib/dates";
@@ -69,7 +69,7 @@ export default function TrendPeriodPlot({
             width={45}
           />
         )}
-        <Tooltip
+        <ChartTooltip
           labelFormatter={(value) =>
             data.find((row) => row.period_start === value)?.period_label ??
             formatDateLabel(String(value))

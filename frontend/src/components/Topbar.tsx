@@ -3,16 +3,22 @@ import { useLocation } from "react-router-dom";
 import { CalendarDays, LogOut } from "lucide-react";
 
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
+import {
+  generalDatePresets,
+  monthDatePresets,
+} from "../lib/datePresets";
 import { useAuth } from "../context/AuthContext";
 import { getBackendHealth } from "../services/api";
 import { useApiResource } from "../hooks/useApiResource";
 import { Button } from "./ui/button";
+import ThemeToggle from "./ThemeToggle";
 
 const pageNames: Record<string, string> = {
   "/": "Overview",
   "/transactions": "Transactions",
   "/categories": "Category analytics",
   "/products": "Product analytics",
+  "/colour-of-the-week": "Colour of the Week",
   "/inventory": "Inventory",
   "/restocking": "Restocking",
   "/suppliers": "Suppliers",
@@ -52,6 +58,8 @@ export default function Topbar() {
       </div>
 
       <div className="topbar-actions">
+        <ThemeToggle />
+
         <div
           className={`sync-status ${connectionState}`}
           role="status"
@@ -75,10 +83,18 @@ export default function Topbar() {
             }
             aria-label="Analytics date range"
           >
-            <option value="30d">Last 30 days</option>
-            <option value="90d">Last 90 days</option>
-            <option value="365d">Last 365 days</option>
-            <option value="all">All time</option>
+            {generalDatePresets.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+            <optgroup label="Month based">
+              {monthDatePresets.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
 

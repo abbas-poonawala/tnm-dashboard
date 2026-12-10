@@ -1,3 +1,4 @@
+import MetricGrid from "../MetricGrid";
 import { useCallback } from "react";
 import {
   ActiveCustomersChart,
@@ -68,7 +69,7 @@ export default function CustomerSegments() {
         description="See who bought, how often they bought, and how much they spent in the selected period."
       />
       <DataQualityNotice warnings={warnings} />
-      <div className="metrics-grid">
+      <MetricGrid>
         <MetricCard label="Customers who bought" value={formatCount(summary.active_customers)} detail="At least one bill in the selected period" />
         <MetricCard label="Repeat customers" value={percent(summary.repeat_rate_percent)} detail={`${formatCount(summary.repeat_customers)} customers bought at least twice`} />
         <MetricCard
@@ -77,7 +78,7 @@ export default function CustomerSegments() {
           detail={`${formatCount(summary.unclassified_customers)} customers have no first-visit date`}
         />
         <MetricCard label="Average spend" value={formatCurrency(summary.average_clv)} detail="Average recorded bill total per customer" />
-      </div>
+      </MetricGrid>
 
       {summary.active_customers > 0 && (
         <div className="customer-repeat-bullet">

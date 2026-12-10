@@ -1,3 +1,5 @@
+import PageIntro from "../components/PageIntro";
+import MetricGrid from "../components/MetricGrid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import DataQualityNotice from "../components/DataQualityNotice";
@@ -187,7 +189,7 @@ export default function Restocking() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">OPERATIONS / RESTOCK PLANNING</p>
           <h2>Restocking</h2>
@@ -206,7 +208,7 @@ export default function Restocking() {
           <RefreshCw size={14} aria-hidden="true" />
           {resource.loading ? "Loading..." : "Refresh"}
         </Button>
-      </div>
+      </PageIntro>
 
       <FilterBar
         searchValue={searchDraft}
@@ -310,7 +312,7 @@ export default function Restocking() {
       {result && (
         <>
           <DataQualityNotice warnings={warnings} />
-          <div className="metrics-grid">
+          <MetricGrid>
             <MetricCard
               label="Low on hooks"
               value={formatCount(result.summary.hook_low)}
@@ -341,7 +343,7 @@ export default function Restocking() {
               value={formatCount(selectedCount)}
               detail={`${formatCurrency(result.summary.estimated_cost)} estimated purchase cost`}
             />
-          </div>
+          </MetricGrid>
           <p className="restock-method-note">
             Quantities use {result.settings.lead_time_days} supplier days + {result.settings.cover_days} cover days
             {" + "}{result.settings.safety_days} safety days. Items with no sale for {result.settings.dead_stock_days} days

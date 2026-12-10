@@ -4,7 +4,32 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F6F4EF" />
+    <meta name="color-scheme" content="light dark" />
     <title>TNM Dashboard</title>
+    <script>
+      (() => {
+        const key = "tnm-dashboard:appearance";
+        let appearance = "system";
+        try {
+          const stored = localStorage.getItem(key);
+          if (stored === "light" || stored === "dark" || stored === "system") {
+            appearance = stored;
+          }
+        } catch {}
+        const isDark =
+          appearance === "dark" ||
+          (appearance === "system" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        const root = document.documentElement;
+        root.classList.toggle("dark", isDark);
+        root.classList.toggle("light", !isDark);
+        root.dataset.appearance = appearance;
+        root.style.colorScheme = isDark ? "dark" : "light";
+        const themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) themeColor.content = isDark ? "#171A17" : "#F6F4EF";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -44,10 +44,6 @@
 }
 
 .operations-panel-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
   margin-bottom: 22px;
 }
 
@@ -69,14 +65,9 @@
   line-height: 1.7;
 }
 
-.target-progress-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
 .target-progress-card {
   min-width: 0;
+  height: 100%;
   padding: 18px;
   background: var(--color-canvas);
   border: 1px solid var(--border-subtle);
@@ -131,15 +122,6 @@
   color: var(--color-muted);
 }
 
-.target-actual {
-  margin: 18px 0 3px;
-  color: var(--color-text);
-  font-family: var(--font-display);
-  font-size: 29px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-}
-
 .target-goal,
 .target-progress-caption {
   margin: 0;
@@ -168,12 +150,6 @@
   background: var(--color-red);
 }
 
-.targets-form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
 .targets-form-grid label {
   display: grid;
   gap: 7px;
@@ -188,13 +164,13 @@
   min-height: 44px;
   padding: 9px 11px;
   background: var(--color-canvas);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius-sm);
   color: var(--color-text);
   font: inherit;
 }
 
-.targets-form-grid input:focus-visible {
+.targets-form input:focus-visible {
   outline: 2px solid var(--color-green);
   outline-offset: 2px;
 }
@@ -277,23 +253,9 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 900px) {
-  .target-progress-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 600px) {
   .operations-panel {
     padding: 18px;
-  }
-
-  .operations-panel-heading {
-    flex-direction: column;
-  }
-
-  .targets-form-grid {
-    grid-template-columns: 1fr;
   }
 
   .data-table-toolbar {

@@ -1,11 +1,10 @@
 import {
   CartesianGrid,
-  Line,
   LineChart,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartLine, ChartTooltip } from "./ChartMotion";
 import ChartFrame from "./ChartFrame";
 import { dateLabel } from "../../lib/dates";
 import { formatCurrency } from "../../lib/format";
@@ -51,13 +50,13 @@ export default function OverviewRevenueChart({
           axisLine={false}
           width={86}
         />
-        <Tooltip
+        <ChartTooltip
           labelFormatter={(value) => dateLabel(String(value))}
           formatter={(value) => [
             formatCurrency(typeof value === "number" ? value : String(value)),
           ]}
         />
-        <Line
+        <ChartLine
           type="monotone"
           dataKey="collected_revenue"
           name="Collected revenue"
@@ -65,7 +64,7 @@ export default function OverviewRevenueChart({
           strokeWidth={2}
           dot={false}
         />
-        <Line
+        <ChartLine
           type="monotone"
           dataKey="recorded_item_profit"
           name="Recorded item profit"

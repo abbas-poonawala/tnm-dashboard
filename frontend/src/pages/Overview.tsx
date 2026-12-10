@@ -1,3 +1,4 @@
+import PageIntro from "../components/PageIntro";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
@@ -79,7 +80,7 @@ export default function Overview() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">YOUR BUSINESS, AT A GLANCE</p>
           <h2>{greeting.title}</h2>
@@ -91,7 +92,7 @@ export default function Overview() {
             />
           </p>
         </div>
-      </div>
+      </PageIntro>
 
       <SectionHeader
         title="Business performance"

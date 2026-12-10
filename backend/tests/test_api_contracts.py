@@ -18,9 +18,9 @@ def _snapshot():
             ["B-INVALID", "", "not-a-date", "", "Cash", "", "", "invalid", "", ""],
         ],
         items=[
-            ["B-101", "Cotton Comfy", "4", "2", "80", "20", "140"],
-            ["B-102", "Bag Handles", "Red", "1", "90", "30", "90"],
-            ["MISSING-BILL", "Bag Handles", "Blue", "invalid", "80", "20", "invalid"],
+            ["B-101", "C-101", "Cotton Comfy", "4", "2", "80", "80", "Colour of the Week", "20", "140", "Catalog"],
+            ["B-102", "C-202", "Bag Handles", "Red", "1", "90", "90", "", "30", "90", "Misc"],
+            ["MISSING-BILL", "", "Bag Handles", "Blue", "invalid", "80", "80", "", "20", "invalid", "Misc"],
         ],
         customers=[
             ["C-101", "Sara Patel", "9876543210", "", "01/12/2026", "01/12/2026", "150", "1", "10"],
@@ -160,6 +160,7 @@ def api_snapshot(monkeypatch):
     monkeypatch.setattr("app.services.products.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.market_basket.get_data_cache", lambda: cache)
     monkeypatch.setattr("app.services.restocking.get_data_cache", lambda: cache)
+    monkeypatch.setattr("app.services.colour_of_week.get_data_cache", lambda: cache)
     return snapshot
 
 
@@ -192,6 +193,22 @@ def test_overview_api_preserves_historical_analytics_baseline(api_snapshot):
         ("2026-12-02", "90", "30"),
     ]
     assert payload["data_quality"]["orphan_bill_item_rows"] == 1
+
+
+def test_colour_of_the_week_api_uses_tagged_bill_items(api_snapshot):
+    status, payload = _get(
+        app,
+        "/api/analytics/colour-of-the-week",
+        "start_date=2026-12-01&end_date=2026-12-02",
+    )
+
+    assert status == 200
+    assert payload["reason"] == "Colour of the Week"
+    assert payload["summary"]["line_count"] == 1
+    assert payload["summary"]["matched_product_revenue"] == "140"
+    assert payload["summary"]["units_sold"] == "2"
+    assert payload["colours"][0]["item"] == "Cotton Comfy"
+    assert payload["colours"][0]["shade"] == "4"
 
 
 def test_restocking_analysis_api_returns_low_stock_and_suggestions(api_snapshot):

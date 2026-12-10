@@ -8,6 +8,7 @@ import {
   Boxes,
   LayoutDashboard,
   Package,
+  Palette,
   Receipt,
   Tags,
   Truck,
@@ -29,6 +30,7 @@ const sections = [
     items: [
       { name: "Categories", path: "/categories", icon: Tags },
       { name: "Products", path: "/products", icon: Package },
+      { name: "Colour of the Week", path: "/colour-of-the-week", icon: Palette },
       { name: "Basket & cross-sell", path: "/basket", icon: ShoppingBasket },
       { name: "Trends", path: "/trends", icon: ChartLine },
       { name: "Customers", path: "/customers", icon: Users },

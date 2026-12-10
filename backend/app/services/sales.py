@@ -19,7 +19,7 @@ TOLERANCE = Decimal("0.01")
 
 SHEET_RANGES = {
     "Bills": "'Bills'!A1:J",
-    "BillItems": "'BillItems'!A1:G",
+    "BillItems": "'BillItems'!A1:K",
     "Customers": "'Customers'!A1:I",
     "Profit": "'Profit'!A1:K",
 }
@@ -31,8 +31,9 @@ EXPECTED_HEADERS = {
         "Total Profit", "Last Updated",
     ],
     "BillItems": [
-        "Bill No", "Item", "Shade / Variant", "Qty", "Price",
-        "Profit", "Total",
+        "Bill No", "Customer ID", "Item", "Shade / Variant", "Qty",
+        "Original Price", "Price", "Reason of Change", "Profit",
+        "Total", "Line Type",
     ],
     "Customers": [
         "Customer ID", "Customer Name", "Phone1", "Phone2",
@@ -855,7 +856,7 @@ def audit_sales_data() -> dict[str, Any]:
             "line_total_mismatches": summary["other_checks"]["item_total_mismatches"],
             "numeric_errors": _number_audit(
                 items,
-                ["Qty", "Price", "Profit", "Total"],
+                ["Qty", "Original Price", "Price", "Profit", "Total"],
             ),
         },
         "bill_reconciliation": {
@@ -978,12 +979,17 @@ def build_sales_transactions(
         transaction_items = [
             {
                 "sheet_row": item["_row"],
+                "bill_no": _value(item, "Bill No") or None,
+                "customer_id": _value(item, "Customer ID") or None,
                 "item": _value(item, "Item"),
                 "shade": _value(item, "Shade / Variant"),
                 "quantity": _value(item, "Qty"),
+                "original_price": _value(item, "Original Price"),
                 "price": _value(item, "Price"),
+                "reason_of_change": _value(item, "Reason of Change"),
                 "profit": _value(item, "Profit"),
                 "total": _value(item, "Total"),
+                "line_type": _value(item, "Line Type"),
             }
             for item in items_by_key.get(key, [])
         ]

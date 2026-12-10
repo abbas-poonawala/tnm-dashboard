@@ -1,0 +1,48 @@
+/* yarn: one thread-draw signature for loading and empty states. */
+
+.yarn-thread {
+  display: block;
+  width: 44px;
+  height: 22px;
+  flex: 0 0 auto;
+  color: var(--color-green);
+}
+
+.yarn-thread path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: yarn-thread-draw var(--duration-long) var(--ease-editorial) forwards;
+}
+
+.data-message.is-loading,
+.data-message.is-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.data-message > span {
+  min-width: 0;
+}
+
+.data-message-thread--loading path {
+  animation-duration: var(--duration-base);
+}
+
+@keyframes yarn-thread-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yarn-thread path {
+    animation: none !important;
+    stroke-dashoffset: 0;
+  }
+}

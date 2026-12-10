@@ -1,3 +1,5 @@
+import PageIntro from "../components/PageIntro";
+import MetricGrid from "../components/MetricGrid";
 import { useCallback, useState } from "react";
 import StateMessage from "../components/StateMessage";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -101,13 +103,13 @@ export default function DayView() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">BUSINESS PERFORMANCE</p>
           <h2>Day view</h2>
           <p>Review sales and product performance one day at a time.</p>
         </div>
-      </div>
+      </PageIntro>
 
       <section className="overview-table-section">
         <SectionHeader
@@ -180,7 +182,7 @@ export default function DayView() {
             labelledBy="day-tab-summary"
             active={activeTab === "summary"}
           >
-          <div className="metrics-grid">
+          <MetricGrid>
             <MetricCard
               label="Collected revenue"
               value={formatCurrency(data.metrics.collected_revenue)}
@@ -218,7 +220,7 @@ export default function DayView() {
               trend={grossMargin === null ? "No matched product revenue" : grossMargin >= marginTarget ? "At or above target" : "Below target"}
               trendDirection={grossMargin === null ? "neutral" : grossMargin >= marginTarget ? "up" : "down"}
             />
-          </div>
+          </MetricGrid>
 
           {data.metrics.bill_count === 0 && (
             <StateMessage variant="empty">

@@ -10,9 +10,32 @@
   border-radius: var(--radius-md);
   box-shadow: var(--color-card-shadow);
   transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease;
+    border-color var(--duration-fast) var(--ease-editorial),
+    background-color var(--duration-fast) var(--ease-editorial);
+}
+
+.metrics-grid .metric-card {
+  animation: metric-card-settle var(--duration-base) var(--ease-editorial) both;
+}
+
+.metrics-grid .metric-card:nth-child(2) { animation-delay: 40ms; }
+.metrics-grid .metric-card:nth-child(3) { animation-delay: 80ms; }
+.metrics-grid .metric-card:nth-child(4) { animation-delay: 120ms; }
+.metrics-grid .metric-card:nth-child(5) { animation-delay: 160ms; }
+.metrics-grid .metric-card:nth-child(6) { animation-delay: 200ms; }
+.metrics-grid .metric-card:nth-child(7) { animation-delay: 240ms; }
+.metrics-grid .metric-card:nth-child(8) { animation-delay: 280ms; }
+.metrics-grid .metric-card:nth-child(9) { animation-delay: 320ms; }
+
+@keyframes metric-card-settle {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .metric-card::before {
@@ -26,9 +49,7 @@
 }
 
 .metric-card:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--color-float-shadow);
-  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--color-green) 42%, var(--border-subtle));
 }
 
 .metric-card-top {
@@ -52,6 +73,7 @@
 }
 
 .metric-value {
+  min-width: 0;
   margin: 18px 0 7px;
   color: var(--color-text);
   font-family: var(--font-display);
@@ -60,6 +82,46 @@
   font-weight: 400;
   line-height: 1.15;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.metric-value-stack {
+  min-width: 0;
+  display: grid;
+}
+
+.metric-value-stack > span {
+  grid-area: 1 / 1;
+}
+
+.metric-value-current.is-changing {
+  animation: metric-value-in var(--duration-base) var(--ease-editorial) both;
+}
+
+.metric-value-previous {
+  animation: metric-value-out var(--duration-fast) var(--ease-exit) both;
+}
+
+@keyframes metric-value-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes metric-value-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
 
 .metric-detail {
@@ -177,6 +239,22 @@
   font-weight: 400;
   letter-spacing: 0;
   margin-bottom: 18px;
+  animation: empty-state-in var(--duration-base) var(--ease-editorial) both;
+}
+
+.data-message.is-empty {
+  animation: empty-state-in var(--duration-base) var(--ease-editorial) both;
+}
+
+@keyframes empty-state-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .overview-empty-state h3 {
@@ -217,13 +295,6 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 30px;
-}
-
 .data-message {
   margin: 12px 0;
   color: var(--color-muted);
@@ -235,6 +306,7 @@
 .data-error {
   margin: 14px 0;
   padding: 14px 16px;
+  overflow-wrap: anywhere;
   border: 1px solid var(--color-red-soft);
   border-radius: var(--radius-md);
   background: var(--color-red-soft);
@@ -251,6 +323,7 @@
 .data-warning {
   margin: 14px 0;
   padding: 14px 16px;
+  overflow-wrap: anywhere;
   border: 1px solid var(--color-amber-soft);
   border-radius: var(--radius-md);
   background: var(--color-amber-soft);

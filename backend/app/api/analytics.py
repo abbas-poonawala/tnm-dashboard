@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.api._responses import run_route
+from app.services.colour_of_week import get_colour_of_week_analytics
 from app.services.market_basket import get_incoming_stock, get_product_affinity
 from app.services.trends import get_trends
 from app.services.restocking import get_restock_analysis
@@ -64,6 +65,18 @@ def overview(
         lambda: get_overview_analytics(start_date, end_date),
         "Overview analytics failed",
         "Could not load overview analytics.",
+    )
+
+
+@router.get("/colour-of-the-week")
+def colour_of_the_week(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+):
+    return _run_analytics(
+        lambda: get_colour_of_week_analytics(start_date, end_date),
+        "Colour of the Week analytics failed",
+        "Could not load Colour of the Week analytics.",
     )
 
 
