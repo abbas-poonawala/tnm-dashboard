@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import YarnThread from "./YarnThread";
 
 type StateMessageProps = {
   variant: "loading" | "error" | "empty";
@@ -30,10 +31,14 @@ export default function StateMessage({
 
   return (
     <p
-      className={`data-message${variant === "empty" ? " is-empty" : ""}`}
+      className={`data-message is-${variant}`}
       role={variant === "loading" && announce ? "status" : undefined}
     >
-      {children}
+      <YarnThread
+        key={variant}
+        className={`data-message-thread data-message-thread--${variant}`}
+      />
+      <span>{children}</span>
     </p>
   );
 }

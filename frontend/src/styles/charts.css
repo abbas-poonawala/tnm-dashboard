@@ -118,6 +118,7 @@
 }
 
 .chart-skeleton {
+  position: relative;
   display: flex;
   min-height: 280px;
   flex-direction: column;
@@ -126,14 +127,15 @@
   padding: 28px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  background: linear-gradient(
-    110deg,
-    var(--color-surface) 20%,
-    var(--color-page-wash) 40%,
-    var(--color-surface) 60%
-  );
-  background-size: 220% 100%;
-  animation: chart-shimmer var(--duration-loader) ease-in-out infinite;
+  background: var(--color-surface);
+}
+
+.chart-skeleton-thread {
+  position: absolute;
+  top: 28px;
+  left: 28px;
+  width: 64px;
+  height: 32px;
 }
 
 .chart-skeleton-line {
@@ -150,12 +152,6 @@
 
 .chart-skeleton-line:nth-child(3) {
   width: 44%;
-}
-
-@keyframes chart-shimmer {
-  to {
-    background-position: -220% 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
