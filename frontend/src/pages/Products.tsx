@@ -1,3 +1,4 @@
+import PageIntro from "../components/PageIntro";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import ContextualQuip from "../components/ContextualQuip";
@@ -30,7 +31,7 @@ export default function Products() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">CATALOGUE / PRODUCT LIST</p>
           <h2>Products</h2>
@@ -52,7 +53,7 @@ export default function Products() {
           <RefreshCw size={14} aria-hidden="true" />
           {loading ? "Loading..." : "Refresh"}
         </Button>
-      </div>
+      </PageIntro>
 
       <DataQualityNotice warnings={analytics.warnings} />
 

@@ -11,7 +11,7 @@
   place-items: center;
   padding: 0;
   border: 1px solid var(--color-control-border);
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: var(--color-surface);
   color: var(--color-muted);
   transition:
@@ -19,6 +19,41 @@
     border-color var(--duration-fast) var(--ease-editorial),
     background-color var(--duration-fast) var(--ease-editorial),
     transform var(--duration-micro) var(--ease-editorial);
+}
+
+.mode-toggle-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.mode-toggle-filament,
+.mode-toggle-rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    opacity var(--duration-base) var(--ease-editorial),
+    stroke-dashoffset var(--duration-base) var(--ease-editorial),
+    transform var(--duration-base) var(--ease-editorial);
+}
+
+.mode-toggle-filament {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.mode-toggle-rays {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.mode-toggle-icon[data-theme="dark"] .mode-toggle-filament {
+  opacity: 0;
+  stroke-dashoffset: 1;
+}
+
+.mode-toggle-icon[data-theme="dark"] .mode-toggle-rays {
+  opacity: 0;
+  transform: scale(0.5);
 }
 
 .theme-toggle-button:hover {

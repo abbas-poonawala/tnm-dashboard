@@ -73,6 +73,7 @@
 }
 
 .metric-value {
+  min-width: 0;
   margin: 18px 0 7px;
   color: var(--color-text);
   font-family: var(--font-display);
@@ -81,9 +82,11 @@
   font-weight: 400;
   line-height: 1.15;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .metric-value-stack {
+  min-width: 0;
   display: grid;
 }
 
@@ -292,13 +295,6 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 30px;
-}
-
 .data-message {
   margin: 12px 0;
   color: var(--color-muted);
@@ -310,6 +306,7 @@
 .data-error {
   margin: 14px 0;
   padding: 14px 16px;
+  overflow-wrap: anywhere;
   border: 1px solid var(--color-red-soft);
   border-radius: var(--radius-md);
   background: var(--color-red-soft);
@@ -326,6 +323,7 @@
 .data-warning {
   margin: 14px 0;
   padding: 14px 16px;
+  overflow-wrap: anywhere;
   border: 1px solid var(--color-amber-soft);
   border-radius: var(--radius-md);
   background: var(--color-amber-soft);

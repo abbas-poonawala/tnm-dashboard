@@ -1,3 +1,4 @@
+import MetricGrid from "../MetricGrid";
 import MetricCard from "../MetricCard";
 import { formatCount, formatCurrency } from "../../lib/format";
 import type { CatalogValuationSummary, Product } from "../../services/api";
@@ -20,7 +21,7 @@ export default function InventoryMetrics({
   const turnover = metrics?.summary.stock_turnover;
 
   return (
-    <div className="metrics-grid">
+    <MetricGrid>
       <MetricCard
         label="Catalogue records"
         value={loading ? "—" : formatCount(products.length)}
@@ -78,6 +79,6 @@ export default function InventoryMetrics({
         value={inventory.metrics.loading || !metrics ? "—" : formatCount(metrics.summary.at_risk_records)}
         detail="Stock cover below 30 days or stocked out"
       />
-    </div>
+    </MetricGrid>
   );
 }

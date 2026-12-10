@@ -1,3 +1,4 @@
+import PageIntro from "../components/PageIntro";
 import { useCallback, useState } from "react";
 import StateMessage from "../components/StateMessage";
 import DataQualityNotice from "../components/DataQualityNotice";
@@ -116,7 +117,7 @@ export default function Suppliers() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">OPERATIONS / SUPPLIER DIRECTORY</p>
           <h2>Suppliers</h2>
@@ -134,7 +135,7 @@ export default function Suppliers() {
           <RefreshCw size={14} aria-hidden="true" />
           {resource.loading ? "Loading..." : "Refresh"}
         </Button>
-      </div>
+      </PageIntro>
 
       <SectionHeader
         title="Supplier overview"

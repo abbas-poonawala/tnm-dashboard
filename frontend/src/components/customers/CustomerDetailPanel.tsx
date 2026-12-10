@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import DataTable, { type TableColumn } from "../DataTable";
 import SectionHeader from "../SectionHeader";
@@ -9,8 +10,8 @@ import { formatCount, formatCurrency } from "../../lib/format";
 import type {
   CustomerDetail,
   Transaction,
-  TransactionItem,
 } from "../../services/api";
+import { billItemColumns } from "../transactions/billItemColumns";
 
 const transactionColumns: TableColumn<Transaction>[] = [
   { key: "bill_no", label: "Bill No" },
@@ -28,24 +29,6 @@ const transactionColumns: TableColumn<Transaction>[] = [
     label: "Bill total",
     align: "right",
     render: (value) => formatCurrency(value as string | null),
-  },
-];
-
-const itemColumns: TableColumn<TransactionItem>[] = [
-  { key: "item", label: "Item" },
-  { key: "shade", label: "Shade / Variant" },
-  { key: "quantity", label: "Qty", align: "right" },
-  {
-    key: "total",
-    label: "Sales",
-    align: "right",
-    render: (value) => formatCurrency(value),
-  },
-  {
-    key: "profit",
-    label: "Profit",
-    align: "right",
-    render: (value) => formatCurrency(value),
   },
 ];
 
@@ -71,11 +54,19 @@ export default function CustomerDetailPanel({
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
+  useLayoutEffect(() => {
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    const scrollPosition = { x: window.scrollX, y: window.scrollY };
     const previousFocus = document.activeElement as HTMLElement | null;
+    const hasVisibleScrollbar =
+      window.innerWidth > document.documentElement.clientWidth;
+    if (hasVisibleScrollbar) {
+      document.documentElement.classList.add("detail-drawer-open");
+    }
+    document.documentElement.style.overflow = "hidden";
     document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
+    closeButtonRef.current?.focus({ preventScroll: true });
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -104,13 +95,22 @@ export default function CustomerDetailPanel({
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+      if (hasVisibleScrollbar) {
+        document.documentElement.classList.remove("detail-drawer-open");
+      }
       document.removeEventListener("keydown", handleKeyDown);
-      previousFocus?.focus();
+      previousFocus?.focus({ preventScroll: true });
+      window.scrollTo({
+        left: scrollPosition.x,
+        top: scrollPosition.y,
+        behavior: "instant",
+      });
     };
   }, []);
 
-  return (
+  return createPortal(
     <div className="transaction-detail-backdrop">
       <section
         ref={panelRef}
@@ -179,7 +179,7 @@ export default function CustomerDetailPanel({
                   description="Items bought, with recorded sales and profit"
                 />
                 <DataTable
-                  columns={itemColumns}
+                  columns={billItemColumns}
                   data={items}
                   rowKey={(row) => `${row.sheet_row}-${row.item}-${row.shade}`}
                   emptyMessage="No items could be matched to this customer."
@@ -189,6 +189,7 @@ export default function CustomerDetailPanel({
           </>
         )}
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }

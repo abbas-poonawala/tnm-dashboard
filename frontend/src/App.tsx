@@ -10,6 +10,7 @@ const Overview = lazy(() => import("./pages/Overview"));
 const Categories = lazy(() => import("./pages/Categories"));
 const Inventory = lazy(() => import("./pages/Inventory"));
 const Products = lazy(() => import("./pages/Products"));
+const ColourOfWeek = lazy(() => import("./pages/ColourOfWeek"));
 const Customers = lazy(() => import("./pages/Customers"));
 const Profitability = lazy(() => import("./pages/Profitability"));
 const Restocking = lazy(() => import("./pages/Restocking"));
@@ -34,6 +35,7 @@ function App() {
                 <Route path="/transactions" element={<Transactions />} />
                 <Route path="/categories" element={<Categories />} />
                 <Route path="/products" element={<Products />} />
+                <Route path="/colour-of-the-week" element={<ColourOfWeek />} />
                 <Route path="/basket" element={<Basket />} />
                 <Route path="/inventory" element={<Inventory />} />
                 <Route path="/restocking" element={<Restocking />} />

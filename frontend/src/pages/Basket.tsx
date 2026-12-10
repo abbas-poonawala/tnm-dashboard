@@ -1,3 +1,5 @@
+import PageIntro from "../components/PageIntro";
+import MetricGrid from "../components/MetricGrid";
 import { useCallback, useState } from "react";
 import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
@@ -106,7 +108,7 @@ export default function Basket() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">SALES / BASKET & CROSS-SELL</p>
           <h2>Basket & cross-sell</h2>
@@ -129,7 +131,7 @@ export default function Basket() {
           <RefreshCw size={14} aria-hidden="true" />
           {resource.loading ? "Loading..." : "Refresh"}
         </Button>
-      </div>
+      </PageIntro>
 
       <DataQualityNotice warnings={warnings} />
 
@@ -211,7 +213,7 @@ export default function Basket() {
             labelledBy="basket-tab-summary"
             active={activeTab === "summary"}
           >
-          <div className="metrics-grid">
+          <MetricGrid>
             <MetricCard
               label="Bills analysed"
               value={formatCount(data.summary.bill_count)}
@@ -232,7 +234,7 @@ export default function Basket() {
               value={formatCount(data.summary.excluded_duplicate_bill_numbers)}
               detail="Ambiguous bill numbers are not counted"
             />
-          </div>
+          </MetricGrid>
           </TabPanel>
 
           <TabPanel

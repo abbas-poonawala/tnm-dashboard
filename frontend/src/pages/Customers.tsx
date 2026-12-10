@@ -1,3 +1,4 @@
+import PageIntro from "../components/PageIntro";
 import { useState } from "react";
 import CustomerCohorts from "../components/customers/CustomerCohorts";
 import CustomerConcentration from "../components/customers/CustomerConcentration";
@@ -21,7 +22,7 @@ export default function Customers() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">CUSTOMER DIRECTORY / PURCHASE BEHAVIOUR</p>
           <h2>Customers</h2>
@@ -30,7 +31,7 @@ export default function Customers() {
             and top spenders.
           </p>
         </div>
-      </div>
+      </PageIntro>
 
       <PageTabs
         tabs={TABS}

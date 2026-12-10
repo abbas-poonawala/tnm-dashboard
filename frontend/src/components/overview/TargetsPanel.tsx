@@ -1,4 +1,7 @@
 import { useState } from "react";
+import Grid from "@mui/material/Grid";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
 import type { ApiResource } from "../../hooks/useApiResource";
 import { formatCurrency } from "../../lib/format";
 import {
@@ -56,32 +59,40 @@ function TargetsForm({ settings, onSaved, onCancel }: TargetsFormProps) {
 
   return (
     <form className="targets-form" onSubmit={(event) => { event.preventDefault(); void handleSave(); }}>
-      <div className="targets-form-grid">
-        <label>
-          <span>Collected revenue target (₹)</span>
-          <input type="number" min="0" step="0.01" required
-            value={draft.revenue_target}
-            onChange={(event) => updateNumber("revenue_target", event.target.value)} />
-        </label>
-        <label>
-          <span>Recorded item profit target (₹)</span>
-          <input type="number" min="0" step="0.01" required
-            value={draft.profit_target}
-            onChange={(event) => updateNumber("profit_target", event.target.value)} />
-        </label>
-        <label>
-          <span>Gross margin target (%)</span>
-          <input type="number" min="-100" max="100" step="0.01" required
-            value={draft.margin_target_percent}
-            onChange={(event) => updateNumber("margin_target_percent", event.target.value)} />
-        </label>
-        <label>
-          <span>Stock cover threshold (days)</span>
-          <input type="number" min="1" max="365" step="1" required
-            value={draft.stock_cover_days}
-            onChange={(event) => updateNumber("stock_cover_days", event.target.value)} />
-        </label>
-      </div>
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <label>
+            <span>Collected revenue target (₹)</span>
+            <input type="number" min="0" step="0.01" required
+              value={draft.revenue_target}
+              onChange={(event) => updateNumber("revenue_target", event.target.value)} />
+          </label>
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <label>
+            <span>Recorded item profit target (₹)</span>
+            <input type="number" min="0" step="0.01" required
+              value={draft.profit_target}
+              onChange={(event) => updateNumber("profit_target", event.target.value)} />
+          </label>
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <label>
+            <span>Gross margin target (%)</span>
+            <input type="number" min="-100" max="100" step="0.01" required
+              value={draft.margin_target_percent}
+              onChange={(event) => updateNumber("margin_target_percent", event.target.value)} />
+          </label>
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <label>
+            <span>Stock cover threshold (days)</span>
+            <input type="number" min="1" max="365" step="1" required
+              value={draft.stock_cover_days}
+              onChange={(event) => updateNumber("stock_cover_days", event.target.value)} />
+          </label>
+        </Grid>
+      </Grid>
       {saveError && <p className="data-error" role="alert">{saveError}</p>}
       <div className="operations-actions">
         <Button type="submit" size="sm" disabled={saving}>{saving ? "Saving..." : "Save targets"}</Button>
@@ -105,7 +116,17 @@ export default function TargetsPanel({ resource }: TargetsPanelProps) {
 
   return (
     <section className="operations-panel" aria-labelledby="targets-heading">
-      <div className="operations-panel-heading">
+      <Stack
+        className="operations-panel-heading"
+        direction={{ xs: "column", md: "row" }}
+        spacing={2.5}
+        useFlexGap
+        sx={{
+          alignItems: { xs: "stretch", md: "flex-start" },
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+        }}
+      >
         <div>
           <p className="eyebrow">TARGETS / SELECTED PERIOD</p>
           <h3 id="targets-heading">Performance targets</h3>
@@ -116,44 +137,60 @@ export default function TargetsPanel({ resource }: TargetsPanelProps) {
             Edit targets
           </Button>
         )}
-      </div>
+      </Stack>
 
       {loading && !data && <p className="data-message" role="status">Loading targets...</p>}
       {error && <p className="data-error" role="alert">{error}</p>}
       {saved && <p className="operations-success" role="status">Targets saved on the server.</p>}
 
       {data && !editing && (
-        <div className="target-progress-grid">
+        <Grid container spacing={1.75}>
           {data.targets.map((target) => {
             const visualProgress = target.progress_percent === null
               ? 0 : Math.min(100, Math.max(0, target.progress_percent));
             return (
-              <article className={`target-progress-card target-status-${target.status}`} key={target.key}>
-                <div className="target-progress-top">
-                  <h4>{target.label}</h4>
-                  <span className="target-status">{statusLabel(target.status)}</span>
-                </div>
-                <p className="target-actual">{targetValue(target.actual, target.unit)}</p>
-                <p className="target-goal">Target {targetValue(target.target, target.unit)}</p>
-                <div
-                  className="target-progress-track"
-                  role="progressbar"
-                  aria-label={`${target.label} progress`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={Math.round(visualProgress)}
-                >
-                  <span style={{ width: `${visualProgress}%` }} />
-                </div>
-                <p className="target-progress-caption">
-                  {target.progress_percent === null
-                    ? "Set a non-zero target to measure progress."
-                    : `${target.progress_percent.toFixed(1)}% of target`}
-                </p>
-              </article>
+              <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={target.key}>
+                <article className={`target-progress-card target-status-${target.status}`}>
+                  <div className="target-progress-top">
+                    <h4>{target.label}</h4>
+                    <span className="target-status">{statusLabel(target.status)}</span>
+                  </div>
+                  <Typography
+                    component="p"
+                    sx={{
+                      mt: 2.25,
+                      mb: 0.375,
+                      color: "text.primary",
+                      fontFamily: "var(--font-display)",
+                      fontSize: { xs: "1.75rem", sm: "1.9rem" },
+                      lineHeight: 1.15,
+                      fontVariantNumeric: "tabular-nums",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {targetValue(target.actual, target.unit)}
+                  </Typography>
+                  <p className="target-goal">Target {targetValue(target.target, target.unit)}</p>
+                  <div
+                    className="target-progress-track"
+                    role="progressbar"
+                    aria-label={`${target.label} progress`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(visualProgress)}
+                  >
+                    <span style={{ width: `${visualProgress}%` }} />
+                  </div>
+                  <p className="target-progress-caption">
+                    {target.progress_percent === null
+                      ? "Set a non-zero target to measure progress."
+                      : `${target.progress_percent.toFixed(1)}% of target`}
+                  </p>
+                </article>
+              </Grid>
             );
           })}
-        </div>
+        </Grid>
       )}
 
       {data && !editable && (

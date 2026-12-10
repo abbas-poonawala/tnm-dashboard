@@ -1,3 +1,5 @@
+import PageIntro from "../components/PageIntro";
+import MetricGrid from "../components/MetricGrid";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import StateMessage from "../components/StateMessage";
 import ContextualQuip from "../components/ContextualQuip";
@@ -167,7 +169,7 @@ export default function Categories() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">CATALOGUE / PERFORMANCE</p>
           <h2>Categories</h2>
@@ -197,7 +199,7 @@ export default function Categories() {
           <RefreshCw size={14} aria-hidden="true" />
           {resource.loading ? "Loading..." : "Refresh data"}
         </Button>
-      </div>
+      </PageIntro>
 
       <SectionHeader
         title="Category analytics"
@@ -244,7 +246,7 @@ export default function Categories() {
             labelledBy="categories-tab-overview"
             active={activeTab === "overview"}
           >
-          <div className="metrics-grid">
+          <MetricGrid>
             <MetricCard
               label="Categories"
               value={formatCount(result.summary.category_count)}
@@ -260,7 +262,7 @@ export default function Categories() {
               value={formatCount(result.summary.variant_count)}
               detail="Across registered products"
             />
-          </div>
+          </MetricGrid>
           </TabPanel>
 
           <TabPanel

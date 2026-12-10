@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useTheme, type Appearance } from "../context/ThemeContext";
+import ModeToggle from "./ui/ModeToggle";
 
 const options: Array<{
   value: Appearance;
@@ -52,12 +53,6 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
     };
   }, [appearance, open]);
 
-  const CurrentIcon =
-    appearance === "system"
-      ? Monitor
-      : appearance === "light"
-        ? Sun
-        : Moon;
   const currentLabel =
     options.find((option) => option.value === appearance)?.label ?? "System";
 
@@ -102,7 +97,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
         onClick={() => setOpen((current) => !current)}
         onKeyDown={handleTriggerKeyDown}
       >
-        <CurrentIcon size={16} aria-hidden="true" />
+        <ModeToggle isDark={resolvedTheme === "dark"} />
       </button>
 
       {open && (

@@ -51,11 +51,11 @@ def test_week_over_week_change_hand_checked(monkeypatch):
             ["B-5", "C-5", "15/11/2026", "13:00", "Cash", "", "", "100", "", ""],
         ],
         [
-            ["B-1", "Article", "A", "1", "80", "20", "80"],
-            ["B-2", "Article", "A", "2", "10", "10", "20"],
-            ["B-3", "Article", "A", "2", "50", "20", "100"],
-            ["B-4", "Article", "A", "1", "40", "10", "40"],
-            ["B-5", "Article", "A", "3", "20", "30", "60"],
+            ["B-1", "C-1", "Article", "A", "1", "80", "80", "", "20", "80", "Catalog"],
+            ["B-2", "C-2", "Article", "A", "2", "10", "10", "", "10", "20", "Catalog"],
+            ["B-3", "C-3", "Article", "A", "2", "50", "50", "", "20", "100", "Catalog"],
+            ["B-4", "C-4", "Article", "A", "1", "40", "40", "", "10", "40", "Catalog"],
+            ["B-5", "C-5", "Article", "A", "3", "20", "20", "", "30", "60", "Catalog"],
         ],
     )
 
@@ -286,7 +286,7 @@ def test_festival_share_matches_fixed_fixture(monkeypatch):
             ["B-2", "C-2", "03/11/2026", "10:00", "Cash", "", "", "50", "", ""],
             ["B-3", "C-3", "04/11/2026", "11:00", "Cash", "", "", "50", "", ""],
         ],
-        [["B-2", "Cotton Comfy", "4", "1", "40", "10", "40"]],
+        [["B-2", "C-2", "Cotton Comfy", "4", "1", "40", "40", "", "10", "40", "Catalog"]],
         [catalog_product()],
     )
 
@@ -492,7 +492,7 @@ def test_courier_and_gpay_totals(monkeypatch):
 def test_series_units_charges_profit_and_margin(monkeypatch):
     snapshot = _snapshot(
         [["B-1", "C-1", "02/11/2024", "09:00", "Cash", "10", "5", "100", "", ""]],
-        [["B-1", "Article", "A", "2", "80", "20", "80"]],
+        [["B-1", "C-1", "Article", "A", "2", "80", "80", "", "20", "80", "Catalog"]],
         [catalog_product(item="Article", shade="A")],
     )
 
@@ -537,7 +537,7 @@ def test_weekday_totals_match_bills(monkeypatch):
 def test_zero_revenue_margin_is_none(monkeypatch):
     snapshot = _snapshot(
         [["B-1", "C-1", "02/11/2024", "09:00", "Cash", "", "", "0", "", ""]],
-        [["B-1", "Article", "A", "1", "0", "0", "0"]],
+        [["B-1", "C-1", "Article", "A", "1", "0", "0", "", "0", "0", "Catalog"]],
         [catalog_product(item="Article", shade="A")],
     )
 

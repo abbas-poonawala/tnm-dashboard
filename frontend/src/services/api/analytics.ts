@@ -145,6 +145,43 @@ export interface OverviewAnalytics {
   data_quality: AnalyticsDataQuality;
 }
 
+export interface ColourOfWeekRow {
+  category: string;
+  sub_category: string | null;
+  item: string;
+  shade: string;
+  matched_product_revenue: string;
+  recorded_item_profit: string;
+  recorded_margin_percent: string | null;
+  quantity_sold: string;
+  bill_count: number;
+  line_count: number;
+}
+
+export interface ColourOfWeekResponse {
+  status: string;
+  reason: string;
+  date_range: { start_date: string | null; end_date: string | null };
+  summary: {
+    line_count: number;
+    bill_count: number;
+    variant_count: number;
+    units_sold: string;
+    matched_product_revenue: string;
+    recorded_item_profit: string;
+    recorded_margin_percent: string | null;
+    revenue_share_percent: string | null;
+    average_revenue_per_bill: string | null;
+  };
+  colours: ColourOfWeekRow[];
+  data_quality: {
+    unmatched_catalog_item_rows: number;
+    invalid_product_total_rows: number;
+    invalid_recorded_profit_rows: number;
+    invalid_quantity_rows: number;
+  };
+}
+
 export interface CategoryAnalytics {
   status: string;
   date_range: { start_date: string | null; end_date: string | null };
@@ -406,6 +443,14 @@ export async function getOverviewAnalytics(
 ): Promise<OverviewAnalytics> {
   return request<OverviewAnalytics>(
     `/api/analytics/overview${queryString(range)}`
+  );
+}
+
+export async function getColourOfWeek(
+  range: DateRangeQuery = {}
+): Promise<ColourOfWeekResponse> {
+  return request<ColourOfWeekResponse>(
+    `/api/analytics/colour-of-the-week${queryString(range)}`
   );
 }
 

@@ -61,12 +61,17 @@ export interface SalesIssuesResponse {
 
 export interface TransactionItem {
   sheet_row: number;
+  bill_no: string | null;
+  customer_id: string | null;
   item: string;
   shade: string;
   quantity: string;
+  original_price: string;
   price: string;
+  reason_of_change: string;
   profit: string;
   total: string;
+  line_type: string;
 }
 
 export interface Transaction {

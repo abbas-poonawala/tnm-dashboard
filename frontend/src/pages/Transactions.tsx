@@ -1,3 +1,4 @@
+import PageIntro from "../components/PageIntro";
 import { useCallback, useMemo, useState } from "react";
 import ContextualQuip from "../components/ContextualQuip";
 import DataQualityNotice from "../components/DataQualityNotice";
@@ -94,7 +95,7 @@ export default function Transactions() {
 
   return (
     <div className="overview-page">
-      <div className="page-intro">
+      <PageIntro>
         <div>
           <p className="eyebrow">SALES / BILL HISTORY</p>
           <h2>Transactions</h2>
@@ -130,7 +131,7 @@ export default function Transactions() {
         >
           {transactionsResource.loading ? "Refreshing..." : "Refresh"}
         </Button>
-      </div>
+      </PageIntro>
 
       <PageTabs
         tabs={TABS}

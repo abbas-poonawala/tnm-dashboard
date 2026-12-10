@@ -4,6 +4,7 @@ from unittest.mock import patch
 from app.data.cache import DatasetCache
 from app.services.catalog import build_catalog
 from app.services.sales import (
+    EXPECTED_HEADERS,
     audit_sales_data,
     get_sales_workspace,
     get_sales_transactions,
@@ -26,7 +27,7 @@ def _sales_sheets():
             ["B-2", "C-1", "29/7/2026", "09:00", "CASH", "", "", "80", "30", ""],
         ],
         items=[
-            ["B-1", "Aster", "001", "1", "100", "40", "100"],
+            ["B-1", "C-1", "Aster", "001", "1", "120", "100", "Colour of the Week", "40", "100", "Catalog"],
         ],
         customers=[
             ["C-1", "Private Customer", "111", "222", "", "", "180", "2", "0"],
@@ -77,7 +78,19 @@ class SharedSalesSupplierTests(TestCase):
             [row["bill_no"] for row in detail["transactions"]],
             ["B-1", "B-2"],
         )
-        self.assertEqual(detail["transactions"][0]["items"][0]["total"], "100")
+        item = detail["transactions"][0]["items"][0]
+        self.assertEqual(item["total"], "100")
+        self.assertEqual(item["bill_no"], "B-1")
+        self.assertEqual(item["customer_id"], "C-1")
+        self.assertEqual(item["original_price"], "120")
+        self.assertEqual(item["price"], "100")
+        self.assertEqual(item["reason_of_change"], "Colour of the Week")
+        self.assertEqual(item["line_type"], "Catalog")
+        self.assertEqual(
+            snapshot.sales["headers"]["BillItems"]["actual"],
+            EXPECTED_HEADERS["BillItems"],
+        )
+        self.assertEqual(audit["bill_items"]["numeric_errors"]["Original Price"], 0)
         self.assertNotIn("Private Customer", str(audit))
         self.assertNotIn("111", str(audit))
         self.assertNotIn("C-1", str(audit))
@@ -137,7 +150,7 @@ class SharedSalesSupplierTests(TestCase):
             "", "", "100", "40", "",
         ])
         sheets["BillItems"].append([
-            "ORPHAN", "Aster", "002", "1", "100", "40", "100",
+            "ORPHAN", "", "Aster", "002", "1", "100", "100", "", "40", "100", "Misc",
         ])
         snapshot = _snapshot(sheets)
 

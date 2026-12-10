@@ -38,6 +38,9 @@
   --color-surface-sunken: #F0EEE8;
   --color-row-hover: #F4F6F0;
   --color-control-border: #8A8F85;
+  --color-scrollbar-track: var(--color-surface-sunken);
+  --color-scrollbar-thumb: #777E73;
+  --color-scrollbar-thumb-hover: #596155;
 
   /* motion */
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
@@ -147,6 +150,9 @@
   --color-table-hover: #252C25;
   --color-row-hover: #29332A;
   --color-control-border: #6F7A6D;
+  --color-scrollbar-track: var(--color-surface-sunken);
+  --color-scrollbar-thumb: #6F7A6D;
+  --color-scrollbar-thumb-hover: #9AB5A0;
   --color-overlay: rgb(0 0 0 / 55%);
   --color-panel-shadow: rgb(0 0 0 / 25%);
   --color-card-shadow: rgb(0 0 0 / 16%);
@@ -209,6 +215,10 @@ html {
   scroll-behavior: smooth;
 }
 
+html.detail-drawer-open {
+  scrollbar-gutter: stable;
+}
+
 body {
   min-height: 100vh;
   margin: 0;
@@ -264,9 +274,82 @@ textarea {
   accent-color: var(--color-green);
 }
 
-select option {
+select,
+input[type="date"],
+input[type="checkbox"],
+input[type="radio"] {
+  color-scheme: inherit;
+}
+
+select:not(:disabled):hover,
+input[type="date"]:not(:disabled):hover {
+  border-color: var(--color-green);
+}
+
+select option,
+select optgroup {
   background: var(--color-surface);
   color: var(--color-text);
+}
+
+select optgroup {
+  color: var(--color-muted);
+  font-weight: var(--ui-weight-semibold);
+}
+
+select option:checked,
+select option:focus {
+  background: var(--color-green-soft);
+  color: var(--color-green);
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.65;
+  transition: opacity var(--duration-fast) var(--ease-editorial);
+}
+
+input[type="date"]:hover::-webkit-calendar-picker-indicator,
+input[type="date"]:focus-visible::-webkit-calendar-picker-indicator {
+  opacity: 1;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--color-scrollbar-track);
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid var(--color-scrollbar-track);
+    border-radius: 999px;
+    background: var(--color-scrollbar-thumb);
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-scrollbar-thumb-hover);
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: var(--color-scrollbar-track);
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
+  }
 }
 
 input:-webkit-autofill,

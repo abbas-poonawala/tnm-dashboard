@@ -29,12 +29,18 @@ textarea:focus-visible,
     --border-subtle: #C9C6BB;
     --border-strong: #8A8F85;
     --color-muted: #4F554C;
+    --color-scrollbar-track: var(--color-surface);
+    --color-scrollbar-thumb: var(--color-text);
+    --color-scrollbar-thumb-hover: var(--color-text);
   }
 
   :root.dark {
     --border-subtle: #5A6458;
     --border-strong: #8A978A;
     --color-muted: #D0D6CB;
+    --color-scrollbar-track: var(--color-surface);
+    --color-scrollbar-thumb: var(--color-text);
+    --color-scrollbar-thumb-hover: var(--color-text);
   }
 }
 
@@ -85,6 +91,8 @@ textarea:focus-visible,
   .recharts-sector,
   .recharts-rectangle,
   .theme-toggle-button,
+  .mode-toggle-filament,
+  .mode-toggle-rays,
   .theme-menu button {
     transition: none !important;
   }

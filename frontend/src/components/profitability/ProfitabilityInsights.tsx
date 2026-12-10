@@ -1,3 +1,4 @@
+import MetricGrid from "../MetricGrid";
 import { lazy, Suspense } from "react";
 import ChartSkeleton from "../charts/ChartSkeleton";
 import MetricCard from "../MetricCard";
@@ -56,12 +57,12 @@ export default function ProfitabilityInsights({ result }: { result: Profitabilit
           title="Discount leakage"
           description={`${formatCount(result.discount_leakage.matched_line_count)} matched lines compared with current cash or GPay list prices`}
         />
-        <div className="metrics-grid">
+        <MetricGrid>
           <MetricCard label="List value" value={formatCurrency(result.discount_leakage.expected_revenue)} detail="Current Profit sheet reference" />
           <MetricCard label="Sold value" value={formatCurrency(result.discount_leakage.sold_revenue)} detail="Recorded BillItems.Total" />
           <MetricCard label="Discount leakage" value={formatCurrency(result.discount_leakage.discount_leakage)} detail={result.discount_leakage.leakage_percent === null ? "No comparable list value" : `${Number(result.discount_leakage.leakage_percent).toFixed(2)}% of list value`} />
           <MetricCard label="Premium revenue" value={formatCurrency(result.discount_leakage.premium_revenue)} detail="Sold above the current list price" />
-        </div>
+        </MetricGrid>
         {result.discount_leakage.products.length > 0 ? (
           <DiscountLeakageChart leakage={result.discount_leakage} />
         ) : (

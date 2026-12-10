@@ -3,6 +3,10 @@ import { useLocation } from "react-router-dom";
 import { CalendarDays, LogOut } from "lucide-react";
 
 import { useAnalyticsDateRange } from "../context/AnalyticsDateRangeContext";
+import {
+  generalDatePresets,
+  monthDatePresets,
+} from "../lib/datePresets";
 import { useAuth } from "../context/AuthContext";
 import { getBackendHealth } from "../services/api";
 import { useApiResource } from "../hooks/useApiResource";
@@ -14,6 +18,7 @@ const pageNames: Record<string, string> = {
   "/transactions": "Transactions",
   "/categories": "Category analytics",
   "/products": "Product analytics",
+  "/colour-of-the-week": "Colour of the Week",
   "/inventory": "Inventory",
   "/restocking": "Restocking",
   "/suppliers": "Suppliers",
@@ -78,10 +83,18 @@ export default function Topbar() {
             }
             aria-label="Analytics date range"
           >
-            <option value="30d">Last 30 days</option>
-            <option value="90d">Last 90 days</option>
-            <option value="365d">Last 365 days</option>
-            <option value="all">All time</option>
+            {generalDatePresets.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+            <optgroup label="Month based">
+              {monthDatePresets.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
 

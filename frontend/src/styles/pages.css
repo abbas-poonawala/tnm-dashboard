@@ -6,6 +6,128 @@
   gap: 10px;
   margin-top: 20px;
 }
+
+.colour-week-source-note {
+  margin: 0 0 18px;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.colour-week-highlight {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 22px;
+  padding: 22px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(120deg, var(--color-green-soft), transparent 58%),
+    var(--color-surface);
+  box-shadow: var(--color-card-shadow);
+}
+
+.colour-week-mark {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-green);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+}
+
+.colour-week-highlight-copy {
+  min-width: 0;
+}
+
+.colour-week-highlight-copy .eyebrow {
+  margin: 0 0 7px;
+}
+
+.colour-week-highlight-copy h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.colour-week-highlight-copy > p:last-child {
+  margin: 8px 0 0;
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.colour-week-highlight-stat {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 20px;
+  border-left: 1px solid var(--border-subtle);
+  text-align: right;
+}
+
+.colour-week-highlight-stat span {
+  color: var(--color-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.colour-week-highlight-stat strong {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.colour-week-table-section {
+  min-width: 0;
+  margin-top: 30px;
+}
+
+@media (max-width: 700px) {
+  .colour-week-highlight {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 14px;
+    padding: 18px;
+  }
+
+  .colour-week-highlight-stat {
+    grid-column: 1 / -1;
+    align-items: flex-start;
+    padding: 14px 0 0;
+    border-top: 1px solid var(--border-subtle);
+    border-left: 0;
+    text-align: left;
+  }
+}
+
+@media (max-width: 420px) {
+  .colour-week-highlight {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .colour-week-mark {
+    width: 44px;
+    height: 44px;
+  }
+}
 .analytics-product-detail {
   margin-top: 20px;
   padding: 20px;

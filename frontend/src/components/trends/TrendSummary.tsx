@@ -1,3 +1,4 @@
+import MetricGrid from "../MetricGrid";
 import MetricCard from "../MetricCard";
 import SectionHeader from "../SectionHeader";
 import { formatCount, formatCurrency, kpiChange } from "../../lib/format";
@@ -27,7 +28,7 @@ export default function TrendSummary({ trends, marginTarget }: TrendSummaryProps
         title={mode === "mtd" ? "Month-to-date summary" : "Selected-range summary"}
         description={`Current ${currentRangeLabel}${previousRangeLabel ? `, compared with ${previousRangeLabel}` : ""}.`}
       />
-      <div className="metrics-grid">
+      <MetricGrid>
         <MetricCard
           label="Collected revenue"
           value={formatCurrency(currentSummary.collected_revenue)}
@@ -52,11 +53,11 @@ export default function TrendSummary({ trends, marginTarget }: TrendSummaryProps
           detail={`${previousLabel}: ${formatAverage(previousSummary?.items_per_bill)}`}
           {...kpiChange(currentSummary.items_per_bill, previousSummary?.items_per_bill)}
         />
-      </div>
+      </MetricGrid>
 
       <details className="metrics-details">
         <summary>More {mode === "mtd" ? "month-to-date" : "selected-range"} metrics</summary>
-        <div className="metrics-grid">
+        <MetricGrid>
           <MetricCard
             label="Units sold"
             value={formatCount(currentSummary.units_sold)}
@@ -88,7 +89,7 @@ export default function TrendSummary({ trends, marginTarget }: TrendSummaryProps
             detail={`${previousLabel}: ${formatCurrency(previousSummary?.gpay_charges)}`}
             {...kpiChange(currentSummary.gpay_charges, previousSummary?.gpay_charges)}
           />
-        </div>
+        </MetricGrid>
       </details>
     </>
   );
