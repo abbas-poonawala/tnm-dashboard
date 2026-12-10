@@ -1,17 +1,14 @@
 import {
-  Bar,
   BarChart,
   CartesianGrid,
   Cell,
   Legend,
-  Line,
-  Pie,
   PieChart,
   ReferenceArea,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartBar, ChartLine, ChartPie, ChartTooltip } from "./ChartMotion";
 import ChartFrame from "./ChartFrame";
 import TrendPeriodPlot from "./TrendPeriodPlot";
 import { formatCount, formatCurrency } from "../../lib/format";
@@ -64,7 +61,7 @@ export function RevenueBillsChart({
       excludedCount={excludedCount}
       counts
     >
-      <Line
+      <ChartLine
         type="monotone"
         dataKey="collected_revenue"
         name="Collected revenue"
@@ -72,7 +69,7 @@ export function RevenueBillsChart({
         strokeWidth={2}
         dot={false}
       />
-      <Bar
+      <ChartBar
         yAxisId="right"
         dataKey="bill_count"
         name="Bills"
@@ -104,19 +101,19 @@ export function ChargesChart({
       caption={`Collected revenue with courier and GPay charges by ${periodLabel}`}
       excludedCount={excludedCount}
     >
-      <Bar
+      <ChartBar
         dataKey="collected_revenue"
         name="Collected revenue"
         stackId="charges"
         fill="var(--chart-1)"
       />
-      <Bar
+      <ChartBar
         dataKey="courier_charges"
         name="Courier charges"
         stackId="charges"
         fill="var(--chart-3)"
       />
-      <Bar
+      <ChartBar
         dataKey="gpay_charges"
         name="GPay charges"
         stackId="charges"
@@ -145,7 +142,7 @@ export function ProfitPerBillChart({
       caption={`Recorded item profit divided by bill count by ${periodLabel}`}
       excludedCount={excludedCount}
     >
-      <Bar
+      <ChartBar
         dataKey="profit_per_bill"
         name="Profit per bill"
         fill="var(--chart-1)"
@@ -183,7 +180,7 @@ export function GrossMarginChart({
         fillOpacity={0.15}
         ifOverflow="extendDomain"
       />
-      <Line
+      <ChartLine
         type="monotone"
         dataKey="gross_margin_percent"
         name="Gross margin"
@@ -216,8 +213,8 @@ export function WeekdayChart({
         <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
         <XAxis dataKey="weekday" tickLine={false} axisLine={false} />
         <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-        <Tooltip formatter={(value) => [formatCount(Number(value))]} />
-        <Bar
+        <ChartTooltip formatter={(value) => [formatCount(Number(value))]} />
+        <ChartBar
           dataKey="bill_count"
           name="Bills"
           fill="var(--chart-1)"
@@ -256,7 +253,7 @@ export function FestivalChart({
           ifOverflow="extendDomain"
         />
       ))}
-      <Line
+      <ChartLine
         type="monotone"
         dataKey="collected_revenue"
         name="Collected revenue"
@@ -292,7 +289,7 @@ export function PaymentMixChart({
       excludedCount={excludedCount}
     >
       <PieChart>
-        <Pie
+        <ChartPie
           data={rows}
           dataKey="value"
           nameKey="name"
@@ -303,8 +300,8 @@ export function PaymentMixChart({
           {rows.map((entry, index) => (
             <Cell key={entry.name} fill={palette[index % palette.length]} />
           ))}
-        </Pie>
-        <Tooltip formatter={(value) => [formatCurrency(Number(value))]} />
+        </ChartPie>
+        <ChartTooltip formatter={(value) => [formatCurrency(Number(value))]} />
         <Legend />
       </PieChart>
     </ChartFrame>

@@ -1,14 +1,12 @@
 import {
-  Bar,
   BarChart,
   CartesianGrid,
   ComposedChart,
-  Line,
   ReferenceLine,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartBar, ChartLine, ChartTooltip } from "./ChartMotion";
 import ChartFrame from "./ChartFrame";
 import { formatCount } from "../../lib/format";
 
@@ -60,14 +58,14 @@ export default function RankedBarChart({
           <XAxis dataKey="name" hide />
           <YAxis yAxisId="left" />
           <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" />
-          <Tooltip />
-          <Bar
+          <ChartTooltip />
+          <ChartBar
             yAxisId="left"
             dataKey="value"
             fill="var(--chart-1)"
             name={valueLabel ?? "Revenue"}
           />
-          <Line
+          <ChartLine
             yAxisId="right"
             dataKey="cumulative"
             stroke="var(--color-amber)"
@@ -90,12 +88,12 @@ export default function RankedBarChart({
         <CartesianGrid stroke="var(--border-subtle)" horizontal={false} />
         <XAxis type="number" unit={unit} />
         <YAxis type="category" dataKey="name" width={180} />
-        <Tooltip
+        <ChartTooltip
           labelFormatter={(label, payload) =>
             payload[0]?.payload?.tooltipLabel ?? label
           }
         />
-        <Bar dataKey="value" fill="var(--chart-1)" name={valueLabel} />
+        <ChartBar dataKey="value" fill="var(--chart-1)" name={valueLabel} />
         {target !== undefined && (
           <ReferenceLine
             x={target}

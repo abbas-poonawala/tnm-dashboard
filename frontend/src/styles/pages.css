@@ -55,17 +55,17 @@
 
 .trends-heatmap-cell--2 {
   background: var(--chart-5);
-  color: var(--color-text);
+  color: var(--chart-5-foreground);
 }
 
 .trends-heatmap-cell--3 {
   background: var(--chart-3);
-  color: var(--color-text);
+  color: var(--chart-3-foreground);
 }
 
 .trends-heatmap-cell--4 {
   background: var(--chart-1);
-  color: var(--color-surface);
+  color: var(--chart-1-foreground);
 }
 
 .trends-cooccurrence-card {
@@ -215,10 +215,19 @@
   margin: 0 auto 20px;
 }
 
-.login-brand-mark img {
+.login-brand-logo {
   display: block;
   width: 100%;
-  height: auto;
+  aspect-ratio: 720.96 / 441.84;
+  background: var(--color-text);
+  -webkit-mask-image: url("../assets/logo.svg");
+  mask-image: url("../assets/logo.svg");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 
 .login-eyebrow {
@@ -263,7 +272,7 @@
   min-height: 44px;
   box-sizing: border-box;
   padding: 13px 14px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--color-control-border);
   border-radius: 8px;
   background: var(--color-surface);
   color: var(--color-text);

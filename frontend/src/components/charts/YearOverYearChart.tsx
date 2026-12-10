@@ -1,4 +1,7 @@
-import { Legend, Line } from "recharts";
+import {
+  Legend,
+} from "recharts";
+import { ChartLine } from "./ChartMotion";
 import { formatCurrency } from "../../lib/format";
 import { formatDateLabel } from "../../lib/dates";
 import TrendPeriodPlot from "./TrendPeriodPlot";
@@ -35,7 +38,7 @@ export default function YearOverYearChart({
       excludedCount={excludedCount}
     >
       <Legend />
-      <Line
+      <ChartLine
         type="monotone"
         dataKey="collected_revenue"
         name="Selected period"
@@ -44,7 +47,7 @@ export default function YearOverYearChart({
         dot={false}
         connectNulls={false}
       />
-      <Line
+      <ChartLine
         type="monotone"
         dataKey="previous_year_collected_revenue"
         name="Prior year"

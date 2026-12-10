@@ -1,11 +1,10 @@
 import {
-  Bar,
   BarChart,
   CartesianGrid,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartBar, ChartTooltip } from "./ChartMotion";
 import ChartFrame from "./ChartFrame";
 import { formatCount } from "../../lib/format";
 
@@ -37,10 +36,10 @@ export default function InventoryAgeingChart({
         <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
         <XAxis dataKey="bucket" />
         <YAxis allowDecimals={false} />
-        <Tooltip
+        <ChartTooltip
           formatter={(value) => [formatCount(Number(value)), "Stock units"]}
         />
-        <Bar dataKey="units" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+        <ChartBar dataKey="units" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ChartFrame>
   );

@@ -1,12 +1,10 @@
 import {
   CartesianGrid,
-  Line,
   LineChart,
-  Tooltip,
-  Treemap,
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartLine, ChartTooltip, ChartTreemap } from "./ChartMotion";
 import ChartFrame from "./ChartFrame";
 import { formatCurrency } from "../../lib/format";
 
@@ -34,15 +32,15 @@ export function CategoryTreemapChart({
       caption="Share of matched product revenue"
       excludedCount={excludedCount}
     >
-      <Treemap
+      <ChartTreemap
         data={rows}
         dataKey="value"
         nameKey="name"
         stroke="var(--border-subtle)"
         fill="var(--chart-1)"
       >
-        <Tooltip formatter={(value) => formatCurrency(Number(value))} />
-      </Treemap>
+        <ChartTooltip formatter={(value) => formatCurrency(Number(value))} />
+      </ChartTreemap>
     </ChartFrame>
   );
 }
@@ -69,9 +67,9 @@ export function CategoryTrendChart({
           tickFormatter={(value) => String(value).slice(0, 7)}
         />
         <YAxis unit="%" />
-        <Tooltip formatter={(value) => `${Number(value).toFixed(2)}%`} />
+        <ChartTooltip formatter={(value) => `${Number(value).toFixed(2)}%`} />
         {categories.map((category, index) => (
-          <Line
+          <ChartLine
             key={category}
             dataKey={category}
             stroke={`var(--chart-${(index % 5) + 1})`}

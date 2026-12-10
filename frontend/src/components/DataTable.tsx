@@ -95,7 +95,11 @@ export default function DataTable<T>({
                 >
                   {column.label}
                   <SortIcon
-                    className={sorted ? undefined : "data-table-sort-idle"}
+                    className={[
+                      "data-table-sort-icon",
+                      sorted === "desc" ? "is-desc" : "",
+                      sorted ? "" : "data-table-sort-idle",
+                    ].filter(Boolean).join(" ")}
                     size={14}
                     aria-hidden="true"
                   />

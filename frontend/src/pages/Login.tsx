@@ -2,8 +2,8 @@
 import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import logoUrl from "../assets/logo.svg";
 import { Button } from "../components/ui/button";
+import ThemeToggle from "../components/ThemeToggle";
 
 export default function Login() {
   const { status, login } = useAuth();
@@ -39,9 +39,11 @@ export default function Login() {
 
   return (
     <main className="login-page">
+      <ThemeToggle className="login-theme-toggle" />
+
       <section className="login-panel">
         <div className="login-brand-mark">
-          <img src={logoUrl} alt="TNM logo" />
+          <span className="login-brand-logo" role="img" aria-label="TNM logo" />
         </div>
 
         <p className="login-eyebrow">THREADS & MORE</p>

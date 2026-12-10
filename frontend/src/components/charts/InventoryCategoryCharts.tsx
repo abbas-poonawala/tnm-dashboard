@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import {
-  Bar,
   BarChart,
   CartesianGrid,
   Legend,
   ReferenceLine,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartBar, ChartTooltip } from "./ChartMotion";
 import ChartFrame from "./ChartFrame";
 import StateMessage from "../StateMessage";
 import { formatCount, formatCurrency } from "../../lib/format";
@@ -44,7 +43,7 @@ function CategoryFrame({
           tickLine={false}
           axisLine={false}
         />
-        <Tooltip
+        <ChartTooltip
           formatter={(value, name) => [
             name === "Stock units" || name === "Days of stock"
               ? formatCount(Number(value))
@@ -75,7 +74,7 @@ export function StockByCategoryChart({
       caption="Known stock units by category"
       excludedCount={excludedCount}
     >
-      <Bar dataKey="stock_units" name="Stock units" fill="var(--chart-1)" radius={[0, 4, 4, 0]} />
+      <ChartBar dataKey="stock_units" name="Stock units" fill="var(--chart-1)" radius={[0, 4, 4, 0]} />
     </CategoryFrame>
   );
 }
@@ -106,8 +105,8 @@ export function InventoryValueChart({
       excludedCount={excludedCount}
     >
       <Legend />
-      <Bar dataKey="stock_value_at_cost" name="Cost value" fill="var(--chart-1)" radius={[0, 4, 4, 0]} />
-      <Bar dataKey="stock_value_at_cash_retail" name="Cash retail value" fill="var(--chart-3)" radius={[0, 4, 4, 0]} />
+      <ChartBar dataKey="stock_value_at_cost" name="Cost value" fill="var(--chart-1)" radius={[0, 4, 4, 0]} />
+      <ChartBar dataKey="stock_value_at_cash_retail" name="Cash retail value" fill="var(--chart-3)" radius={[0, 4, 4, 0]} />
     </CategoryFrame>
   );
 }
@@ -132,7 +131,7 @@ export function DaysOfStockChart({
       excludedCount={excludedCount}
     >
       <ReferenceLine x={14} stroke="var(--color-amber)" strokeDasharray="5 5" />
-      <Bar dataKey="days_of_stock" name="Days of stock" fill="var(--chart-2)" radius={[0, 4, 4, 0]} />
+      <ChartBar dataKey="days_of_stock" name="Days of stock" fill="var(--chart-2)" radius={[0, 4, 4, 0]} />
     </CategoryFrame>
   );
 }
@@ -163,7 +162,7 @@ export function SellThroughChart({
       caption="Units sold divided by units sold plus current stock"
       excludedCount={excludedCount}
     >
-      <Bar dataKey="sell_through" name="Sell-through" fill="var(--chart-1)" radius={[0, 4, 4, 0]} />
+      <ChartBar dataKey="sell_through" name="Sell-through" fill="var(--chart-1)" radius={[0, 4, 4, 0]} />
     </CategoryFrame>
   );
 }

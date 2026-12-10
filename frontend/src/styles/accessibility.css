@@ -24,20 +24,83 @@ textarea:focus-visible,
   }
 }
 
+@media (prefers-contrast: more) {
+  :root {
+    --border-subtle: #C9C6BB;
+    --border-strong: #8A8F85;
+    --color-muted: #4F554C;
+  }
+
+  :root.dark {
+    --border-subtle: #5A6458;
+    --border-strong: #8A978A;
+    --color-muted: #D0D6CB;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --color-overlay: #000000;
+    --color-focus-ring: var(--color-green);
+    --color-card-shadow: transparent;
+    --color-float-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 100ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 100ms !important;
+  }
+
   .overview-page,
-  .route-fallback-mark {
-    animation: none;
+  .route-fallback-mark,
+  .metric-card,
+  .metric-value-current,
+  .metric-value-previous,
+  .transaction-detail-backdrop,
+  .transaction-detail-panel,
+  .chart-skeleton,
+  .empty-state-mark,
+  .data-message.is-empty,
+  .theme-menu,
+  .recharts-default-tooltip {
+    animation: none !important;
   }
 
   .metric-card,
+  .sidebar,
   .nav-link,
+  .nav-link::before,
+  .page-tabs-indicator,
+  .data-table tbody tr,
+  .data-table-sort-icon,
   .recharts-sector,
-  .recharts-rectangle {
-    transition: none;
+  .recharts-rectangle,
+  .theme-toggle-button,
+  .theme-menu button {
+    transition: none !important;
   }
 
-  .metric-card:hover {
-    transform: none;
+  .metric-value-previous {
+    display: none;
+  }
+
+  .metric-value-current,
+  .transaction-detail-panel,
+  .empty-state-mark,
+  .data-message.is-empty,
+  .theme-menu,
+  .recharts-default-tooltip,
+  button:active,
+  .theme-toggle-button:active {
+    transform: none !important;
   }
 }

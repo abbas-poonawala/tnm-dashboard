@@ -1,12 +1,10 @@
 import {
-  Bar,
   CartesianGrid,
   ComposedChart,
-  Line,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartBar, ChartLine, ChartTooltip } from "./ChartMotion";
 import ChartFrame from "./ChartFrame";
 import { formatCount, formatCurrency } from "../../lib/format";
 
@@ -57,7 +55,7 @@ export default function SeasonalityChart({
           axisLine={false}
           width={45}
         />
-        <Tooltip
+        <ChartTooltip
           formatter={(value, name) => [
             name === "Average bills"
               ? formatCount(Number(value))
@@ -65,14 +63,14 @@ export default function SeasonalityChart({
             name,
           ]}
         />
-        <Bar
+        <ChartBar
           yAxisId="revenue"
           dataKey="average_collected_revenue"
           name="Average revenue"
           fill="var(--chart-1)"
           radius={[4, 4, 0, 0]}
         />
-        <Line
+        <ChartLine
           yAxisId="bills"
           type="monotone"
           dataKey="average_bill_count"

@@ -30,7 +30,7 @@ export default function StateMessage({
 
   return (
     <p
-      className="data-message"
+      className={`data-message${variant === "empty" ? " is-empty" : ""}`}
       role={variant === "loading" && announce ? "status" : undefined}
     >
       {children}

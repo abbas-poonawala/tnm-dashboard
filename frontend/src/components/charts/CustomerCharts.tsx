@@ -1,17 +1,14 @@
 import {
-  Bar,
   BarChart,
   CartesianGrid,
   Legend,
-  Line,
   LineChart,
-  Scatter,
   ScatterChart,
-  Tooltip,
   XAxis,
   YAxis,
   ZAxis,
 } from "recharts";
+import { ChartBar, ChartLine, ChartScatter, ChartTooltip } from "./ChartMotion";
 import ChartFrame from "./ChartFrame";
 import { dateLabel } from "../../lib/dates";
 import { formatCount, formatCurrency } from "../../lib/format";
@@ -34,8 +31,8 @@ export function ActiveCustomersChart({ rows }: { rows: CustomerActivityPoint[] }
         <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
         <XAxis dataKey="period_start" tickFormatter={dateLabel} minTickGap={28} />
         <YAxis allowDecimals={false} />
-        <Tooltip labelFormatter={(label) => String(label)} />
-        <Line
+        <ChartTooltip labelFormatter={(label) => String(label)} />
+        <ChartLine
           type="monotone"
           dataKey="active_customers"
           name="Customers"
@@ -65,13 +62,13 @@ export function NewReturningChart({ rows }: { rows: CustomerActivityPoint[] }) {
         <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
         <XAxis dataKey="period_start" tickFormatter={dateLabel} minTickGap={28} />
         <YAxis domain={[0, 100]} unit="%" />
-        <Tooltip
+        <ChartTooltip
           formatter={(value, name) => [`${Number(value).toFixed(1)}%`, name]}
           labelFormatter={(label) => String(label)}
         />
         <Legend />
-        <Bar dataKey="new_percent" name="New" stackId="customers" fill="var(--chart-1)" />
-        <Bar
+        <ChartBar dataKey="new_percent" name="New" stackId="customers" fill="var(--chart-1)" />
+        <ChartBar
           dataKey="returning_percent"
           name="Returning"
           stackId="customers"
@@ -104,8 +101,8 @@ function HistogramChart({
         <CartesianGrid stroke="var(--border-subtle)" vertical={false} />
         <XAxis dataKey="label" interval={0} angle={-18} textAnchor="end" height={66} />
         <YAxis allowDecimals={false} />
-        <Tooltip formatter={(value) => [formatCount(Number(value)), "Customers"]} />
-        <Bar dataKey="customers" name="Customers" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
+        <ChartTooltip formatter={(value) => [formatCount(Number(value)), "Customers"]} />
+        <ChartBar dataKey="customers" name="Customers" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
       </BarChart>
     </ChartFrame>
   );
@@ -139,7 +136,7 @@ export function RfmScatterChart({ rows, excludedCount }: { rows: CustomerRfmPoin
         />
         <YAxis type="number" dataKey="frequency" name="Bills" allowDecimals={false} />
         <ZAxis type="number" dataKey="monetary" range={[50, 450]} name="Spend" />
-        <Tooltip
+        <ChartTooltip
           cursor={{ strokeDasharray: "3 3" }}
           formatter={(value, name) => {
             if (name === "Spend") return formatCurrency(Number(value));
@@ -148,7 +145,7 @@ export function RfmScatterChart({ rows, excludedCount }: { rows: CustomerRfmPoin
           }}
           labelFormatter={(_label, payload) => payload[0]?.payload?.customer_id ?? "Customer"}
         />
-        <Scatter data={data} name="Customers" fill="var(--chart-1)" fillOpacity={0.72} />
+        <ChartScatter data={data} name="Customers" fill="var(--chart-1)" fillOpacity={0.72} />
       </ScatterChart>
     </ChartFrame>
   );
@@ -177,12 +174,12 @@ export function ConcentrationChart({ rows, excludedCount }: { rows: CustomerConc
           domain={[0, 100]}
         />
         <YAxis type="number" dataKey="revenue_share" name="Sales" unit="%" domain={[0, 100]} />
-        <Tooltip
+        <ChartTooltip
           formatter={(value, name) => [`${Number(value).toFixed(2)}%`, name]}
           labelFormatter={(label) => `${Number(label).toFixed(1)}% of customers`}
         />
         <Legend />
-        <Line
+        <ChartLine
           type="linear"
           dataKey="equality"
           name="Even split"
@@ -190,7 +187,7 @@ export function ConcentrationChart({ rows, excludedCount }: { rows: CustomerConc
           strokeDasharray="5 5"
           dot={false}
         />
-        <Line
+        <ChartLine
           type="linear"
           dataKey="revenue_share"
           name="Sales share"

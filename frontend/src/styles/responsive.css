@@ -99,6 +99,10 @@
     flex-direction: column;
   }
 
+  .transaction-server-pagination > div {
+    flex-wrap: wrap;
+  }
+
   .data-table-pagination {
     flex-wrap: wrap;
     justify-content: flex-start;

@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import { getBackendHealth } from "../services/api";
 import { useApiResource } from "../hooks/useApiResource";
 import { Button } from "./ui/button";
+import ThemeToggle from "./ThemeToggle";
 
 const pageNames: Record<string, string> = {
   "/": "Overview",
@@ -52,6 +53,8 @@ export default function Topbar() {
       </div>
 
       <div className="topbar-actions">
+        <ThemeToggle />
+
         <div
           className={`sync-status ${connectionState}`}
           role="status"
