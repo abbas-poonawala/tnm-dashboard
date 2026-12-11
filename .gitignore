@@ -12,3 +12,4 @@ __pycache__/
 *.otf
 *.ttf
 .vscode/
+.agents/
